@@ -1,0 +1,8 @@
+node_modules/
+dist/
+out/
+tmp/
+.cache/
+*.ttf
+*.otf
+*.woff2

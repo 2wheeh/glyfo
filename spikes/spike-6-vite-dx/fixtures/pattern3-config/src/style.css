@@ -1,0 +1,9 @@
+body {
+  margin: 0;
+  padding: 24px;
+}
+
+#heading {
+  font-family: 'TestPretendard', sans-serif;
+  font-size: 28px;
+}
