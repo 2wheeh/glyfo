@@ -1,0 +1,42 @@
+@font-face {
+  font-family: 'Pretendard';
+  src: url('@fonts/Pretendard-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  font-family: 'Pretendard', system-ui, sans-serif;
+  color: #111827;
+  background: #f9fafb;
+}
+
+body {
+  margin: 0;
+  padding: 24px;
+}
+
+.icon-star-literal::before {
+  content: "★";
+}
+
+.icon-star-escape::before {
+  content: "\2605";
+}
+
+.css-hangul-ga::before {
+  content: "\AC00";
+}
+
+.css-hangul-na-padded::before {
+  content: "\00B098 ";
+}
+
+.css-hangul-heulk-only::before {
+  content: "\00D759 ";
+}
+
+.css-chained-escape::before {
+  content: "\b2e4\2022";
+}
