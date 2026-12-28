@@ -1,0 +1,86 @@
+# Font Subset REST API Reference (v1)
+
+모든 엔드포인트는 HTTPS(TLS 1.3)로 제공되며 UTF-8 JSON을 반환합니다. 인증은 `Authorization: Bearer <API_KEY>` 헤더를 사용합니다.
+
+Base URL: `https://api.skera-cloud.dev/v1`
+
+## POST /subsets/plan
+
+폰트 파일 ID와 대상 유니코드 코드포인트 목록을 전달해 `static` 또는 `dynamic` 청크 분할 계획을 생성합니다.
+
+### Request Headers
+```http
+POST /v1/subsets/plan HTTP/1.1
+Host: api.skera-cloud.dev
+Authorization: Bearer sk_live_9f8a7c6b5d4e3f2a1b0c
+Content-Type: application/json
+X-Request-Id: req_01JCE9M2K7X4P8Q3R5S6T7U8V9
+```
+
+### Request Body
+```json
+{
+  "fontId": "font_pretendard_400",
+  "mode": "dynamic",
+  "strategy": "hangul-frequency",
+  "preset": "balanced",
+  "format": "woff2",
+  "brotliQuality": 5,
+  "features": ["liga", "calt", "tnum", "kern", "ccmp", "locl"],
+  "unicodeRanges": ["U+0020-007E", "U+AC00-D7A3"]
+}
+```
+
+### Response (200 OK)
+```json
+{
+  "planId": "pln_01JCE9M3A2B4C6D8E0F2",
+  "cacheKey": "7d9e4a1c8b3f0e5d2a6c9b4e1f8a3d7c",
+  "mode": "dynamic",
+  "strategy": "hangul-frequency",
+  "totalCodepoints": 14336,
+  "chunkCount": 64,
+  "cssUrl": "https://cdn.skera-cloud.dev/fonts/7d9e4a1c/font.css",
+  "chunks": [
+    {
+      "index": 0,
+      "id": "hangul-ksx1001-high-0",
+      "glyphCount": 250,
+      "unicodeRange": "U+AC00, U+AC04, U+AC1C, U+AC70, U+AC8C",
+      "woff2Bytes": 21840,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb924"
+    }
+  ]
+}
+```
+
+## cURL 예제
+
+```bash
+curl -sS -X POST "https://api.skera-cloud.dev/v1/subsets/plan" \
+  -H "Authorization: Bearer $SKERA_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "fontId": "font_pretendard_400",
+    "mode": "static",
+    "text": "안녕하세요 Hello 0123456789 ₩12,000"
+  }' | jq '.chunkCount, .chunks[0].woff2Bytes'
+```
+
+## 에러 코드
+
+| HTTP | Code | 설명 |
+| --- | --- | --- |
+| 400 | `INVALID_CODEPOINT` | 서로게이트(`0xD800-0xDFFF`) 또는 범위 초과(`> 0x10FFFF`) 코드포인트 포함 |
+| 401 | `UNAUTHORIZED` | API 키가 누락되었거나 만료됨 |
+| 404 | `FONT_NOT_FOUND` | 요청한 `fontId`가 워크스페이스에 존재하지 않음 |
+| 413 | `PAYLOAD_TOO_LARGE` | 단일 요청 본문이 2MB 제한을 초과함 |
+| 429 | `RATE_LIMITED` | 분당 120회 호출 제한 초과 (`Retry-After` 헤더 참조) |
+| 500 | `SUBSET_ENGINE_ERROR` | `skera` WASM 파싱 실패 또는 손상된 SFNT 테이블 |
+
+## Rate Limit 헤더
+- `X-RateLimit-Limit: 120`
+- `X-RateLimit-Remaining: 117`
+- `X-RateLimit-Reset: 1735405260`
+
+참고: 동일한 `cacheKey`가 이미 CDN에 존재하면 서브셋 연산을 건너뛰고 `X-Cache: HIT` 헤더와 함께 즉시 200 응답을 반환합니다.
