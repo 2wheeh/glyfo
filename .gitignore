@@ -1,0 +1,10 @@
+node_modules/
+.fixtures/
+target/
+pkg/
+dist/
+.cache/
+*.tsbuildinfo
+.DS_Store
+spikes/**/out/
+spikes/**/tmp/
