@@ -1,0 +1,14 @@
+{
+  "name": "spike-3-metadata-instancing",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:wasm": "node scripts/build-wasm.mjs",
+    "run": "node scripts/run-spike3.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "^1.66.1",
+    "wawoff2": "^2.0.1"
+  }
+}

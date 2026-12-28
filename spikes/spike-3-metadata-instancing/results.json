@@ -1,0 +1,4467 @@
+{
+  "generatedAt": "2026-12-28T17:14:39.155Z",
+  "environment": {
+    "platform": "darwin",
+    "arch": "arm64",
+    "node": "v24.11.0",
+    "pnpm": "10.34.9",
+    "chrome": "159.0.8154.113",
+    "chromePath": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "npmPackages": {
+      "playwright-core": "1.66.1",
+      "wawoff2": "2.0.1"
+    },
+    "rustc": "rustc 1.93.1 (01f6ddf75 2026-02-11)",
+    "wasmPack": "wasm-pack 0.15.2",
+    "wasmOpt": "wasm-opt version 134"
+  },
+  "wasmBuilds": {
+    "generatedAt": "2026-12-28T17:12:26.142Z",
+    "toolchain": {
+      "rustc": "rustc 1.93.1 (01f6ddf75 2026-02-11)",
+      "wasmPack": "wasm-pack 0.15.2",
+      "wasmOpt": "wasm-opt version 134",
+      "node": "v24.11.0"
+    },
+    "spike1SkeraBaseline": {
+      "preWasmOpt": {
+        "rawBytes": 910906,
+        "gzipBytes": 311393,
+        "brotliBytes": 247651
+      },
+      "postWasmOptOz": {
+        "rawBytes": 852740,
+        "gzipBytes": 312652,
+        "brotliBytes": 248921
+      }
+    },
+    "metadataCrate": {
+      "label": "spike3-metadata-wasm (read-fonts + skrifa + serde_json)",
+      "dirName": "crate",
+      "status": "ok",
+      "exitCode": 0,
+      "buildDurationMs": 18548.9,
+      "wasmOptFlags": [
+        "--enable-bulk-memory",
+        "--enable-nontrapping-float-to-int"
+      ],
+      "wasmOptDurationMs": 187.5,
+      "preWasmOpt": {
+        "rawBytes": 100077,
+        "gzipBytes": 45654,
+        "brotliBytes": 38568
+      },
+      "postWasmOptOz": {
+        "rawBytes": 93931,
+        "gzipBytes": 45088,
+        "brotliBytes": 38096
+      },
+      "crates": {
+        "readFonts": "0.47.0",
+        "skrifa": "0.50.0",
+        "writeFonts": null,
+        "skeravar": null,
+        "serde": "1.0.230",
+        "serdeJson": "1.0.157",
+        "wasmBindgen": "0.2.131"
+      }
+    },
+    "skeravarCrate": {
+      "label": "spike3-skeravar-wasm (skeravar 1.1.0)",
+      "dirName": "crate-skeravar",
+      "status": "ok",
+      "exitCode": 0,
+      "buildDurationMs": 29495.8,
+      "wasmOptFlags": [
+        "--enable-bulk-memory",
+        "--enable-nontrapping-float-to-int"
+      ],
+      "wasmOptDurationMs": 1206.2,
+      "preWasmOpt": {
+        "rawBytes": 1381090,
+        "gzipBytes": 481237,
+        "brotliBytes": 372465
+      },
+      "postWasmOptOz": {
+        "rawBytes": 1288842,
+        "gzipBytes": 488801,
+        "brotliBytes": 379743
+      },
+      "crates": {
+        "readFonts": "0.47.0",
+        "skrifa": "0.50.0",
+        "writeFonts": "0.56.0",
+        "skeravar": "1.1.0",
+        "serde": null,
+        "serdeJson": null,
+        "wasmBindgen": "0.2.131"
+      },
+      "deltaVsSpike1SkeraPreOpt": {
+        "rawDeltaBytes": 470184,
+        "rawDeltaPct": 51.62,
+        "gzipDeltaBytes": 169844,
+        "gzipDeltaPct": 54.54,
+        "brotliDeltaBytes": 124814,
+        "brotliDeltaPct": 50.4
+      },
+      "deltaVsSpike1SkeraPostOpt": {
+        "rawDeltaBytes": 436102,
+        "rawDeltaPct": 51.14,
+        "gzipDeltaBytes": 176149,
+        "gzipDeltaPct": 56.34,
+        "brotliDeltaBytes": 130822,
+        "brotliDeltaPct": 52.56
+      }
+    }
+  },
+  "task1Metadata": {
+    "corpusFonts": {
+      "Pretendard-Regular.ttf": {
+        "fileSizeBytes": 2725828,
+        "extractMs": 4.25,
+        "format": "glyf",
+        "tableTags": [
+          "DSIG",
+          "GDEF",
+          "GPOS",
+          "GSUB",
+          "OS/2",
+          "cmap",
+          "glyf",
+          "head",
+          "hhea",
+          "hmtx",
+          "loca",
+          "maxp",
+          "name",
+          "post"
+        ],
+        "faceIndex": 0,
+        "glyphCount": 14716,
+        "name": {
+          "family": {
+            "en0409": "Pretendard",
+            "en": "Pretendard",
+            "ko0412": null,
+            "ko": null
+          },
+          "subfamily": {
+            "en0409": "Regular",
+            "en": "Regular",
+            "ko0412": null,
+            "ko": null
+          },
+          "fullName": {
+            "en0409": "Pretendard Regular",
+            "en": "Pretendard Regular",
+            "ko0412": null,
+            "ko": null
+          },
+          "typographicFamily": {
+            "en0409": "Pretendard",
+            "en": "Pretendard",
+            "ko0412": null,
+            "ko": null
+          },
+          "typographicSubfamily": {
+            "en0409": "Regular",
+            "en": "Regular",
+            "ko0412": null,
+            "ko": null
+          }
+        },
+        "head": {
+          "unitsPerEm": 2048,
+          "xMin": -1494,
+          "yMin": -602,
+          "xMax": 5460,
+          "yMax": 2172
+        },
+        "os2": {
+          "version": 4,
+          "usWeightClass": 400,
+          "usWidthClass": 5,
+          "fsSelection": {
+            "raw": 192,
+            "italic": false,
+            "bold": false,
+            "regular": true,
+            "useTypoMetrics": true,
+            "oblique": false
+          },
+          "sTypoAscender": 1949,
+          "sTypoDescender": -494,
+          "sTypoLineGap": 0,
+          "usWinAscent": 1949,
+          "usWinDescent": 494,
+          "xAvgCharWidth": 1693,
+          "sCapHeight": 1448,
+          "sxHeight": 1086
+        },
+        "hhea": {
+          "ascender": 1950,
+          "descender": -494,
+          "lineGap": 0,
+          "advanceWidthMax": 5530
+        },
+        "effectiveMetrics": {
+          "source": "OS/2.typo",
+          "ascent": 1949,
+          "descent": -494,
+          "leading": 0,
+          "isMonospace": false,
+          "averageWidth": 1693
+        },
+        "fvar": {
+          "isVariable": false,
+          "axes": [],
+          "namedInstances": []
+        },
+        "glyphAdvanceMetrics": {
+          "latinPlainAz": {
+            "meanUnits": 1036.8462,
+            "ratioToUpem": 0.506273,
+            "mappedCount": 26,
+            "totalCount": 26
+          },
+          "latinWeightedEn": {
+            "meanUnits": 916.132,
+            "ratioToUpem": 0.44733,
+            "mappedCount": 27,
+            "totalCount": 27
+          },
+          "latinPangram": {
+            "meanUnits": 955.1628,
+            "ratioToUpem": 0.466388,
+            "mappedCount": 43,
+            "totalCount": 43
+          },
+          "hangulBasic14": {
+            "meanUnits": 1770,
+            "ratioToUpem": 0.864258,
+            "mappedCount": 14,
+            "totalCount": 14
+          },
+          "hangulCommon": {
+            "meanUnits": 1770,
+            "ratioToUpem": 0.864258,
+            "mappedCount": 90,
+            "totalCount": 90
+          },
+          "spaceAdvanceUnits": 514,
+          "mixedKoEn": {
+            "meanUnits": 1497.7692,
+            "ratioToUpem": 0.731333,
+            "mappedCount": 117,
+            "totalCount": 117
+          },
+          "os2XAvgCharWidth": {
+            "units": 1693,
+            "ratioToUpem": 0.82666
+          },
+          "os2VsLatinWeightedRatio": 1.848,
+          "os2VsHangulRatio": 0.9565
+        }
+      },
+      "PretendardVariable.ttf": {
+        "fileSizeBytes": 6739336,
+        "extractMs": 1.55,
+        "format": "glyf",
+        "tableTags": [
+          "GDEF",
+          "GPOS",
+          "GSUB",
+          "OS/2",
+          "STAT",
+          "cmap",
+          "fvar",
+          "glyf",
+          "gvar",
+          "head",
+          "hhea",
+          "hmtx",
+          "loca",
+          "maxp",
+          "name",
+          "post"
+        ],
+        "faceIndex": 0,
+        "glyphCount": 14757,
+        "name": {
+          "family": {
+            "en0409": "Pretendard Variable",
+            "en": "Pretendard Variable",
+            "ko0412": null,
+            "ko": null
+          },
+          "subfamily": {
+            "en0409": "Regular",
+            "en": "Regular",
+            "ko0412": null,
+            "ko": null
+          },
+          "fullName": {
+            "en0409": "Pretendard Variable",
+            "en": "Pretendard Variable",
+            "ko0412": null,
+            "ko": null
+          },
+          "typographicFamily": {
+            "en0409": "Pretendard Variable",
+            "en": "Pretendard Variable",
+            "ko0412": null,
+            "ko": null
+          },
+          "typographicSubfamily": {
+            "en0409": "Regular",
+            "en": "Regular",
+            "ko0412": null,
+            "ko": null
+          }
+        },
+        "head": {
+          "unitsPerEm": 2048,
+          "xMin": -1494,
+          "yMin": -602,
+          "xMax": 5460,
+          "yMax": 2172
+        },
+        "os2": {
+          "version": 4,
+          "usWeightClass": 400,
+          "usWidthClass": 5,
+          "fsSelection": {
+            "raw": 192,
+            "italic": false,
+            "bold": false,
+            "regular": true,
+            "useTypoMetrics": true,
+            "oblique": false
+          },
+          "sTypoAscender": 1950,
+          "sTypoDescender": -494,
+          "sTypoLineGap": 0,
+          "usWinAscent": 1950,
+          "usWinDescent": 494,
+          "xAvgCharWidth": 1693,
+          "sCapHeight": 1448,
+          "sxHeight": 1086
+        },
+        "hhea": {
+          "ascender": 1950,
+          "descender": -494,
+          "lineGap": 0,
+          "advanceWidthMax": 5530
+        },
+        "effectiveMetrics": {
+          "source": "OS/2.typo",
+          "ascent": 1950,
+          "descent": -494,
+          "leading": 0,
+          "isMonospace": false,
+          "averageWidth": 1693
+        },
+        "fvar": {
+          "isVariable": true,
+          "axes": [
+            {
+              "tag": "wght",
+              "name": "Weight",
+              "minValue": 45,
+              "defaultValue": 400,
+              "maxValue": 930,
+              "isHidden": false
+            }
+          ],
+          "namedInstances": [
+            {
+              "subfamilyName": "Thin",
+              "postscriptName": "PretendardVariable-Thin",
+              "coordinates": {
+                "wght": 100
+              }
+            },
+            {
+              "subfamilyName": "ExtraLight",
+              "postscriptName": "PretendardVariable-ExtraLight",
+              "coordinates": {
+                "wght": 200
+              }
+            },
+            {
+              "subfamilyName": "Light",
+              "postscriptName": "PretendardVariable-Light",
+              "coordinates": {
+                "wght": 300
+              }
+            },
+            {
+              "subfamilyName": "Regular",
+              "postscriptName": "PretendardVariable-Regular",
+              "coordinates": {
+                "wght": 400
+              }
+            },
+            {
+              "subfamilyName": "Medium",
+              "postscriptName": "PretendardVariable-Medium",
+              "coordinates": {
+                "wght": 500
+              }
+            },
+            {
+              "subfamilyName": "SemiBold",
+              "postscriptName": "PretendardVariable-SemiBold",
+              "coordinates": {
+                "wght": 600
+              }
+            },
+            {
+              "subfamilyName": "Bold",
+              "postscriptName": "PretendardVariable-Bold",
+              "coordinates": {
+                "wght": 700
+              }
+            },
+            {
+              "subfamilyName": "ExtraBold",
+              "postscriptName": "PretendardVariable-ExtraBold",
+              "coordinates": {
+                "wght": 800
+              }
+            },
+            {
+              "subfamilyName": "Black",
+              "postscriptName": "PretendardVariable-Black",
+              "coordinates": {
+                "wght": 900
+              }
+            }
+          ]
+        },
+        "glyphAdvanceMetrics": {
+          "latinPlainAz": {
+            "meanUnits": 1036.8462,
+            "ratioToUpem": 0.506273,
+            "mappedCount": 26,
+            "totalCount": 26
+          },
+          "latinWeightedEn": {
+            "meanUnits": 916.132,
+            "ratioToUpem": 0.44733,
+            "mappedCount": 27,
+            "totalCount": 27
+          },
+          "latinPangram": {
+            "meanUnits": 955.1628,
+            "ratioToUpem": 0.466388,
+            "mappedCount": 43,
+            "totalCount": 43
+          },
+          "hangulBasic14": {
+            "meanUnits": 1770,
+            "ratioToUpem": 0.864258,
+            "mappedCount": 14,
+            "totalCount": 14
+          },
+          "hangulCommon": {
+            "meanUnits": 1770,
+            "ratioToUpem": 0.864258,
+            "mappedCount": 90,
+            "totalCount": 90
+          },
+          "spaceAdvanceUnits": 514,
+          "mixedKoEn": {
+            "meanUnits": 1497.7692,
+            "ratioToUpem": 0.731333,
+            "mappedCount": 117,
+            "totalCount": 117
+          },
+          "os2XAvgCharWidth": {
+            "units": 1693,
+            "ratioToUpem": 0.82666
+          },
+          "os2VsLatinWeightedRatio": 1.848,
+          "os2VsHangulRatio": 0.9565
+        }
+      },
+      "NotoSansCJKkr-Regular.otf": {
+        "fileSizeBytes": 16433112,
+        "extractMs": 7.25,
+        "format": "CFF ",
+        "tableTags": [
+          "BASE",
+          "CFF ",
+          "DSIG",
+          "GDEF",
+          "GPOS",
+          "GSUB",
+          "OS/2",
+          "VORG",
+          "cmap",
+          "head",
+          "hhea",
+          "hmtx",
+          "maxp",
+          "name",
+          "post",
+          "vhea",
+          "vmtx"
+        ],
+        "faceIndex": 0,
+        "glyphCount": 65535,
+        "name": {
+          "family": {
+            "en0409": "Noto Sans CJK KR",
+            "en": "Noto Sans CJK KR",
+            "ko0412": "Noto Sans CJK KR",
+            "ko": "Noto Sans CJK KR"
+          },
+          "subfamily": {
+            "en0409": "Regular",
+            "en": "Regular",
+            "ko0412": "Regular",
+            "ko": "Regular"
+          },
+          "fullName": {
+            "en0409": "Noto Sans CJK KR",
+            "en": "Noto Sans CJK KR",
+            "ko0412": "Noto Sans CJK KR",
+            "ko": "Noto Sans CJK KR"
+          },
+          "typographicFamily": {
+            "en0409": null,
+            "en": null,
+            "ko0412": null,
+            "ko": null
+          },
+          "typographicSubfamily": {
+            "en0409": null,
+            "en": null,
+            "ko0412": null,
+            "ko": null
+          }
+        },
+        "head": {
+          "unitsPerEm": 1000,
+          "xMin": -1002,
+          "yMin": -1048,
+          "xMax": 2928,
+          "yMax": 1808
+        },
+        "os2": {
+          "version": 3,
+          "usWeightClass": 400,
+          "usWidthClass": 5,
+          "fsSelection": {
+            "raw": 64,
+            "italic": false,
+            "bold": false,
+            "regular": true,
+            "useTypoMetrics": false,
+            "oblique": false
+          },
+          "sTypoAscender": 880,
+          "sTypoDescender": -120,
+          "sTypoLineGap": 0,
+          "usWinAscent": 1160,
+          "usWinDescent": 288,
+          "xAvgCharWidth": 979,
+          "sCapHeight": 733,
+          "sxHeight": 543
+        },
+        "hhea": {
+          "ascender": 1160,
+          "descender": -288,
+          "lineGap": 0,
+          "advanceWidthMax": 3000
+        },
+        "effectiveMetrics": {
+          "source": "hhea",
+          "ascent": 1160,
+          "descent": -288,
+          "leading": 0,
+          "isMonospace": false,
+          "averageWidth": 979
+        },
+        "fvar": {
+          "isVariable": false,
+          "axes": [],
+          "namedInstances": []
+        },
+        "glyphAdvanceMetrics": {
+          "latinPlainAz": {
+            "meanUnits": 530.2308,
+            "ratioToUpem": 0.530231,
+            "mappedCount": 26,
+            "totalCount": 26
+          },
+          "latinWeightedEn": {
+            "meanUnits": 465.938,
+            "ratioToUpem": 0.465938,
+            "mappedCount": 27,
+            "totalCount": 27
+          },
+          "latinPangram": {
+            "meanUnits": 481.5116,
+            "ratioToUpem": 0.481512,
+            "mappedCount": 43,
+            "totalCount": 43
+          },
+          "hangulBasic14": {
+            "meanUnits": 920,
+            "ratioToUpem": 0.92,
+            "mappedCount": 14,
+            "totalCount": 14
+          },
+          "hangulCommon": {
+            "meanUnits": 920,
+            "ratioToUpem": 0.92,
+            "mappedCount": 90,
+            "totalCount": 90
+          },
+          "spaceAdvanceUnits": 224,
+          "mixedKoEn": {
+            "meanUnits": 772.4462,
+            "ratioToUpem": 0.772446,
+            "mappedCount": 117,
+            "totalCount": 117
+          },
+          "os2XAvgCharWidth": {
+            "units": 979,
+            "ratioToUpem": 0.979
+          },
+          "os2VsLatinWeightedRatio": 2.1011,
+          "os2VsHangulRatio": 1.0641
+        }
+      },
+      "SourceHanSansKR-VF.otf": {
+        "fileSizeBytes": 8891720,
+        "extractMs": 1.07,
+        "format": "CFF2",
+        "tableTags": [
+          "BASE",
+          "CFF2",
+          "GDEF",
+          "GPOS",
+          "GSUB",
+          "HVAR",
+          "OS/2",
+          "STAT",
+          "VORG",
+          "VVAR",
+          "avar",
+          "cmap",
+          "fvar",
+          "head",
+          "hhea",
+          "hmtx",
+          "maxp",
+          "name",
+          "post",
+          "vhea",
+          "vmtx"
+        ],
+        "faceIndex": 0,
+        "glyphCount": 24973,
+        "name": {
+          "family": {
+            "en0409": "Source Han Sans KR VF",
+            "en": "Source Han Sans KR VF",
+            "ko0412": "본고딕 KR VF",
+            "ko": "본고딕 KR VF"
+          },
+          "subfamily": {
+            "en0409": "Regular",
+            "en": "Regular",
+            "ko0412": "Regular",
+            "ko": "Regular"
+          },
+          "fullName": {
+            "en0409": "Source Han Sans KR VF",
+            "en": "Source Han Sans KR VF",
+            "ko0412": "본고딕 KR VF",
+            "ko": "본고딕 KR VF"
+          },
+          "typographicFamily": {
+            "en0409": null,
+            "en": null,
+            "ko0412": null,
+            "ko": null
+          },
+          "typographicSubfamily": {
+            "en0409": "ExtraLight",
+            "en": "ExtraLight",
+            "ko0412": "ExtraLight",
+            "ko": "ExtraLight"
+          }
+        },
+        "head": {
+          "unitsPerEm": 1000,
+          "xMin": -991,
+          "yMin": -1050,
+          "xMax": 2930,
+          "yMax": 1810
+        },
+        "os2": {
+          "version": 3,
+          "usWeightClass": 250,
+          "usWidthClass": 5,
+          "fsSelection": {
+            "raw": 0,
+            "italic": false,
+            "bold": false,
+            "regular": false,
+            "useTypoMetrics": false,
+            "oblique": false
+          },
+          "sTypoAscender": 880,
+          "sTypoDescender": -120,
+          "sTypoLineGap": 0,
+          "usWinAscent": 1160,
+          "usWinDescent": 288,
+          "xAvgCharWidth": 944,
+          "sCapHeight": 733,
+          "sxHeight": 543
+        },
+        "hhea": {
+          "ascender": 1160,
+          "descender": -288,
+          "lineGap": 0,
+          "advanceWidthMax": 3000
+        },
+        "effectiveMetrics": {
+          "source": "hhea",
+          "ascent": 1160,
+          "descent": -288,
+          "leading": 0,
+          "isMonospace": false,
+          "averageWidth": 944
+        },
+        "fvar": {
+          "isVariable": true,
+          "axes": [
+            {
+              "tag": "wght",
+              "name": "Weight",
+              "minValue": 250,
+              "defaultValue": 250,
+              "maxValue": 900,
+              "isHidden": false
+            }
+          ],
+          "namedInstances": [
+            {
+              "subfamilyName": "ExtraLight",
+              "postscriptName": "SourceHanSansKRVF-ExtraLight",
+              "coordinates": {
+                "wght": 250
+              }
+            },
+            {
+              "subfamilyName": "Light",
+              "postscriptName": "SourceHanSansKRVF-Light",
+              "coordinates": {
+                "wght": 300
+              }
+            },
+            {
+              "subfamilyName": "Normal",
+              "postscriptName": "SourceHanSansKRVF-Normal",
+              "coordinates": {
+                "wght": 350
+              }
+            },
+            {
+              "subfamilyName": "Regular",
+              "postscriptName": "SourceHanSansKRVF-Regular",
+              "coordinates": {
+                "wght": 400
+              }
+            },
+            {
+              "subfamilyName": "Medium",
+              "postscriptName": "SourceHanSansKRVF-Medium",
+              "coordinates": {
+                "wght": 500
+              }
+            },
+            {
+              "subfamilyName": "Bold",
+              "postscriptName": "SourceHanSansKRVF-Bold",
+              "coordinates": {
+                "wght": 700
+              }
+            },
+            {
+              "subfamilyName": "Heavy",
+              "postscriptName": "SourceHanSansKRVF-Heavy",
+              "coordinates": {
+                "wght": 900
+              }
+            }
+          ]
+        },
+        "glyphAdvanceMetrics": {
+          "latinPlainAz": {
+            "meanUnits": 494.3846,
+            "ratioToUpem": 0.494385,
+            "mappedCount": 26,
+            "totalCount": 26
+          },
+          "latinWeightedEn": {
+            "meanUnits": 438.236,
+            "ratioToUpem": 0.438236,
+            "mappedCount": 27,
+            "totalCount": 27
+          },
+          "latinPangram": {
+            "meanUnits": 453.2558,
+            "ratioToUpem": 0.453256,
+            "mappedCount": 43,
+            "totalCount": 43
+          },
+          "hangulBasic14": {
+            "meanUnits": 920,
+            "ratioToUpem": 0.92,
+            "mappedCount": 14,
+            "totalCount": 14
+          },
+          "hangulCommon": {
+            "meanUnits": 920,
+            "ratioToUpem": 0.92,
+            "mappedCount": 90,
+            "totalCount": 90
+          },
+          "spaceAdvanceUnits": 220,
+          "mixedKoEn": {
+            "meanUnits": 764.8769,
+            "ratioToUpem": 0.764877,
+            "mappedCount": 117,
+            "totalCount": 117
+          },
+          "os2XAvgCharWidth": {
+            "units": 944,
+            "ratioToUpem": 0.944
+          },
+          "os2VsLatinWeightedRatio": 2.1541,
+          "os2VsHangulRatio": 1.0261
+        }
+      },
+      "FiraCode-Regular.ttf": {
+        "fileSizeBytes": 289624,
+        "extractMs": 0.09,
+        "format": "glyf",
+        "tableTags": [
+          "DSIG",
+          "GDEF",
+          "GPOS",
+          "GSUB",
+          "OS/2",
+          "cmap",
+          "cvt ",
+          "fpgm",
+          "gasp",
+          "glyf",
+          "head",
+          "hhea",
+          "hmtx",
+          "loca",
+          "maxp",
+          "name",
+          "post",
+          "prep"
+        ],
+        "faceIndex": 0,
+        "glyphCount": 2030,
+        "name": {
+          "family": {
+            "en0409": "Fira Code",
+            "en": "Fira Code",
+            "ko0412": null,
+            "ko": null
+          },
+          "subfamily": {
+            "en0409": "Regular",
+            "en": "Regular",
+            "ko0412": null,
+            "ko": null
+          },
+          "fullName": {
+            "en0409": "Fira Code Regular",
+            "en": "Fira Code Regular",
+            "ko0412": null,
+            "ko": null
+          },
+          "typographicFamily": {
+            "en0409": null,
+            "en": null,
+            "ko0412": null,
+            "ko": null
+          },
+          "typographicSubfamily": {
+            "en0409": null,
+            "en": null,
+            "ko0412": null,
+            "ko": null
+          }
+        },
+        "head": {
+          "unitsPerEm": 1950,
+          "xMin": -3555,
+          "yMin": -1000,
+          "xMax": 2384,
+          "yMax": 2400
+        },
+        "os2": {
+          "version": 4,
+          "usWeightClass": 400,
+          "usWidthClass": 5,
+          "fsSelection": {
+            "raw": 192,
+            "italic": false,
+            "bold": false,
+            "regular": true,
+            "useTypoMetrics": true,
+            "oblique": false
+          },
+          "sTypoAscender": 1800,
+          "sTypoDescender": -600,
+          "sTypoLineGap": 0,
+          "usWinAscent": 1800,
+          "usWinDescent": 600,
+          "xAvgCharWidth": 1200,
+          "sCapHeight": 1377,
+          "sxHeight": 1053
+        },
+        "hhea": {
+          "ascender": 1800,
+          "descender": -600,
+          "lineGap": 0,
+          "advanceWidthMax": 1200
+        },
+        "effectiveMetrics": {
+          "source": "OS/2.typo",
+          "ascent": 1800,
+          "descent": -600,
+          "leading": 0,
+          "isMonospace": true,
+          "averageWidth": 1200
+        },
+        "fvar": {
+          "isVariable": false,
+          "axes": [],
+          "namedInstances": []
+        },
+        "glyphAdvanceMetrics": {
+          "latinPlainAz": {
+            "meanUnits": 1200,
+            "ratioToUpem": 0.615385,
+            "mappedCount": 26,
+            "totalCount": 26
+          },
+          "latinWeightedEn": {
+            "meanUnits": 1200,
+            "ratioToUpem": 0.615385,
+            "mappedCount": 27,
+            "totalCount": 27
+          },
+          "latinPangram": {
+            "meanUnits": 1200,
+            "ratioToUpem": 0.615385,
+            "mappedCount": 43,
+            "totalCount": 43
+          },
+          "hangulBasic14": {
+            "meanUnits": 0,
+            "ratioToUpem": 0,
+            "mappedCount": 0,
+            "totalCount": 14
+          },
+          "hangulCommon": {
+            "meanUnits": 0,
+            "ratioToUpem": 0,
+            "mappedCount": 0,
+            "totalCount": 90
+          },
+          "spaceAdvanceUnits": 1200,
+          "mixedKoEn": null,
+          "os2XAvgCharWidth": {
+            "units": 1200,
+            "ratioToUpem": 0.615385
+          },
+          "os2VsLatinWeightedRatio": 1,
+          "os2VsHangulRatio": null
+        }
+      }
+    },
+    "systemFallbacks": {
+      "AppleSDGothicNeo.ttc#0": {
+        "path": "/System/Library/Fonts/AppleSDGothicNeo.ttc",
+        "fileSizeBytes": 55373848,
+        "extractMs": 8.54,
+        "format": "CFF ",
+        "tableTags": [
+          "BASE",
+          "CFF ",
+          "GPOS",
+          "GSUB",
+          "OS/2",
+          "VORG",
+          "cmap",
+          "head",
+          "hhea",
+          "hmtx",
+          "maxp",
+          "meta",
+          "name",
+          "post",
+          "vhea",
+          "vmtx"
+        ],
+        "faceIndex": 0,
+        "glyphCount": 18662,
+        "name": {
+          "family": {
+            "en0409": null,
+            "en": "Apple SD Gothic Neo",
+            "ko0412": null,
+            "ko": null
+          },
+          "subfamily": {
+            "en0409": null,
+            "en": "Regular",
+            "ko0412": null,
+            "ko": null
+          },
+          "fullName": {
+            "en0409": null,
+            "en": "Apple SD Gothic Neo Regular",
+            "ko0412": null,
+            "ko": null
+          },
+          "typographicFamily": {
+            "en0409": "Apple SD Gothic Neo",
+            "en": "Apple SD Gothic Neo",
+            "ko0412": "Apple SD 산돌고딕 Neo",
+            "ko": "Apple SD 산돌고딕 Neo"
+          },
+          "typographicSubfamily": {
+            "en0409": "Regular",
+            "en": "Regular",
+            "ko0412": "일반체",
+            "ko": "일반체"
+          }
+        },
+        "head": {
+          "unitsPerEm": 1000,
+          "xMin": -54,
+          "yMin": -198,
+          "xMax": 1075,
+          "yMax": 1023
+        },
+        "os2": {
+          "version": 3,
+          "usWeightClass": 400,
+          "usWidthClass": 5,
+          "fsSelection": {
+            "raw": 64,
+            "italic": false,
+            "bold": false,
+            "regular": true,
+            "useTypoMetrics": false,
+            "oblique": false
+          },
+          "sTypoAscender": 900,
+          "sTypoDescender": -300,
+          "sTypoLineGap": 0,
+          "usWinAscent": 900,
+          "usWinDescent": 300,
+          "xAvgCharWidth": 847,
+          "sCapHeight": 700,
+          "sxHeight": 502
+        },
+        "hhea": {
+          "ascender": 900,
+          "descender": -300,
+          "lineGap": 0,
+          "advanceWidthMax": 1150
+        },
+        "effectiveMetrics": {
+          "source": "hhea",
+          "ascent": 900,
+          "descent": -300,
+          "leading": 0,
+          "isMonospace": false,
+          "averageWidth": 847
+        },
+        "fvar": {
+          "isVariable": false,
+          "axes": [],
+          "namedInstances": []
+        },
+        "glyphAdvanceMetrics": {
+          "latinPlainAz": {
+            "meanUnits": 471.8077,
+            "ratioToUpem": 0.471808,
+            "mappedCount": 26,
+            "totalCount": 26
+          },
+          "latinWeightedEn": {
+            "meanUnits": 422.492,
+            "ratioToUpem": 0.422492,
+            "mappedCount": 27,
+            "totalCount": 27
+          },
+          "latinPangram": {
+            "meanUnits": 440.2093,
+            "ratioToUpem": 0.440209,
+            "mappedCount": 43,
+            "totalCount": 43
+          },
+          "hangulBasic14": {
+            "meanUnits": 865,
+            "ratioToUpem": 0.865,
+            "mappedCount": 14,
+            "totalCount": 14
+          },
+          "hangulCommon": {
+            "meanUnits": 865,
+            "ratioToUpem": 0.865,
+            "mappedCount": 90,
+            "totalCount": 90
+          },
+          "spaceAdvanceUnits": 263,
+          "mixedKoEn": {
+            "meanUnits": 726.1615,
+            "ratioToUpem": 0.726162,
+            "mappedCount": 117,
+            "totalCount": 117
+          },
+          "os2XAvgCharWidth": {
+            "units": 847,
+            "ratioToUpem": 0.847
+          },
+          "os2VsLatinWeightedRatio": 2.0048,
+          "os2VsHangulRatio": 0.9792
+        }
+      },
+      "Arial.ttf": {
+        "path": "/System/Library/Fonts/Supplemental/Arial.ttf",
+        "fileSizeBytes": 773236,
+        "extractMs": 0.11,
+        "format": "glyf",
+        "tableTags": [
+          "DSIG",
+          "GDEF",
+          "GPOS",
+          "GSUB",
+          "JSTF",
+          "LTSH",
+          "OS/2",
+          "PCLT",
+          "VDMX",
+          "cmap",
+          "cvt ",
+          "fpgm",
+          "gasp",
+          "glyf",
+          "hdmx",
+          "head",
+          "hhea",
+          "hmtx",
+          "kern",
+          "loca",
+          "maxp",
+          "name",
+          "post",
+          "prep"
+        ],
+        "faceIndex": 0,
+        "glyphCount": 3381,
+        "name": {
+          "family": {
+            "en0409": "Arial",
+            "en": "Arial",
+            "ko0412": null,
+            "ko": null
+          },
+          "subfamily": {
+            "en0409": "Regular",
+            "en": "Regular",
+            "ko0412": null,
+            "ko": null
+          },
+          "fullName": {
+            "en0409": "Arial",
+            "en": "Arial",
+            "ko0412": null,
+            "ko": null
+          },
+          "typographicFamily": {
+            "en0409": null,
+            "en": null,
+            "ko0412": null,
+            "ko": null
+          },
+          "typographicSubfamily": {
+            "en0409": null,
+            "en": null,
+            "ko0412": null,
+            "ko": null
+          }
+        },
+        "head": {
+          "unitsPerEm": 2048,
+          "xMin": -1361,
+          "yMin": -665,
+          "xMax": 4096,
+          "yMax": 2060
+        },
+        "os2": {
+          "version": 3,
+          "usWeightClass": 400,
+          "usWidthClass": 5,
+          "fsSelection": {
+            "raw": 64,
+            "italic": false,
+            "bold": false,
+            "regular": true,
+            "useTypoMetrics": false,
+            "oblique": false
+          },
+          "sTypoAscender": 1491,
+          "sTypoDescender": -431,
+          "sTypoLineGap": 307,
+          "usWinAscent": 1854,
+          "usWinDescent": 434,
+          "xAvgCharWidth": 904,
+          "sCapHeight": 1467,
+          "sxHeight": 1062
+        },
+        "hhea": {
+          "ascender": 1854,
+          "descender": -434,
+          "lineGap": 67,
+          "advanceWidthMax": 4096
+        },
+        "effectiveMetrics": {
+          "source": "hhea",
+          "ascent": 1854,
+          "descent": -434,
+          "leading": 67,
+          "isMonospace": false,
+          "averageWidth": 904
+        },
+        "fvar": {
+          "isVariable": false,
+          "axes": [],
+          "namedInstances": []
+        },
+        "glyphAdvanceMetrics": {
+          "latinPlainAz": {
+            "meanUnits": 1002.5769,
+            "ratioToUpem": 0.48954,
+            "mappedCount": 26,
+            "totalCount": 26
+          },
+          "latinWeightedEn": {
+            "meanUnits": 904.463,
+            "ratioToUpem": 0.441632,
+            "mappedCount": 27,
+            "totalCount": 27
+          },
+          "latinPangram": {
+            "meanUnits": 942.4419,
+            "ratioToUpem": 0.460177,
+            "mappedCount": 43,
+            "totalCount": 43
+          },
+          "hangulBasic14": {
+            "meanUnits": 0,
+            "ratioToUpem": 0,
+            "mappedCount": 0,
+            "totalCount": 14
+          },
+          "hangulCommon": {
+            "meanUnits": 0,
+            "ratioToUpem": 0,
+            "mappedCount": 0,
+            "totalCount": 90
+          },
+          "spaceAdvanceUnits": 569,
+          "mixedKoEn": null,
+          "os2XAvgCharWidth": {
+            "units": 904,
+            "ratioToUpem": 0.441406
+          },
+          "os2VsLatinWeightedRatio": 0.9995,
+          "os2VsHangulRatio": null
+        }
+      }
+    }
+  },
+  "task2Cls": {
+    "delayMs": 400,
+    "articleCodepointCount": 313,
+    "articleSfntBytes": 58572,
+    "articleWoff2Bytes": 0,
+    "articleSubsetMs": 19.57,
+    "articleWoff2Ms": 135.48,
+    "fallbackStrategies": {
+      "appleSdGothicNeo": {
+        "hangul": {
+          "strategy": "hangul",
+          "basis": "skrifa hangulCommon mean advance / upem",
+          "metricSource": "OS/2.typo",
+          "webfontRatioToUpem": 0.864258,
+          "fallbackRatioToUpem": 0.865,
+          "sizeAdjustPct": 99.91,
+          "ascentOverridePct": 95.25,
+          "descentOverridePct": 24.14,
+          "lineGapOverridePct": 0
+        },
+        "latin": {
+          "strategy": "latin",
+          "basis": "skrifa latinWeightedEn advance / upem",
+          "metricSource": "OS/2.typo",
+          "webfontRatioToUpem": 0.44733,
+          "fallbackRatioToUpem": 0.422492,
+          "sizeAdjustPct": 105.88,
+          "ascentOverridePct": 89.88,
+          "descentOverridePct": 22.78,
+          "lineGapOverridePct": 0
+        },
+        "mixed_ko_en": {
+          "strategy": "mixed_ko_en",
+          "basis": "skrifa 0.70*hangulCommon + 0.20*latinPlainAz + 0.10*space / upem",
+          "metricSource": "OS/2.typo",
+          "webfontRatioToUpem": 0.731333,
+          "fallbackRatioToUpem": 0.726162,
+          "sizeAdjustPct": 100.71,
+          "ascentOverridePct": 94.49,
+          "descentOverridePct": 23.95,
+          "lineGapOverridePct": 0
+        },
+        "os2_xAvgCharWidth": {
+          "strategy": "os2_xAvgCharWidth",
+          "basis": "OS/2.xAvgCharWidth / upem (Fontaine/naive baseline)",
+          "metricSource": "OS/2.typo",
+          "webfontRatioToUpem": 0.82666,
+          "fallbackRatioToUpem": 0.847,
+          "sizeAdjustPct": 97.6,
+          "ascentOverridePct": 97.51,
+          "descentOverridePct": 24.71,
+          "lineGapOverridePct": 0
+        }
+      },
+      "arial": {
+        "latin": {
+          "strategy": "latin",
+          "basis": "skrifa latinWeightedEn advance / upem",
+          "metricSource": "OS/2.typo",
+          "webfontRatioToUpem": 0.44733,
+          "fallbackRatioToUpem": 0.441632,
+          "sizeAdjustPct": 101.29,
+          "ascentOverridePct": 93.95,
+          "descentOverridePct": 23.81,
+          "lineGapOverridePct": 0
+        },
+        "os2_xAvgCharWidth": {
+          "strategy": "os2_xAvgCharWidth",
+          "basis": "OS/2.xAvgCharWidth / upem (Fontaine/naive baseline)",
+          "metricSource": "OS/2.typo",
+          "webfontRatioToUpem": 0.82666,
+          "fallbackRatioToUpem": 0.441406,
+          "sizeAdjustPct": 187.28,
+          "ascentOverridePct": 50.82,
+          "descentOverridePct": 12.88,
+          "lineGapOverridePct": 0
+        }
+      }
+    },
+    "generatedCss": {
+      "appleHangul": "@font-face {\n  font-family: 'Pretendard';\n  src: url('/fonts/pretendard-article.woff2?delay=400') format('woff2');\n  font-weight: 400;\n  font-style: normal;\n  font-display: swap;\n}\n\n@font-face {\n  font-family: 'Pretendard Fallback Hangul';\n  src: local('Apple SD Gothic Neo Regular'), local('Apple SD Gothic Neo');\n  size-adjust: 99.91%;\n  ascent-override: 95.25%;\n  descent-override: 24.14%;\n  line-gap-override: 0.00%;\n}",
+      "appleLatin": "@font-face {\n  font-family: 'Pretendard';\n  src: url('/fonts/pretendard-article.woff2?delay=400') format('woff2');\n  font-weight: 400;\n  font-style: normal;\n  font-display: swap;\n}\n\n@font-face {\n  font-family: 'Pretendard Fallback Latin';\n  src: local('Apple SD Gothic Neo Regular'), local('Apple SD Gothic Neo');\n  size-adjust: 105.88%;\n  ascent-override: 89.88%;\n  descent-override: 22.78%;\n  line-gap-override: 0.00%;\n}",
+      "appleMixed": "@font-face {\n  font-family: 'Pretendard';\n  src: url('/fonts/pretendard-article.woff2?delay=400') format('woff2');\n  font-weight: 400;\n  font-style: normal;\n  font-display: swap;\n}\n\n@font-face {\n  font-family: 'Pretendard Fallback Mixed';\n  src: local('Apple SD Gothic Neo Regular'), local('Apple SD Gothic Neo');\n  size-adjust: 100.71%;\n  ascent-override: 94.49%;\n  descent-override: 23.95%;\n  line-gap-override: 0.00%;\n}",
+      "arialLatin": "@font-face {\n  font-family: 'Pretendard';\n  src: url('/fonts/pretendard-article.woff2?delay=400') format('woff2');\n  font-weight: 400;\n  font-style: normal;\n  font-display: swap;\n}\n\n@font-face {\n  font-family: 'Pretendard Fallback Arial Latin';\n  src: local('Arial');\n  size-adjust: 101.29%;\n  ascent-override: 93.95%;\n  descent-override: 23.81%;\n  line-gap-override: 0.00%;\n}",
+      "arialNaiveOs2": "@font-face {\n  font-family: 'Pretendard';\n  src: url('/fonts/pretendard-article.woff2?delay=400') format('woff2');\n  font-weight: 400;\n  font-style: normal;\n  font-display: swap;\n}\n\n@font-face {\n  font-family: 'Pretendard Fallback Arial Naive';\n  src: local('Arial');\n  size-adjust: 187.28%;\n  ascent-override: 50.82%;\n  descent-override: 12.88%;\n  line-gap-override: 0.00%;\n}"
+    },
+    "localFontSanityCheck": [
+      {
+        "label": "Apple SD Gothic Neo (system name)",
+        "plainWidth": 420.456,
+        "localWidth": 492.761,
+        "serifWidth": 492.761,
+        "diffPx": 72.305,
+        "matchesPlain": false
+      },
+      {
+        "label": "Apple SD Gothic Neo Regular (full name)",
+        "plainWidth": 420.456,
+        "localWidth": 420.456,
+        "serifWidth": 492.761,
+        "diffPx": 0,
+        "matchesPlain": true
+      },
+      {
+        "label": "AppleSDGothicNeo-Regular (PostScript name)",
+        "plainWidth": 420.456,
+        "localWidth": 420.456,
+        "serifWidth": 492.761,
+        "diffPx": 0,
+        "matchesPlain": true
+      },
+      {
+        "label": "Arial",
+        "plainWidth": 615.047,
+        "localWidth": 615.047,
+        "serifWidth": 657.506,
+        "diffPx": 0,
+        "matchesPlain": true
+      }
+    ],
+    "measurements": {
+      "normal": {
+        "case-a-plain-apple": {
+          "caseId": "case-a-plain-apple",
+          "lineHeight": "normal",
+          "clsScore": 0,
+          "shiftEntryCount": 0,
+          "clsObserverActive": true,
+          "articleHeightBeforePx": 656,
+          "articleHeightAfterPx": 657,
+          "articleHeightDeltaPx": 1,
+          "articleHeightAbsDeltaPx": 1,
+          "summaryTopBeforePx": 704,
+          "summaryTopAfterPx": 705,
+          "summaryTopDeltaPx": 1,
+          "paragraphsWithLineWrapChange": 0,
+          "paragraphsWithHeightChange": 0,
+          "totalParagraphs": 6,
+          "webfontLoadedBeforeMeasure": false,
+          "webfontLoadedAfter": true,
+          "fontReadyAtMs": 416,
+          "totalElapsedMs": 609,
+          "consoleErrors": [],
+          "pageErrors": [],
+          "paragraphDetails": [
+            {
+              "p": 0,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 84,
+              "afterHeightPx": 84,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 1,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 84,
+              "afterHeightPx": 84,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 2,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 84,
+              "afterHeightPx": 84,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 3,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 84,
+              "afterHeightPx": 84,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 4,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 84,
+              "afterHeightPx": 84,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 5,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 84,
+              "afterHeightPx": 84,
+              "heightDeltaPx": 0
+            }
+          ],
+          "shiftEntries": []
+        },
+        "case-b-apple-hangul": {
+          "caseId": "case-b-apple-hangul",
+          "lineHeight": "normal",
+          "clsScore": 0,
+          "shiftEntryCount": 0,
+          "clsObserverActive": true,
+          "articleHeightBeforePx": 657,
+          "articleHeightAfterPx": 657,
+          "articleHeightDeltaPx": 0,
+          "articleHeightAbsDeltaPx": 0,
+          "summaryTopBeforePx": 705,
+          "summaryTopAfterPx": 705,
+          "summaryTopDeltaPx": 0,
+          "paragraphsWithLineWrapChange": 0,
+          "paragraphsWithHeightChange": 0,
+          "totalParagraphs": 6,
+          "webfontLoadedBeforeMeasure": false,
+          "webfontLoadedAfter": true,
+          "fontReadyAtMs": 423.1,
+          "totalElapsedMs": 622,
+          "consoleErrors": [],
+          "pageErrors": [],
+          "paragraphDetails": [
+            {
+              "p": 0,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 84,
+              "afterHeightPx": 84,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 1,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 84,
+              "afterHeightPx": 84,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 2,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 84,
+              "afterHeightPx": 84,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 3,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 84,
+              "afterHeightPx": 84,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 4,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 84,
+              "afterHeightPx": 84,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 5,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 84,
+              "afterHeightPx": 84,
+              "heightDeltaPx": 0
+            }
+          ],
+          "shiftEntries": []
+        },
+        "case-b-apple-latin": {
+          "caseId": "case-b-apple-latin",
+          "lineHeight": "normal",
+          "clsScore": 0.025135,
+          "shiftEntryCount": 1,
+          "clsObserverActive": true,
+          "articleHeightBeforePx": 733,
+          "articleHeightAfterPx": 657,
+          "articleHeightDeltaPx": -76,
+          "articleHeightAbsDeltaPx": 76,
+          "summaryTopBeforePx": 781,
+          "summaryTopAfterPx": 705,
+          "summaryTopDeltaPx": -76,
+          "paragraphsWithLineWrapChange": 2,
+          "paragraphsWithHeightChange": 2,
+          "totalParagraphs": 6,
+          "webfontLoadedBeforeMeasure": false,
+          "webfontLoadedAfter": true,
+          "fontReadyAtMs": 413.7,
+          "totalElapsedMs": 587,
+          "consoleErrors": [],
+          "pageErrors": [],
+          "paragraphDetails": [
+            {
+              "p": 0,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 84,
+              "afterHeightPx": 84,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 1,
+              "beforeLines": 5,
+              "afterLines": 4,
+              "beforeHeightPx": 105,
+              "afterHeightPx": 84,
+              "heightDeltaPx": -21
+            },
+            {
+              "p": 2,
+              "beforeLines": 5,
+              "afterLines": 4,
+              "beforeHeightPx": 105,
+              "afterHeightPx": 84,
+              "heightDeltaPx": -21
+            },
+            {
+              "p": 3,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 84,
+              "afterHeightPx": 84,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 4,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 84,
+              "afterHeightPx": 84,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 5,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 84,
+              "afterHeightPx": 84,
+              "heightDeltaPx": 0
+            }
+          ],
+          "shiftEntries": [
+            {
+              "value": 0.025135416666666667,
+              "startTime": 413.19999980926514,
+              "sources": [
+                {
+                  "node": "P",
+                  "prev": {
+                    "y": 575,
+                    "h": 84
+                  },
+                  "curr": {
+                    "y": 499,
+                    "h": 84
+                  }
+                },
+                {
+                  "node": "P",
+                  "prev": {
+                    "y": 673,
+                    "h": 84
+                  },
+                  "curr": {
+                    "y": 597,
+                    "h": 84
+                  }
+                },
+                {
+                  "node": "P",
+                  "prev": {
+                    "y": 358,
+                    "h": 105
+                  },
+                  "curr": {
+                    "y": 303,
+                    "h": 84
+                  }
+                },
+                {
+                  "node": "P",
+                  "prev": {
+                    "y": 477,
+                    "h": 84
+                  },
+                  "curr": {
+                    "y": 401,
+                    "h": 84
+                  }
+                },
+                {
+                  "node": "FOOTER.summary-card",
+                  "prev": {
+                    "y": 781,
+                    "h": 70
+                  },
+                  "curr": {
+                    "y": 705,
+                    "h": 70
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "case-b-apple-mixed": {
+          "caseId": "case-b-apple-mixed",
+          "lineHeight": "normal",
+          "clsScore": 0,
+          "shiftEntryCount": 0,
+          "clsObserverActive": true,
+          "articleHeightBeforePx": 657,
+          "articleHeightAfterPx": 657,
+          "articleHeightDeltaPx": 0,
+          "articleHeightAbsDeltaPx": 0,
+          "summaryTopBeforePx": 705,
+          "summaryTopAfterPx": 705,
+          "summaryTopDeltaPx": 0,
+          "paragraphsWithLineWrapChange": 0,
+          "paragraphsWithHeightChange": 0,
+          "totalParagraphs": 6,
+          "webfontLoadedBeforeMeasure": false,
+          "webfontLoadedAfter": true,
+          "fontReadyAtMs": 415.2,
+          "totalElapsedMs": 603,
+          "consoleErrors": [],
+          "pageErrors": [],
+          "paragraphDetails": [
+            {
+              "p": 0,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 84,
+              "afterHeightPx": 84,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 1,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 84,
+              "afterHeightPx": 84,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 2,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 84,
+              "afterHeightPx": 84,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 3,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 84,
+              "afterHeightPx": 84,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 4,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 84,
+              "afterHeightPx": 84,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 5,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 84,
+              "afterHeightPx": 84,
+              "heightDeltaPx": 0
+            }
+          ],
+          "shiftEntries": []
+        },
+        "case-c-plain-arial": {
+          "caseId": "case-c-plain-arial",
+          "lineHeight": "normal",
+          "clsScore": 0.010056,
+          "shiftEntryCount": 1,
+          "clsObserverActive": true,
+          "articleHeightBeforePx": 689,
+          "articleHeightAfterPx": 657,
+          "articleHeightDeltaPx": -32,
+          "articleHeightAbsDeltaPx": 32,
+          "summaryTopBeforePx": 737,
+          "summaryTopAfterPx": 705,
+          "summaryTopDeltaPx": -32,
+          "paragraphsWithLineWrapChange": 0,
+          "paragraphsWithHeightChange": 0,
+          "totalParagraphs": 6,
+          "webfontLoadedBeforeMeasure": false,
+          "webfontLoadedAfter": true,
+          "fontReadyAtMs": 416.3,
+          "totalElapsedMs": 595,
+          "consoleErrors": [],
+          "pageErrors": [],
+          "paragraphDetails": [
+            {
+              "p": 0,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 84,
+              "afterHeightPx": 84,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 1,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 84,
+              "afterHeightPx": 84,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 2,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 84,
+              "afterHeightPx": 84,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 3,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 84,
+              "afterHeightPx": 84,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 4,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 84,
+              "afterHeightPx": 84,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 5,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 84,
+              "afterHeightPx": 84,
+              "heightDeltaPx": 0
+            }
+          ],
+          "shiftEntries": [
+            {
+              "value": 0.010055555555555555,
+              "startTime": 415.5,
+              "sources": [
+                {
+                  "node": "P",
+                  "prev": {
+                    "y": 531,
+                    "h": 84
+                  },
+                  "curr": {
+                    "y": 499,
+                    "h": 84
+                  }
+                },
+                {
+                  "node": "P",
+                  "prev": {
+                    "y": 139,
+                    "h": 84
+                  },
+                  "curr": {
+                    "y": 107,
+                    "h": 84
+                  }
+                },
+                {
+                  "node": "P",
+                  "prev": {
+                    "y": 237,
+                    "h": 84
+                  },
+                  "curr": {
+                    "y": 205,
+                    "h": 84
+                  }
+                },
+                {
+                  "node": "P",
+                  "prev": {
+                    "y": 335,
+                    "h": 84
+                  },
+                  "curr": {
+                    "y": 303,
+                    "h": 84
+                  }
+                },
+                {
+                  "node": "P",
+                  "prev": {
+                    "y": 433,
+                    "h": 84
+                  },
+                  "curr": {
+                    "y": 401,
+                    "h": 84
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "case-d-arial-latin": {
+          "caseId": "case-d-arial-latin",
+          "lineHeight": "normal",
+          "clsScore": 0.019883,
+          "shiftEntryCount": 1,
+          "clsObserverActive": true,
+          "articleHeightBeforePx": 718,
+          "articleHeightAfterPx": 657,
+          "articleHeightDeltaPx": -61,
+          "articleHeightAbsDeltaPx": 61,
+          "summaryTopBeforePx": 766,
+          "summaryTopAfterPx": 705,
+          "summaryTopDeltaPx": -61,
+          "paragraphsWithLineWrapChange": 0,
+          "paragraphsWithHeightChange": 6,
+          "totalParagraphs": 6,
+          "webfontLoadedBeforeMeasure": false,
+          "webfontLoadedAfter": true,
+          "fontReadyAtMs": 417.4,
+          "totalElapsedMs": 604,
+          "consoleErrors": [],
+          "pageErrors": [],
+          "paragraphDetails": [
+            {
+              "p": 0,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 88,
+              "afterHeightPx": 84,
+              "heightDeltaPx": -4
+            },
+            {
+              "p": 1,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 88,
+              "afterHeightPx": 84,
+              "heightDeltaPx": -4
+            },
+            {
+              "p": 2,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 88,
+              "afterHeightPx": 84,
+              "heightDeltaPx": -4
+            },
+            {
+              "p": 3,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 88,
+              "afterHeightPx": 84,
+              "heightDeltaPx": -4
+            },
+            {
+              "p": 4,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 88,
+              "afterHeightPx": 84,
+              "heightDeltaPx": -4
+            },
+            {
+              "p": 5,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 88,
+              "afterHeightPx": 84,
+              "heightDeltaPx": -4
+            }
+          ],
+          "shiftEntries": [
+            {
+              "value": 0.019883246527777777,
+              "startTime": 416.90000009536743,
+              "sources": [
+                {
+                  "node": "P",
+                  "prev": {
+                    "y": 654,
+                    "h": 88
+                  },
+                  "curr": {
+                    "y": 597,
+                    "h": 84
+                  }
+                },
+                {
+                  "node": "P",
+                  "prev": {
+                    "y": 552,
+                    "h": 88
+                  },
+                  "curr": {
+                    "y": 499,
+                    "h": 84
+                  }
+                },
+                {
+                  "node": "P",
+                  "prev": {
+                    "y": 450,
+                    "h": 88
+                  },
+                  "curr": {
+                    "y": 401,
+                    "h": 84
+                  }
+                },
+                {
+                  "node": "P",
+                  "prev": {
+                    "y": 348,
+                    "h": 88
+                  },
+                  "curr": {
+                    "y": 303,
+                    "h": 84
+                  }
+                },
+                {
+                  "node": "FOOTER.summary-card",
+                  "prev": {
+                    "y": 766,
+                    "h": 70
+                  },
+                  "curr": {
+                    "y": 705,
+                    "h": 70
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "case-d-arial-naive": {
+          "caseId": "case-d-arial-naive",
+          "lineHeight": "normal",
+          "clsScore": 0.098458,
+          "shiftEntryCount": 1,
+          "clsObserverActive": true,
+          "articleHeightBeforePx": 935,
+          "articleHeightAfterPx": 657,
+          "articleHeightDeltaPx": -278,
+          "articleHeightAbsDeltaPx": 278,
+          "summaryTopBeforePx": 983,
+          "summaryTopAfterPx": 705,
+          "summaryTopDeltaPx": -278,
+          "paragraphsWithLineWrapChange": 6,
+          "paragraphsWithHeightChange": 6,
+          "totalParagraphs": 6,
+          "webfontLoadedBeforeMeasure": false,
+          "webfontLoadedAfter": true,
+          "fontReadyAtMs": 421.2,
+          "totalElapsedMs": 603,
+          "consoleErrors": [],
+          "pageErrors": [],
+          "paragraphDetails": [
+            {
+              "p": 0,
+              "beforeLines": 5,
+              "afterLines": 4,
+              "beforeHeightPx": 110,
+              "afterHeightPx": 84,
+              "heightDeltaPx": -26
+            },
+            {
+              "p": 1,
+              "beforeLines": 6,
+              "afterLines": 4,
+              "beforeHeightPx": 132,
+              "afterHeightPx": 84,
+              "heightDeltaPx": -48
+            },
+            {
+              "p": 2,
+              "beforeLines": 6,
+              "afterLines": 4,
+              "beforeHeightPx": 131,
+              "afterHeightPx": 84,
+              "heightDeltaPx": -47
+            },
+            {
+              "p": 3,
+              "beforeLines": 6,
+              "afterLines": 4,
+              "beforeHeightPx": 132,
+              "afterHeightPx": 84,
+              "heightDeltaPx": -48
+            },
+            {
+              "p": 4,
+              "beforeLines": 5,
+              "afterLines": 4,
+              "beforeHeightPx": 110,
+              "afterHeightPx": 84,
+              "heightDeltaPx": -26
+            },
+            {
+              "p": 5,
+              "beforeLines": 5,
+              "afterLines": 4,
+              "beforeHeightPx": 110,
+              "afterHeightPx": 84,
+              "heightDeltaPx": -26
+            }
+          ],
+          "shiftEntries": [
+            {
+              "value": 0.09845833333333333,
+              "startTime": 420.19999980926514,
+              "sources": [
+                {
+                  "node": "P",
+                  "prev": {
+                    "y": 426,
+                    "h": 142
+                  },
+                  "curr": {
+                    "y": 303,
+                    "h": 84
+                  }
+                },
+                {
+                  "node": "P",
+                  "prev": {
+                    "y": 571,
+                    "h": 140
+                  },
+                  "curr": {
+                    "y": 401,
+                    "h": 84
+                  }
+                },
+                {
+                  "node": "P",
+                  "prev": {
+                    "y": 280,
+                    "h": 140
+                  },
+                  "curr": {
+                    "y": 205,
+                    "h": 84
+                  }
+                },
+                {
+                  "node": "P",
+                  "prev": {
+                    "y": 717,
+                    "h": 118
+                  },
+                  "curr": {
+                    "y": 499,
+                    "h": 84
+                  }
+                },
+                {
+                  "node": "P",
+                  "prev": {
+                    "y": 164,
+                    "h": 110
+                  },
+                  "curr": {
+                    "y": 107,
+                    "h": 84
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "1.6": {
+        "case-a-plain-apple": {
+          "caseId": "case-a-plain-apple",
+          "lineHeight": "1.6",
+          "clsScore": 0,
+          "shiftEntryCount": 0,
+          "clsObserverActive": true,
+          "articleHeightBeforePx": 861.52,
+          "articleHeightAfterPx": 861.52,
+          "articleHeightDeltaPx": 0,
+          "articleHeightAbsDeltaPx": 0,
+          "summaryTopBeforePx": 909.52,
+          "summaryTopAfterPx": 909.52,
+          "summaryTopDeltaPx": 0,
+          "paragraphsWithLineWrapChange": 0,
+          "paragraphsWithHeightChange": 0,
+          "totalParagraphs": 6,
+          "webfontLoadedBeforeMeasure": false,
+          "webfontLoadedAfter": true,
+          "fontReadyAtMs": 419.1,
+          "totalElapsedMs": 600,
+          "consoleErrors": [],
+          "pageErrors": [],
+          "paragraphDetails": [
+            {
+              "p": 0,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 115.19,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 1,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 115.19,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 2,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 115.19,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 3,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 115.19,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 4,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 115.19,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 5,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 115.19,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": 0
+            }
+          ],
+          "shiftEntries": []
+        },
+        "case-b-apple-hangul": {
+          "caseId": "case-b-apple-hangul",
+          "lineHeight": "1.6",
+          "clsScore": 0,
+          "shiftEntryCount": 0,
+          "clsObserverActive": true,
+          "articleHeightBeforePx": 861.52,
+          "articleHeightAfterPx": 861.52,
+          "articleHeightDeltaPx": 0,
+          "articleHeightAbsDeltaPx": 0,
+          "summaryTopBeforePx": 909.52,
+          "summaryTopAfterPx": 909.52,
+          "summaryTopDeltaPx": 0,
+          "paragraphsWithLineWrapChange": 0,
+          "paragraphsWithHeightChange": 0,
+          "totalParagraphs": 6,
+          "webfontLoadedBeforeMeasure": false,
+          "webfontLoadedAfter": true,
+          "fontReadyAtMs": 416.9,
+          "totalElapsedMs": 597,
+          "consoleErrors": [],
+          "pageErrors": [],
+          "paragraphDetails": [
+            {
+              "p": 0,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 115.19,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 1,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 115.19,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 2,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 115.19,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 3,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 115.19,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 4,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 115.19,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 5,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 115.19,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": 0
+            }
+          ],
+          "shiftEntries": []
+        },
+        "case-b-apple-latin": {
+          "caseId": "case-b-apple-latin",
+          "lineHeight": "1.6",
+          "clsScore": 0.035597,
+          "shiftEntryCount": 1,
+          "clsObserverActive": true,
+          "articleHeightBeforePx": 963.91,
+          "articleHeightAfterPx": 861.52,
+          "articleHeightDeltaPx": -102.39,
+          "articleHeightAbsDeltaPx": 102.39,
+          "summaryTopBeforePx": 1011.91,
+          "summaryTopAfterPx": 909.52,
+          "summaryTopDeltaPx": -102.39,
+          "paragraphsWithLineWrapChange": 2,
+          "paragraphsWithHeightChange": 2,
+          "totalParagraphs": 6,
+          "webfontLoadedBeforeMeasure": false,
+          "webfontLoadedAfter": true,
+          "fontReadyAtMs": 426.3,
+          "totalElapsedMs": 613,
+          "consoleErrors": [],
+          "pageErrors": [],
+          "paragraphDetails": [
+            {
+              "p": 0,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 115.19,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 1,
+              "beforeLines": 5,
+              "afterLines": 4,
+              "beforeHeightPx": 143.98,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": -28.79
+            },
+            {
+              "p": 2,
+              "beforeLines": 5,
+              "afterLines": 4,
+              "beforeHeightPx": 143.98,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": -28.79
+            },
+            {
+              "p": 3,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 115.19,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 4,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 115.19,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 5,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 115.19,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": 0
+            }
+          ],
+          "shiftEntries": [
+            {
+              "value": 0.03559674072265625,
+              "startTime": 425.2999999523163,
+              "sources": [
+                {
+                  "node": "P",
+                  "prev": {
+                    "y": 743.53125,
+                    "h": 115.1875
+                  },
+                  "curr": {
+                    "y": 641.140625,
+                    "h": 115.1875
+                  }
+                },
+                {
+                  "node": "P",
+                  "prev": {
+                    "y": 456.359375,
+                    "h": 143.984375
+                  },
+                  "curr": {
+                    "y": 382.765625,
+                    "h": 115.1875
+                  }
+                },
+                {
+                  "node": "P",
+                  "prev": {
+                    "y": 614.34375,
+                    "h": 115.1875
+                  },
+                  "curr": {
+                    "y": 511.953125,
+                    "h": 115.1875
+                  }
+                },
+                {
+                  "node": "P",
+                  "prev": {
+                    "y": 298.375,
+                    "h": 143.984375
+                  },
+                  "curr": {
+                    "y": 253.578125,
+                    "h": 115.1875
+                  }
+                },
+                {
+                  "node": "P",
+                  "prev": {
+                    "y": 169.1875,
+                    "h": 115.1875
+                  },
+                  "curr": {
+                    "y": 124.390625,
+                    "h": 115.1875
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "case-b-apple-mixed": {
+          "caseId": "case-b-apple-mixed",
+          "lineHeight": "1.6",
+          "clsScore": 0,
+          "shiftEntryCount": 0,
+          "clsObserverActive": true,
+          "articleHeightBeforePx": 861.52,
+          "articleHeightAfterPx": 861.52,
+          "articleHeightDeltaPx": 0,
+          "articleHeightAbsDeltaPx": 0,
+          "summaryTopBeforePx": 909.52,
+          "summaryTopAfterPx": 909.52,
+          "summaryTopDeltaPx": 0,
+          "paragraphsWithLineWrapChange": 0,
+          "paragraphsWithHeightChange": 0,
+          "totalParagraphs": 6,
+          "webfontLoadedBeforeMeasure": false,
+          "webfontLoadedAfter": true,
+          "fontReadyAtMs": 424.7,
+          "totalElapsedMs": 603,
+          "consoleErrors": [],
+          "pageErrors": [],
+          "paragraphDetails": [
+            {
+              "p": 0,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 115.19,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 1,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 115.19,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 2,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 115.19,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 3,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 115.19,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 4,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 115.19,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 5,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 115.19,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": 0
+            }
+          ],
+          "shiftEntries": []
+        },
+        "case-c-plain-arial": {
+          "caseId": "case-c-plain-arial",
+          "lineHeight": "1.6",
+          "clsScore": 0.015922,
+          "shiftEntryCount": 1,
+          "clsObserverActive": true,
+          "articleHeightBeforePx": 906.31,
+          "articleHeightAfterPx": 861.52,
+          "articleHeightDeltaPx": -44.79,
+          "articleHeightAbsDeltaPx": 44.79,
+          "summaryTopBeforePx": 954.31,
+          "summaryTopAfterPx": 909.52,
+          "summaryTopDeltaPx": -44.79,
+          "paragraphsWithLineWrapChange": 0,
+          "paragraphsWithHeightChange": 0,
+          "totalParagraphs": 6,
+          "webfontLoadedBeforeMeasure": false,
+          "webfontLoadedAfter": true,
+          "fontReadyAtMs": 438.5,
+          "totalElapsedMs": 619,
+          "consoleErrors": [],
+          "pageErrors": [],
+          "paragraphDetails": [
+            {
+              "p": 0,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 115.19,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 1,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 115.19,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 2,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 115.19,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 3,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 115.19,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 4,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 115.19,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 5,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 115.19,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": 0
+            }
+          ],
+          "shiftEntries": [
+            {
+              "value": 0.015921569824218752,
+              "startTime": 437.5,
+              "sources": [
+                {
+                  "node": "P",
+                  "prev": {
+                    "y": 685.9375,
+                    "h": 115.1875
+                  },
+                  "curr": {
+                    "y": 641.140625,
+                    "h": 115.1875
+                  }
+                },
+                {
+                  "node": "P",
+                  "prev": {
+                    "y": 169.1875,
+                    "h": 115.1875
+                  },
+                  "curr": {
+                    "y": 124.390625,
+                    "h": 115.1875
+                  }
+                },
+                {
+                  "node": "P",
+                  "prev": {
+                    "y": 298.375,
+                    "h": 115.1875
+                  },
+                  "curr": {
+                    "y": 253.578125,
+                    "h": 115.1875
+                  }
+                },
+                {
+                  "node": "P",
+                  "prev": {
+                    "y": 427.5625,
+                    "h": 115.1875
+                  },
+                  "curr": {
+                    "y": 382.765625,
+                    "h": 115.1875
+                  }
+                },
+                {
+                  "node": "P",
+                  "prev": {
+                    "y": 556.75,
+                    "h": 115.1875
+                  },
+                  "curr": {
+                    "y": 511.953125,
+                    "h": 115.1875
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "case-d-arial-latin": {
+          "caseId": "case-d-arial-latin",
+          "lineHeight": "1.6",
+          "clsScore": 0.015574,
+          "shiftEntryCount": 1,
+          "clsObserverActive": true,
+          "articleHeightBeforePx": 906.31,
+          "articleHeightAfterPx": 861.52,
+          "articleHeightDeltaPx": -44.79,
+          "articleHeightAbsDeltaPx": 44.79,
+          "summaryTopBeforePx": 954.31,
+          "summaryTopAfterPx": 909.52,
+          "summaryTopDeltaPx": -44.79,
+          "paragraphsWithLineWrapChange": 0,
+          "paragraphsWithHeightChange": 0,
+          "totalParagraphs": 6,
+          "webfontLoadedBeforeMeasure": false,
+          "webfontLoadedAfter": true,
+          "fontReadyAtMs": 436.6,
+          "totalElapsedMs": 605,
+          "consoleErrors": [],
+          "pageErrors": [],
+          "paragraphDetails": [
+            {
+              "p": 0,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 115.19,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 1,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 115.19,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 2,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 115.19,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 3,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 115.19,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 4,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 115.19,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": 0
+            },
+            {
+              "p": 5,
+              "beforeLines": 4,
+              "afterLines": 4,
+              "beforeHeightPx": 115.19,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": 0
+            }
+          ],
+          "shiftEntries": [
+            {
+              "value": 0.015573913574218749,
+              "startTime": 434.80000019073486,
+              "sources": [
+                {
+                  "node": "P",
+                  "prev": {
+                    "y": 685.9375,
+                    "h": 115.1875
+                  },
+                  "curr": {
+                    "y": 641.140625,
+                    "h": 115.1875
+                  }
+                },
+                {
+                  "node": "P",
+                  "prev": {
+                    "y": 169.1875,
+                    "h": 115.1875
+                  },
+                  "curr": {
+                    "y": 124.390625,
+                    "h": 115.1875
+                  }
+                },
+                {
+                  "node": "P",
+                  "prev": {
+                    "y": 298.375,
+                    "h": 115.1875
+                  },
+                  "curr": {
+                    "y": 253.578125,
+                    "h": 115.1875
+                  }
+                },
+                {
+                  "node": "P",
+                  "prev": {
+                    "y": 427.5625,
+                    "h": 115.1875
+                  },
+                  "curr": {
+                    "y": 382.765625,
+                    "h": 115.1875
+                  }
+                },
+                {
+                  "node": "P",
+                  "prev": {
+                    "y": 556.75,
+                    "h": 115.1875
+                  },
+                  "curr": {
+                    "y": 511.953125,
+                    "h": 115.1875
+                  }
+                }
+              ]
+            }
+          ]
+        },
+        "case-d-arial-naive": {
+          "caseId": "case-d-arial-naive",
+          "lineHeight": "1.6",
+          "clsScore": 0.104955,
+          "shiftEntryCount": 1,
+          "clsObserverActive": true,
+          "articleHeightBeforePx": 1191.08,
+          "articleHeightAfterPx": 861.52,
+          "articleHeightDeltaPx": -329.56,
+          "articleHeightAbsDeltaPx": 329.56,
+          "summaryTopBeforePx": 1239.08,
+          "summaryTopAfterPx": 909.52,
+          "summaryTopDeltaPx": -329.56,
+          "paragraphsWithLineWrapChange": 6,
+          "paragraphsWithHeightChange": 6,
+          "totalParagraphs": 6,
+          "webfontLoadedBeforeMeasure": false,
+          "webfontLoadedAfter": true,
+          "fontReadyAtMs": 419.2,
+          "totalElapsedMs": 599,
+          "consoleErrors": [],
+          "pageErrors": [],
+          "paragraphDetails": [
+            {
+              "p": 0,
+              "beforeLines": 5,
+              "afterLines": 4,
+              "beforeHeightPx": 143.98,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": -28.79
+            },
+            {
+              "p": 1,
+              "beforeLines": 6,
+              "afterLines": 4,
+              "beforeHeightPx": 172.78,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": -57.59
+            },
+            {
+              "p": 2,
+              "beforeLines": 6,
+              "afterLines": 4,
+              "beforeHeightPx": 172.78,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": -57.59
+            },
+            {
+              "p": 3,
+              "beforeLines": 6,
+              "afterLines": 4,
+              "beforeHeightPx": 172.78,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": -57.59
+            },
+            {
+              "p": 4,
+              "beforeLines": 5,
+              "afterLines": 4,
+              "beforeHeightPx": 143.98,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": -28.79
+            },
+            {
+              "p": 5,
+              "beforeLines": 5,
+              "afterLines": 4,
+              "beforeHeightPx": 143.98,
+              "afterHeightPx": 115.19,
+              "heightDeltaPx": -28.79
+            }
+          ],
+          "shiftEntries": [
+            {
+              "value": 0.10495467122395834,
+              "startTime": 418.2999999523163,
+              "sources": [
+                {
+                  "node": "P",
+                  "prev": {
+                    "y": 534.546875,
+                    "h": 177.78125
+                  },
+                  "curr": {
+                    "y": 382.765625,
+                    "h": 115.1875
+                  }
+                },
+                {
+                  "node": "P",
+                  "prev": {
+                    "y": 721.328125,
+                    "h": 177.78125
+                  },
+                  "curr": {
+                    "y": 511.953125,
+                    "h": 115.1875
+                  }
+                },
+                {
+                  "node": "P",
+                  "prev": {
+                    "y": 347.765625,
+                    "h": 177.78125
+                  },
+                  "curr": {
+                    "y": 253.578125,
+                    "h": 115.1875
+                  }
+                },
+                {
+                  "node": "P",
+                  "prev": {
+                    "y": 194.78125,
+                    "h": 143.984375
+                  },
+                  "curr": {
+                    "y": 124.390625,
+                    "h": 115.1875
+                  }
+                },
+                {
+                  "node": "P",
+                  "prev": {
+                    "y": 0,
+                    "h": 0
+                  },
+                  "curr": {
+                    "y": 641.140625,
+                    "h": 115.1875
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "reductions": {
+      "normal": {
+        "appleHangulVsPlain": {
+          "clsReductionPct": null,
+          "heightDeltaReductionPct": 100
+        },
+        "appleLatinVsPlain": {
+          "clsReductionPct": null,
+          "heightDeltaReductionPct": -7500
+        },
+        "appleMixedVsPlain": {
+          "clsReductionPct": null,
+          "heightDeltaReductionPct": 100
+        },
+        "arialLatinVsPlain": {
+          "clsReductionPct": -97.72,
+          "heightDeltaReductionPct": -90.63
+        },
+        "arialNaiveVsPlain": {
+          "clsReductionPct": -879.1,
+          "heightDeltaReductionPct": -768.75
+        }
+      },
+      "1.6": {
+        "appleHangulVsPlain": {
+          "clsReductionPct": null,
+          "heightDeltaReductionPct": null
+        },
+        "appleLatinVsPlain": {
+          "clsReductionPct": null,
+          "heightDeltaReductionPct": null
+        },
+        "appleMixedVsPlain": {
+          "clsReductionPct": null,
+          "heightDeltaReductionPct": null
+        },
+        "arialLatinVsPlain": {
+          "clsReductionPct": 2.19,
+          "heightDeltaReductionPct": 0
+        },
+        "arialNaiveVsPlain": {
+          "clsReductionPct": -559.18,
+          "heightDeltaReductionPct": -635.79
+        }
+      }
+    }
+  },
+  "task3Instancing": {
+    "skera010Evidence": {
+      "found": true,
+      "cratePath": "/Users/wonhee/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/skera-0.10.0",
+      "supportsInstancing": false,
+      "todoMatches": [
+        {
+          "file": "src/fvar.rs",
+          "line": 7,
+          "text": "//TODO: support partial-instancing"
+        },
+        {
+          "file": "src/lib.rs",
+          "line": 996,
+          "text": "//TODO: skip fvar table when all axes are pinned"
+        },
+        {
+          "file": "src/lib.rs",
+          "line": 1114,
+          "text": "// TODO: when instancing, calculate delta value and set new varidx to NO_VARIATIONS_IDX if all axes are pinned"
+        },
+        {
+          "file": "src/lib.rs",
+          "line": 1480,
+          "text": "// TODO: add more tags with dependencies for instancing"
+        },
+        {
+          "file": "src/lib.rs",
+          "line": 1505,
+          "text": "//TODO: drop var tables during instancing when all axes are pinned"
+        }
+      ],
+      "planNewHasVariationsParam": false,
+      "planNewSignature": "pub fn new( input_gids: &IntSet<GlyphId>, input_unicodes: &IntSet<u32>, font: &FontRef, flags: SubsetFlags, drop_tables: &IntSet<Tag>, layout_scripts: &IntSet<Tag>, layout_features: &IntSet<Tag>, name_ids: &IntSet<NameId>, name_languages: &IntSet<u16>, ) -> Self { Self::new_impl( input_gids, input_unicodes,"
+    },
+    "subset500CodepointCount": 500,
+    "verifyText": "안녕하세요 가나다 0123 Hello",
+    "pretendardVariable": [
+      {
+        "id": "full-var",
+        "charset": "full",
+        "spec": "(none)",
+        "mode": "Full variable (wght 100..900)",
+        "originalBytes": 6739336,
+        "sfntBytes": 6558148,
+        "woff2Bytes": 2023888,
+        "sfntReductionVsOriginalPct": 2.69,
+        "woff2ReductionVsOriginalPct": 69.97,
+        "sfntReductionVsFullVarPct": 0,
+        "woff2ReductionVsFullVarPct": 0,
+        "subsetInstanceMs": 81.6,
+        "wawoff2Ms": 8313.34,
+        "tables": [
+          "GDEF",
+          "GPOS",
+          "GSUB",
+          "OS/2",
+          "STAT",
+          "cmap",
+          "fvar",
+          "glyf",
+          "gvar",
+          "head",
+          "hhea",
+          "hmtx",
+          "loca",
+          "maxp",
+          "name",
+          "post"
+        ],
+        "hasFvar": true,
+        "hasGvar": true,
+        "hasAvar": false,
+        "hasHvar": false,
+        "hasMvar": false,
+        "glyphCount": 14757,
+        "postFvar": {
+          "isVariable": true,
+          "axes": [
+            {
+              "tag": "wght",
+              "name": "Weight",
+              "minValue": 45,
+              "defaultValue": 400,
+              "maxValue": 930,
+              "isHidden": false
+            }
+          ],
+          "namedInstances": [
+            {
+              "subfamilyName": "Thin",
+              "postscriptName": "PretendardVariable-Thin",
+              "coordinates": {
+                "wght": 100
+              }
+            },
+            {
+              "subfamilyName": "ExtraLight",
+              "postscriptName": "PretendardVariable-ExtraLight",
+              "coordinates": {
+                "wght": 200
+              }
+            },
+            {
+              "subfamilyName": "Light",
+              "postscriptName": "PretendardVariable-Light",
+              "coordinates": {
+                "wght": 300
+              }
+            },
+            {
+              "subfamilyName": "Regular",
+              "postscriptName": "PretendardVariable-Regular",
+              "coordinates": {
+                "wght": 400
+              }
+            },
+            {
+              "subfamilyName": "Medium",
+              "postscriptName": "PretendardVariable-Medium",
+              "coordinates": {
+                "wght": 500
+              }
+            },
+            {
+              "subfamilyName": "SemiBold",
+              "postscriptName": "PretendardVariable-SemiBold",
+              "coordinates": {
+                "wght": 600
+              }
+            },
+            {
+              "subfamilyName": "Bold",
+              "postscriptName": "PretendardVariable-Bold",
+              "coordinates": {
+                "wght": 700
+              }
+            },
+            {
+              "subfamilyName": "ExtraBold",
+              "postscriptName": "PretendardVariable-ExtraBold",
+              "coordinates": {
+                "wght": 800
+              }
+            },
+            {
+              "subfamilyName": "Black",
+              "postscriptName": "PretendardVariable-Black",
+              "coordinates": {
+                "wght": 900
+              }
+            }
+          ]
+        },
+        "chrome": {
+          "woff2Filename": "pv-full-var.woff2",
+          "loadSucceeded": true,
+          "loadError": null,
+          "loadStatuses": [
+            {
+              "weight": 200,
+              "loadedCount": 1,
+              "statuses": [
+                "loaded"
+              ]
+            },
+            {
+              "weight": 400,
+              "loadedCount": 1,
+              "statuses": [
+                "loaded"
+              ]
+            },
+            {
+              "weight": 700,
+              "loadedCount": 1,
+              "statuses": [
+                "loaded"
+              ]
+            },
+            {
+              "weight": 900,
+              "loadedCount": 1,
+              "statuses": [
+                "loaded"
+              ]
+            }
+          ],
+          "otsClean": true,
+          "otsErrors": [],
+          "consoleErrors": [],
+          "pageErrors": [],
+          "cdpErrors": [],
+          "weights": {
+            "200": {
+              "canvasInk": 5982,
+              "canvasWidth": 574.88
+            },
+            "400": {
+              "canvasInk": 7947,
+              "canvasWidth": 584.02
+            },
+            "700": {
+              "canvasInk": 11353,
+              "canvasWidth": 594.38
+            },
+            "900": {
+              "canvasInk": 13435,
+              "canvasWidth": 601.38
+            }
+          },
+          "pairwiseCanvas": {
+            "200_vs_400": {
+              "diffPixels": 7465,
+              "diffRatio": 0.082944
+            },
+            "400_vs_700": {
+              "diffPixels": 8171,
+              "diffRatio": 0.090789
+            },
+            "700_vs_900": {
+              "diffPixels": 6812,
+              "diffRatio": 0.075689
+            },
+            "200_vs_900": {
+              "diffPixels": 12265,
+              "diffRatio": 0.136278
+            }
+          },
+          "pairwiseDom": {
+            "200_vs_400": {
+              "diffPixels": 7465,
+              "diffRatio": 0.090157
+            },
+            "400_vs_700": {
+              "diffPixels": 8171,
+              "diffRatio": 0.098684
+            },
+            "700_vs_900": {
+              "diffPixels": 6812,
+              "diffRatio": 0.082271
+            },
+            "200_vs_900": {
+              "diffPixels": 12265,
+              "diffRatio": 0.148128
+            }
+          }
+        },
+        "staticVsFull400": null
+      },
+      {
+        "id": "full-partial-400-700",
+        "charset": "full",
+        "spec": "wght=400:700",
+        "mode": "Partial (wght=400:700)",
+        "originalBytes": 6739336,
+        "sfntBytes": 4856532,
+        "woff2Bytes": 1373268,
+        "sfntReductionVsOriginalPct": 27.94,
+        "woff2ReductionVsOriginalPct": 79.62,
+        "sfntReductionVsFullVarPct": 25.95,
+        "woff2ReductionVsFullVarPct": 32.15,
+        "subsetInstanceMs": 354.86,
+        "wawoff2Ms": 5815.91,
+        "tables": [
+          "GDEF",
+          "GPOS",
+          "GSUB",
+          "OS/2",
+          "STAT",
+          "cmap",
+          "fvar",
+          "glyf",
+          "gvar",
+          "head",
+          "hhea",
+          "hmtx",
+          "loca",
+          "maxp",
+          "name",
+          "post"
+        ],
+        "hasFvar": true,
+        "hasGvar": true,
+        "hasAvar": false,
+        "hasHvar": false,
+        "hasMvar": false,
+        "glyphCount": 14757,
+        "postFvar": {
+          "isVariable": true,
+          "axes": [
+            {
+              "tag": "wght",
+              "name": "Weight",
+              "minValue": 400,
+              "defaultValue": 400,
+              "maxValue": 700,
+              "isHidden": false
+            }
+          ],
+          "namedInstances": [
+            {
+              "subfamilyName": "Regular",
+              "postscriptName": "PretendardVariable-Regular",
+              "coordinates": {
+                "wght": 400
+              }
+            },
+            {
+              "subfamilyName": "Medium",
+              "postscriptName": "PretendardVariable-Medium",
+              "coordinates": {
+                "wght": 500
+              }
+            },
+            {
+              "subfamilyName": "SemiBold",
+              "postscriptName": "PretendardVariable-SemiBold",
+              "coordinates": {
+                "wght": 600
+              }
+            },
+            {
+              "subfamilyName": "Bold",
+              "postscriptName": "PretendardVariable-Bold",
+              "coordinates": {
+                "wght": 700
+              }
+            }
+          ]
+        },
+        "chrome": {
+          "woff2Filename": "pv-full-partial-400-700.woff2",
+          "loadSucceeded": true,
+          "loadError": null,
+          "loadStatuses": [
+            {
+              "weight": 200,
+              "loadedCount": 1,
+              "statuses": [
+                "loaded"
+              ]
+            },
+            {
+              "weight": 400,
+              "loadedCount": 1,
+              "statuses": [
+                "loaded"
+              ]
+            },
+            {
+              "weight": 700,
+              "loadedCount": 1,
+              "statuses": [
+                "loaded"
+              ]
+            },
+            {
+              "weight": 900,
+              "loadedCount": 1,
+              "statuses": [
+                "loaded"
+              ]
+            }
+          ],
+          "otsClean": true,
+          "otsErrors": [],
+          "consoleErrors": [],
+          "pageErrors": [],
+          "cdpErrors": [],
+          "weights": {
+            "200": {
+              "canvasInk": 7947,
+              "canvasWidth": 584.02
+            },
+            "400": {
+              "canvasInk": 7947,
+              "canvasWidth": 584.02
+            },
+            "700": {
+              "canvasInk": 11387,
+              "canvasWidth": 594.38
+            },
+            "900": {
+              "canvasInk": 11387,
+              "canvasWidth": 594.38
+            }
+          },
+          "pairwiseCanvas": {
+            "200_vs_400": {
+              "diffPixels": 0,
+              "diffRatio": 0
+            },
+            "400_vs_700": {
+              "diffPixels": 8165,
+              "diffRatio": 0.090722
+            },
+            "700_vs_900": {
+              "diffPixels": 0,
+              "diffRatio": 0
+            },
+            "200_vs_900": {
+              "diffPixels": 8165,
+              "diffRatio": 0.090722
+            }
+          },
+          "pairwiseDom": {
+            "200_vs_400": {
+              "diffPixels": 0,
+              "diffRatio": 0
+            },
+            "400_vs_700": {
+              "diffPixels": 8165,
+              "diffRatio": 0.098611
+            },
+            "700_vs_900": {
+              "diffPixels": 0,
+              "diffRatio": 0
+            },
+            "200_vs_900": {
+              "diffPixels": 8165,
+              "diffRatio": 0.098611
+            }
+          }
+        },
+        "staticVsFull400": null
+      },
+      {
+        "id": "full-static-400",
+        "charset": "full",
+        "spec": "wght=400",
+        "mode": "Static pin (wght=400)",
+        "originalBytes": 6739336,
+        "sfntBytes": 2950432,
+        "woff2Bytes": 719204,
+        "sfntReductionVsOriginalPct": 56.22,
+        "woff2ReductionVsOriginalPct": 89.33,
+        "sfntReductionVsFullVarPct": 55.01,
+        "woff2ReductionVsFullVarPct": 64.46,
+        "subsetInstanceMs": 212.35,
+        "wawoff2Ms": 2674.99,
+        "tables": [
+          "GDEF",
+          "GPOS",
+          "GSUB",
+          "OS/2",
+          "STAT",
+          "cmap",
+          "glyf",
+          "head",
+          "hhea",
+          "hmtx",
+          "loca",
+          "maxp",
+          "name",
+          "post"
+        ],
+        "hasFvar": false,
+        "hasGvar": false,
+        "hasAvar": false,
+        "hasHvar": false,
+        "hasMvar": false,
+        "glyphCount": 14757,
+        "postFvar": {
+          "isVariable": false,
+          "axes": [],
+          "namedInstances": []
+        },
+        "chrome": {
+          "woff2Filename": "pv-full-static-400.woff2",
+          "loadSucceeded": true,
+          "loadError": null,
+          "loadStatuses": [
+            {
+              "weight": 200,
+              "loadedCount": 1,
+              "statuses": [
+                "loaded"
+              ]
+            },
+            {
+              "weight": 400,
+              "loadedCount": 1,
+              "statuses": [
+                "loaded"
+              ]
+            },
+            {
+              "weight": 700,
+              "loadedCount": 1,
+              "statuses": [
+                "loaded"
+              ]
+            },
+            {
+              "weight": 900,
+              "loadedCount": 1,
+              "statuses": [
+                "loaded"
+              ]
+            }
+          ],
+          "otsClean": true,
+          "otsErrors": [],
+          "consoleErrors": [],
+          "pageErrors": [],
+          "cdpErrors": [],
+          "weights": {
+            "200": {
+              "canvasInk": 7947,
+              "canvasWidth": 584.02
+            },
+            "400": {
+              "canvasInk": 7947,
+              "canvasWidth": 584.02
+            },
+            "700": {
+              "canvasInk": 7947,
+              "canvasWidth": 584.02
+            },
+            "900": {
+              "canvasInk": 7947,
+              "canvasWidth": 584.02
+            }
+          },
+          "pairwiseCanvas": {
+            "200_vs_400": {
+              "diffPixels": 0,
+              "diffRatio": 0
+            },
+            "400_vs_700": {
+              "diffPixels": 0,
+              "diffRatio": 0
+            },
+            "700_vs_900": {
+              "diffPixels": 0,
+              "diffRatio": 0
+            },
+            "200_vs_900": {
+              "diffPixels": 0,
+              "diffRatio": 0
+            }
+          },
+          "pairwiseDom": {
+            "200_vs_400": {
+              "diffPixels": 0,
+              "diffRatio": 0
+            },
+            "400_vs_700": {
+              "diffPixels": 0,
+              "diffRatio": 0
+            },
+            "700_vs_900": {
+              "diffPixels": 0,
+              "diffRatio": 0
+            },
+            "200_vs_900": {
+              "diffPixels": 0,
+              "diffRatio": 0
+            }
+          }
+        },
+        "staticVsFull400": {
+          "canvasDiffPixels": 0,
+          "canvasDiffRatio": 0,
+          "domDiffPixels": 0,
+          "domDiffRatio": 0
+        }
+      },
+      {
+        "id": "sub500-var",
+        "charset": "subset500",
+        "spec": "(none)",
+        "mode": "Full variable (wght 100..900)",
+        "originalBytes": 6739336,
+        "sfntBytes": 222956,
+        "woff2Bytes": 91272,
+        "sfntReductionVsOriginalPct": 96.69,
+        "woff2ReductionVsOriginalPct": 98.65,
+        "sfntReductionVsFullVarPct": 0,
+        "woff2ReductionVsFullVarPct": 0,
+        "subsetInstanceMs": 5.26,
+        "wawoff2Ms": 350.61,
+        "tables": [
+          "GDEF",
+          "GPOS",
+          "GSUB",
+          "OS/2",
+          "STAT",
+          "cmap",
+          "fvar",
+          "glyf",
+          "gvar",
+          "head",
+          "hhea",
+          "hmtx",
+          "loca",
+          "maxp",
+          "name",
+          "post"
+        ],
+        "hasFvar": true,
+        "hasGvar": true,
+        "hasAvar": false,
+        "hasHvar": false,
+        "hasMvar": false,
+        "glyphCount": 615,
+        "postFvar": {
+          "isVariable": true,
+          "axes": [
+            {
+              "tag": "wght",
+              "name": "Weight",
+              "minValue": 45,
+              "defaultValue": 400,
+              "maxValue": 930,
+              "isHidden": false
+            }
+          ],
+          "namedInstances": [
+            {
+              "subfamilyName": "Thin",
+              "postscriptName": "PretendardVariable-Thin",
+              "coordinates": {
+                "wght": 100
+              }
+            },
+            {
+              "subfamilyName": "ExtraLight",
+              "postscriptName": "PretendardVariable-ExtraLight",
+              "coordinates": {
+                "wght": 200
+              }
+            },
+            {
+              "subfamilyName": "Light",
+              "postscriptName": "PretendardVariable-Light",
+              "coordinates": {
+                "wght": 300
+              }
+            },
+            {
+              "subfamilyName": "Regular",
+              "postscriptName": "PretendardVariable-Regular",
+              "coordinates": {
+                "wght": 400
+              }
+            },
+            {
+              "subfamilyName": "Medium",
+              "postscriptName": "PretendardVariable-Medium",
+              "coordinates": {
+                "wght": 500
+              }
+            },
+            {
+              "subfamilyName": "SemiBold",
+              "postscriptName": "PretendardVariable-SemiBold",
+              "coordinates": {
+                "wght": 600
+              }
+            },
+            {
+              "subfamilyName": "Bold",
+              "postscriptName": "PretendardVariable-Bold",
+              "coordinates": {
+                "wght": 700
+              }
+            },
+            {
+              "subfamilyName": "ExtraBold",
+              "postscriptName": "PretendardVariable-ExtraBold",
+              "coordinates": {
+                "wght": 800
+              }
+            },
+            {
+              "subfamilyName": "Black",
+              "postscriptName": "PretendardVariable-Black",
+              "coordinates": {
+                "wght": 900
+              }
+            }
+          ]
+        },
+        "chrome": {
+          "woff2Filename": "pv-sub500-var.woff2",
+          "loadSucceeded": true,
+          "loadError": null,
+          "loadStatuses": [
+            {
+              "weight": 200,
+              "loadedCount": 1,
+              "statuses": [
+                "loaded"
+              ]
+            },
+            {
+              "weight": 400,
+              "loadedCount": 1,
+              "statuses": [
+                "loaded"
+              ]
+            },
+            {
+              "weight": 700,
+              "loadedCount": 1,
+              "statuses": [
+                "loaded"
+              ]
+            },
+            {
+              "weight": 900,
+              "loadedCount": 1,
+              "statuses": [
+                "loaded"
+              ]
+            }
+          ],
+          "otsClean": true,
+          "otsErrors": [],
+          "consoleErrors": [],
+          "pageErrors": [],
+          "cdpErrors": [],
+          "weights": {
+            "200": {
+              "canvasInk": 5982,
+              "canvasWidth": 574.88
+            },
+            "400": {
+              "canvasInk": 7947,
+              "canvasWidth": 584.02
+            },
+            "700": {
+              "canvasInk": 11353,
+              "canvasWidth": 594.38
+            },
+            "900": {
+              "canvasInk": 13435,
+              "canvasWidth": 601.38
+            }
+          },
+          "pairwiseCanvas": {
+            "200_vs_400": {
+              "diffPixels": 7465,
+              "diffRatio": 0.082944
+            },
+            "400_vs_700": {
+              "diffPixels": 8171,
+              "diffRatio": 0.090789
+            },
+            "700_vs_900": {
+              "diffPixels": 6812,
+              "diffRatio": 0.075689
+            },
+            "200_vs_900": {
+              "diffPixels": 12265,
+              "diffRatio": 0.136278
+            }
+          },
+          "pairwiseDom": {
+            "200_vs_400": {
+              "diffPixels": 7465,
+              "diffRatio": 0.090157
+            },
+            "400_vs_700": {
+              "diffPixels": 8171,
+              "diffRatio": 0.098684
+            },
+            "700_vs_900": {
+              "diffPixels": 6812,
+              "diffRatio": 0.082271
+            },
+            "200_vs_900": {
+              "diffPixels": 12265,
+              "diffRatio": 0.148128
+            }
+          }
+        },
+        "staticVsFull400": null
+      },
+      {
+        "id": "sub500-partial-400-700",
+        "charset": "subset500",
+        "spec": "wght=400:700",
+        "mode": "Partial (wght=400:700)",
+        "originalBytes": 6739336,
+        "sfntBytes": 170088,
+        "woff2Bytes": 64444,
+        "sfntReductionVsOriginalPct": 97.48,
+        "woff2ReductionVsOriginalPct": 99.04,
+        "sfntReductionVsFullVarPct": 23.71,
+        "woff2ReductionVsFullVarPct": 29.39,
+        "subsetInstanceMs": 21.99,
+        "wawoff2Ms": 276.94,
+        "tables": [
+          "GDEF",
+          "GPOS",
+          "GSUB",
+          "OS/2",
+          "STAT",
+          "cmap",
+          "fvar",
+          "glyf",
+          "gvar",
+          "head",
+          "hhea",
+          "hmtx",
+          "loca",
+          "maxp",
+          "name",
+          "post"
+        ],
+        "hasFvar": true,
+        "hasGvar": true,
+        "hasAvar": false,
+        "hasHvar": false,
+        "hasMvar": false,
+        "glyphCount": 615,
+        "postFvar": {
+          "isVariable": true,
+          "axes": [
+            {
+              "tag": "wght",
+              "name": "Weight",
+              "minValue": 400,
+              "defaultValue": 400,
+              "maxValue": 700,
+              "isHidden": false
+            }
+          ],
+          "namedInstances": [
+            {
+              "subfamilyName": "Regular",
+              "postscriptName": "PretendardVariable-Regular",
+              "coordinates": {
+                "wght": 400
+              }
+            },
+            {
+              "subfamilyName": "Medium",
+              "postscriptName": "PretendardVariable-Medium",
+              "coordinates": {
+                "wght": 500
+              }
+            },
+            {
+              "subfamilyName": "SemiBold",
+              "postscriptName": "PretendardVariable-SemiBold",
+              "coordinates": {
+                "wght": 600
+              }
+            },
+            {
+              "subfamilyName": "Bold",
+              "postscriptName": "PretendardVariable-Bold",
+              "coordinates": {
+                "wght": 700
+              }
+            }
+          ]
+        },
+        "chrome": {
+          "woff2Filename": "pv-sub500-partial-400-700.woff2",
+          "loadSucceeded": true,
+          "loadError": null,
+          "loadStatuses": [
+            {
+              "weight": 200,
+              "loadedCount": 1,
+              "statuses": [
+                "loaded"
+              ]
+            },
+            {
+              "weight": 400,
+              "loadedCount": 1,
+              "statuses": [
+                "loaded"
+              ]
+            },
+            {
+              "weight": 700,
+              "loadedCount": 1,
+              "statuses": [
+                "loaded"
+              ]
+            },
+            {
+              "weight": 900,
+              "loadedCount": 1,
+              "statuses": [
+                "loaded"
+              ]
+            }
+          ],
+          "otsClean": true,
+          "otsErrors": [],
+          "consoleErrors": [],
+          "pageErrors": [],
+          "cdpErrors": [],
+          "weights": {
+            "200": {
+              "canvasInk": 7947,
+              "canvasWidth": 584.02
+            },
+            "400": {
+              "canvasInk": 7947,
+              "canvasWidth": 584.02
+            },
+            "700": {
+              "canvasInk": 11387,
+              "canvasWidth": 594.38
+            },
+            "900": {
+              "canvasInk": 11387,
+              "canvasWidth": 594.38
+            }
+          },
+          "pairwiseCanvas": {
+            "200_vs_400": {
+              "diffPixels": 0,
+              "diffRatio": 0
+            },
+            "400_vs_700": {
+              "diffPixels": 8165,
+              "diffRatio": 0.090722
+            },
+            "700_vs_900": {
+              "diffPixels": 0,
+              "diffRatio": 0
+            },
+            "200_vs_900": {
+              "diffPixels": 8165,
+              "diffRatio": 0.090722
+            }
+          },
+          "pairwiseDom": {
+            "200_vs_400": {
+              "diffPixels": 0,
+              "diffRatio": 0
+            },
+            "400_vs_700": {
+              "diffPixels": 8165,
+              "diffRatio": 0.098611
+            },
+            "700_vs_900": {
+              "diffPixels": 0,
+              "diffRatio": 0
+            },
+            "200_vs_900": {
+              "diffPixels": 8165,
+              "diffRatio": 0.098611
+            }
+          }
+        },
+        "staticVsFull400": null
+      },
+      {
+        "id": "sub500-static-400",
+        "charset": "subset500",
+        "spec": "wght=400",
+        "mode": "Static pin (wght=400)",
+        "originalBytes": 6739336,
+        "sfntBytes": 104720,
+        "woff2Bytes": 35852,
+        "sfntReductionVsOriginalPct": 98.45,
+        "woff2ReductionVsOriginalPct": 99.47,
+        "sfntReductionVsFullVarPct": 53.03,
+        "woff2ReductionVsFullVarPct": 60.72,
+        "subsetInstanceMs": 13.69,
+        "wawoff2Ms": 131.38,
+        "tables": [
+          "GDEF",
+          "GPOS",
+          "GSUB",
+          "OS/2",
+          "STAT",
+          "cmap",
+          "glyf",
+          "head",
+          "hhea",
+          "hmtx",
+          "loca",
+          "maxp",
+          "name",
+          "post"
+        ],
+        "hasFvar": false,
+        "hasGvar": false,
+        "hasAvar": false,
+        "hasHvar": false,
+        "hasMvar": false,
+        "glyphCount": 615,
+        "postFvar": {
+          "isVariable": false,
+          "axes": [],
+          "namedInstances": []
+        },
+        "chrome": {
+          "woff2Filename": "pv-sub500-static-400.woff2",
+          "loadSucceeded": true,
+          "loadError": null,
+          "loadStatuses": [
+            {
+              "weight": 200,
+              "loadedCount": 1,
+              "statuses": [
+                "loaded"
+              ]
+            },
+            {
+              "weight": 400,
+              "loadedCount": 1,
+              "statuses": [
+                "loaded"
+              ]
+            },
+            {
+              "weight": 700,
+              "loadedCount": 1,
+              "statuses": [
+                "loaded"
+              ]
+            },
+            {
+              "weight": 900,
+              "loadedCount": 1,
+              "statuses": [
+                "loaded"
+              ]
+            }
+          ],
+          "otsClean": true,
+          "otsErrors": [],
+          "consoleErrors": [],
+          "pageErrors": [],
+          "cdpErrors": [],
+          "weights": {
+            "200": {
+              "canvasInk": 7947,
+              "canvasWidth": 584.02
+            },
+            "400": {
+              "canvasInk": 7947,
+              "canvasWidth": 584.02
+            },
+            "700": {
+              "canvasInk": 7947,
+              "canvasWidth": 584.02
+            },
+            "900": {
+              "canvasInk": 7947,
+              "canvasWidth": 584.02
+            }
+          },
+          "pairwiseCanvas": {
+            "200_vs_400": {
+              "diffPixels": 0,
+              "diffRatio": 0
+            },
+            "400_vs_700": {
+              "diffPixels": 0,
+              "diffRatio": 0
+            },
+            "700_vs_900": {
+              "diffPixels": 0,
+              "diffRatio": 0
+            },
+            "200_vs_900": {
+              "diffPixels": 0,
+              "diffRatio": 0
+            }
+          },
+          "pairwiseDom": {
+            "200_vs_400": {
+              "diffPixels": 0,
+              "diffRatio": 0
+            },
+            "400_vs_700": {
+              "diffPixels": 0,
+              "diffRatio": 0
+            },
+            "700_vs_900": {
+              "diffPixels": 0,
+              "diffRatio": 0
+            },
+            "200_vs_900": {
+              "diffPixels": 0,
+              "diffRatio": 0
+            }
+          }
+        },
+        "staticVsFull400": {
+          "canvasDiffPixels": 0,
+          "canvasDiffRatio": 0,
+          "domDiffPixels": 0,
+          "domDiffRatio": 0
+        }
+      }
+    ],
+    "sourceHanSansKrVfCff2": [
+      {
+        "id": "shs-sub500-var",
+        "spec": "(none)",
+        "mode": "Full variable (none)",
+        "status": "ok",
+        "originalBytes": 8891720,
+        "sfntBytes": 128276,
+        "woff2Bytes": 49920,
+        "sfntReductionVsFullVarPct": 0,
+        "woff2ReductionVsFullVarPct": 0,
+        "subsetInstanceMs": 9.51,
+        "wawoff2Ms": 237.34,
+        "tables": [
+          "BASE",
+          "CFF2",
+          "GDEF",
+          "GPOS",
+          "GSUB",
+          "HVAR",
+          "OS/2",
+          "STAT",
+          "VORG",
+          "VVAR",
+          "avar",
+          "cmap",
+          "fvar",
+          "head",
+          "hhea",
+          "hmtx",
+          "maxp",
+          "name",
+          "post",
+          "vhea",
+          "vmtx"
+        ],
+        "hasCff2": true,
+        "hasFvar": true,
+        "hasAvar": true,
+        "hasHvar": true,
+        "postFvar": {
+          "isVariable": true,
+          "axes": [
+            {
+              "tag": "wght",
+              "name": "Weight",
+              "minValue": 250,
+              "defaultValue": 250,
+              "maxValue": 900,
+              "isHidden": false
+            }
+          ],
+          "namedInstances": [
+            {
+              "subfamilyName": "ExtraLight",
+              "postscriptName": "SourceHanSansKRVF-ExtraLight",
+              "coordinates": {
+                "wght": 250
+              }
+            },
+            {
+              "subfamilyName": "Light",
+              "postscriptName": "SourceHanSansKRVF-Light",
+              "coordinates": {
+                "wght": 300
+              }
+            },
+            {
+              "subfamilyName": "Normal",
+              "postscriptName": "SourceHanSansKRVF-Normal",
+              "coordinates": {
+                "wght": 350
+              }
+            },
+            {
+              "subfamilyName": "Regular",
+              "postscriptName": "SourceHanSansKRVF-Regular",
+              "coordinates": {
+                "wght": 400
+              }
+            },
+            {
+              "subfamilyName": "Medium",
+              "postscriptName": "SourceHanSansKRVF-Medium",
+              "coordinates": {
+                "wght": 500
+              }
+            },
+            {
+              "subfamilyName": "Bold",
+              "postscriptName": "SourceHanSansKRVF-Bold",
+              "coordinates": {
+                "wght": 700
+              }
+            },
+            {
+              "subfamilyName": "Heavy",
+              "postscriptName": "SourceHanSansKRVF-Heavy",
+              "coordinates": {
+                "wght": 900
+              }
+            }
+          ]
+        },
+        "metadataError": null,
+        "chrome": {
+          "woff2Filename": "shs-sub500-var.woff2",
+          "loadSucceeded": true,
+          "loadError": null,
+          "loadStatuses": [
+            {
+              "weight": 200,
+              "loadedCount": 1,
+              "statuses": [
+                "loaded"
+              ]
+            },
+            {
+              "weight": 400,
+              "loadedCount": 1,
+              "statuses": [
+                "loaded"
+              ]
+            },
+            {
+              "weight": 700,
+              "loadedCount": 1,
+              "statuses": [
+                "loaded"
+              ]
+            },
+            {
+              "weight": 900,
+              "loadedCount": 1,
+              "statuses": [
+                "loaded"
+              ]
+            }
+          ],
+          "otsClean": true,
+          "otsErrors": [],
+          "consoleErrors": [],
+          "pageErrors": [],
+          "cdpErrors": [],
+          "weights": {
+            "200": {
+              "canvasInk": 4010,
+              "canvasWidth": 596.31
+            },
+            "400": {
+              "canvasInk": 7453,
+              "canvasWidth": 609.99
+            },
+            "700": {
+              "canvasInk": 10993,
+              "canvasWidth": 623.76
+            },
+            "900": {
+              "canvasInk": 13019,
+              "canvasWidth": 631.39
+            }
+          },
+          "pairwiseCanvas": {
+            "200_vs_400": {
+              "diffPixels": 7702,
+              "diffRatio": 0.085578
+            },
+            "400_vs_700": {
+              "diffPixels": 8838,
+              "diffRatio": 0.0982
+            },
+            "700_vs_900": {
+              "diffPixels": 7616,
+              "diffRatio": 0.084622
+            },
+            "200_vs_900": {
+              "diffPixels": 13040,
+              "diffRatio": 0.144889
+            }
+          },
+          "pairwiseDom": {
+            "200_vs_400": {
+              "diffPixels": 7634,
+              "diffRatio": 0.092198
+            },
+            "400_vs_700": {
+              "diffPixels": 8946,
+              "diffRatio": 0.108043
+            },
+            "700_vs_900": {
+              "diffPixels": 7298,
+              "diffRatio": 0.08814
+            },
+            "200_vs_900": {
+              "diffPixels": 12969,
+              "diffRatio": 0.15663
+            }
+          }
+        }
+      },
+      {
+        "id": "shs-sub500-partial-400-700",
+        "spec": "wght=400:700",
+        "mode": "Partial (wght=400:700)",
+        "status": "ok",
+        "originalBytes": 8891720,
+        "sfntBytes": 127476,
+        "woff2Bytes": 49800,
+        "sfntReductionVsFullVarPct": 0.62,
+        "woff2ReductionVsFullVarPct": 0.24,
+        "subsetInstanceMs": 11.27,
+        "wawoff2Ms": 209.63,
+        "tables": [
+          "BASE",
+          "CFF2",
+          "GDEF",
+          "GPOS",
+          "GSUB",
+          "HVAR",
+          "OS/2",
+          "STAT",
+          "VORG",
+          "avar",
+          "cmap",
+          "fvar",
+          "head",
+          "hhea",
+          "hmtx",
+          "maxp",
+          "name",
+          "post",
+          "vhea",
+          "vmtx"
+        ],
+        "hasCff2": true,
+        "hasFvar": true,
+        "hasAvar": true,
+        "hasHvar": true,
+        "postFvar": {
+          "isVariable": true,
+          "axes": [
+            {
+              "tag": "wght",
+              "name": "Weight",
+              "minValue": 400,
+              "defaultValue": 400,
+              "maxValue": 700,
+              "isHidden": false
+            }
+          ],
+          "namedInstances": [
+            {
+              "subfamilyName": "Regular",
+              "postscriptName": "SourceHanSansKRVF-Regular",
+              "coordinates": {
+                "wght": 400
+              }
+            },
+            {
+              "subfamilyName": "Medium",
+              "postscriptName": "SourceHanSansKRVF-Medium",
+              "coordinates": {
+                "wght": 500
+              }
+            },
+            {
+              "subfamilyName": "Bold",
+              "postscriptName": "SourceHanSansKRVF-Bold",
+              "coordinates": {
+                "wght": 700
+              }
+            }
+          ]
+        },
+        "metadataError": null,
+        "chrome": {
+          "woff2Filename": "shs-sub500-partial-400-700.woff2",
+          "loadSucceeded": false,
+          "loadError": "Error: page.evaluate: NetworkError: A network error occurred.",
+          "loadStatuses": [],
+          "otsClean": false,
+          "otsErrors": [
+            "Failed to decode downloaded font: http://127.0.0.1:61722/fonts/shs-sub500-partial-400-700.woff2",
+            "OTS parsing error: head: Bad x dimension in the font bounding box (32767, -32767)\nhead: Failed to parse table",
+            "Failed to decode downloaded font: http://127.0.0.1:61722/fonts/shs-sub500-partial-400-700.woff2",
+            "OTS parsing error: head: Bad x dimension in the font bounding box (32767, -32767)\nhead: Failed to parse table"
+          ],
+          "consoleErrors": [],
+          "pageErrors": [],
+          "cdpErrors": [],
+          "weights": null,
+          "pairwiseCanvas": {},
+          "pairwiseDom": {}
+        }
+      },
+      {
+        "id": "shs-sub500-static-400",
+        "spec": "wght=400",
+        "mode": "Static pin (wght=400)",
+        "status": "ok",
+        "originalBytes": 8891720,
+        "sfntBytes": 122556,
+        "woff2Bytes": 48916,
+        "sfntReductionVsFullVarPct": 4.46,
+        "woff2ReductionVsFullVarPct": 2.01,
+        "subsetInstanceMs": 4.41,
+        "wawoff2Ms": 177.2,
+        "tables": [
+          "BASE",
+          "CFF2",
+          "GPOS",
+          "GSUB",
+          "OS/2",
+          "STAT",
+          "VORG",
+          "cmap",
+          "head",
+          "hhea",
+          "hmtx",
+          "maxp",
+          "name",
+          "post",
+          "vhea",
+          "vmtx"
+        ],
+        "hasCff2": true,
+        "hasFvar": false,
+        "hasAvar": false,
+        "hasHvar": false,
+        "postFvar": {
+          "isVariable": false,
+          "axes": [],
+          "namedInstances": []
+        },
+        "metadataError": null,
+        "chrome": {
+          "woff2Filename": "shs-sub500-static-400.woff2",
+          "loadSucceeded": false,
+          "loadError": "Error: page.evaluate: NetworkError: A network error occurred.",
+          "loadStatuses": [],
+          "otsClean": false,
+          "otsErrors": [
+            "Failed to decode downloaded font: http://127.0.0.1:61722/fonts/shs-sub500-static-400.woff2",
+            "OTS parsing error: head: Bad x dimension in the font bounding box (32767, -32767)\nhead: Failed to parse table",
+            "Failed to decode downloaded font: http://127.0.0.1:61722/fonts/shs-sub500-static-400.woff2",
+            "OTS parsing error: head: Bad x dimension in the font bounding box (32767, -32767)\nhead: Failed to parse table"
+          ],
+          "consoleErrors": [],
+          "pageErrors": [],
+          "cdpErrors": [],
+          "weights": null,
+          "pairwiseCanvas": {},
+          "pairwiseDom": {}
+        }
+      }
+    ]
+  }
+}
