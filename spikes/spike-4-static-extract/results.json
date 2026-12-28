@@ -1,0 +1,1248 @@
+{
+  "timestamp": "2026-12-28T17:05:10.137Z",
+  "environment": {
+    "node": "v24.11.0",
+    "platform": "darwin",
+    "arch": "arm64",
+    "vite8": "8.4.6",
+    "vite7": "7.3.8",
+    "pluginReactV6": "6.4.0",
+    "pluginReactV5": "5.2.0",
+    "react": "19.3.1",
+    "typescript": "5.9.3",
+    "font": {
+      "path": "/Users/wonhee/Projects/2wheeh/skera-wasm/.fixtures/fonts/Pretendard-Regular.ttf",
+      "bytes": 2725828,
+      "sha256": "6d0af5258997aec7354a6e340fc2325ba321c410ca48b3af858c8c3d6e92a324",
+      "cmapCodepoints": 14336
+    },
+    "subsetPayloadMode": "deterministic-content-hashed-stub (SKERA_SPIKE4_DETERMINISTIC_WOFF2_STUB_V1)"
+  },
+  "sentinelCounts": {
+    "htmlOnly": 7,
+    "unusedI18nOnly": 47,
+    "deadImportedOnly": 29,
+    "deadUnrefOnly": 27,
+    "licenseCommentOnly": 8,
+    "commentOnly": 125,
+    "cssEscapeOnly": 1,
+    "jsEscapeOnly": 3,
+    "extraCharsB2Only": 2,
+    "unicodeRangeHangulOnly": 16
+  },
+  "approaches": {
+    "A1_rawSource": {
+      "buildMs": 149.25,
+      "extractMs": 0.714,
+      "coveredCount": 434,
+      "metrics": {
+        "totalCodepoints": 436,
+        "hangulCodepoints": 336,
+        "extraTotalVsB": 209,
+        "extraHangulVsB": 236,
+        "totalBloatPctVsB": 92.07,
+        "hangulBloatPctVsB": 236
+      },
+      "metricsVsBStripped": {
+        "totalCodepoints": 436,
+        "hangulCodepoints": 336,
+        "extraTotalVsB": 209,
+        "extraHangulVsB": 236,
+        "totalBloatPctVsB": 92.07,
+        "hangulBloatPctVsB": 236
+      },
+      "rawSummaryBeforeMerge": {
+        "total": 415,
+        "hangul": 320,
+        "astral": 2
+      },
+      "withoutEscapeDecodeSummary": {
+        "total": 405,
+        "hangul": 313,
+        "astral": 0
+      },
+      "sentinels": {
+        "htmlOnly": {
+          "expected": 7,
+          "found": 7,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        },
+        "unusedI18nOnly": {
+          "expected": 47,
+          "found": 47,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        },
+        "deadImportedOnly": {
+          "expected": 29,
+          "found": 29,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        },
+        "deadUnrefOnly": {
+          "expected": 27,
+          "found": 27,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        },
+        "licenseCommentOnly": {
+          "expected": 8,
+          "found": 8,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        },
+        "commentOnly": {
+          "expected": 125,
+          "found": 125,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        },
+        "cssEscapeOnly": {
+          "expected": 1,
+          "found": 1,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        },
+        "jsEscapeOnly": {
+          "expected": 3,
+          "found": 3,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        },
+        "extraCharsB2Only": {
+          "expected": 2,
+          "found": 0,
+          "missing": 2,
+          "missingChars": "똠똡",
+          "allPresent": false,
+          "nonePresent": true
+        },
+        "unicodeRangeHangulOnly": {
+          "expected": 16,
+          "found": 16,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        },
+        "requiredLiterals": {
+          "expected": 11,
+          "found": 11,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        },
+        "requiredUiWords": {
+          "expected": 63,
+          "found": 63,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        },
+        "requiredPreservedStrings": {
+          "expected": 30,
+          "found": 30,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        }
+      },
+      "escapeStats": {
+        "jsAstral": 1,
+        "jsSurrogatePairs": 1,
+        "jsBmp": 4,
+        "jsDoubleEscapedBmp": 2,
+        "cssDecoded": 6
+      },
+      "mergeStats": {
+        "extractedUnique": 415,
+        "extraCharsUnique": 13,
+        "unicodeRangesUnique": 112,
+        "totalUnique": 436,
+        "hangulUnique": 336
+      },
+      "integrityOk": true
+    },
+    "A2_commentStrippedSource": {
+      "buildMs": 48.71,
+      "extractMs": 1.187,
+      "coveredCount": 301,
+      "metrics": {
+        "totalCodepoints": 303,
+        "hangulCodepoints": 203,
+        "extraTotalVsB": 76,
+        "extraHangulVsB": 103,
+        "totalBloatPctVsB": 33.48,
+        "hangulBloatPctVsB": 103
+      },
+      "metricsVsBStripped": {
+        "totalCodepoints": 303,
+        "hangulCodepoints": 203,
+        "extraTotalVsB": 76,
+        "extraHangulVsB": 103,
+        "totalBloatPctVsB": 33.48,
+        "hangulBloatPctVsB": 103
+      },
+      "rawSummaryBeforeMerge": {
+        "total": 281,
+        "hangul": 187,
+        "astral": 2
+      },
+      "sentinels": {
+        "htmlOnly": {
+          "expected": 7,
+          "found": 7,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        },
+        "unusedI18nOnly": {
+          "expected": 47,
+          "found": 47,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        },
+        "deadImportedOnly": {
+          "expected": 29,
+          "found": 29,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        },
+        "deadUnrefOnly": {
+          "expected": 27,
+          "found": 27,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        },
+        "licenseCommentOnly": {
+          "expected": 8,
+          "found": 0,
+          "missing": 8,
+          "missingChars": "저법칙끅늣댇땟뚸",
+          "allPresent": false,
+          "nonePresent": true
+        },
+        "commentOnly": {
+          "expected": 125,
+          "found": 0,
+          "missing": 125,
+          "missingChars": "을겨울봄날바람늘맥물숲속꽃잎무씨앗돌담길마건창붕계방탁의달랍필종이편봉투진그음악노래북소춤웃눈쁨슬픔희믿랑우족부형친생학농설영극경심판응원객커튼티켓좌석량터널버택박공들숙텔식당카페일채곡쌀밥찌찬양념탕된파토근섯딸참귤밤두콩팥밀빵떡콜유즈란새김벽와랒럔",
+          "allPresent": false,
+          "nonePresent": true
+        },
+        "cssEscapeOnly": {
+          "expected": 1,
+          "found": 1,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        },
+        "jsEscapeOnly": {
+          "expected": 3,
+          "found": 3,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        },
+        "extraCharsB2Only": {
+          "expected": 2,
+          "found": 0,
+          "missing": 2,
+          "missingChars": "똠똡",
+          "allPresent": false,
+          "nonePresent": true
+        },
+        "unicodeRangeHangulOnly": {
+          "expected": 16,
+          "found": 16,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        },
+        "requiredLiterals": {
+          "expected": 11,
+          "found": 11,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        },
+        "requiredUiWords": {
+          "expected": 63,
+          "found": 63,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        },
+        "requiredPreservedStrings": {
+          "expected": 30,
+          "found": 30,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        }
+      },
+      "escapeStats": {
+        "jsAstral": 1,
+        "jsSurrogatePairs": 1,
+        "jsBmp": 4,
+        "jsDoubleEscapedBmp": 2,
+        "cssDecoded": 6
+      },
+      "mergeStats": {
+        "extractedUnique": 281,
+        "extraCharsUnique": 13,
+        "unicodeRangesUnique": 112,
+        "totalUnique": 303,
+        "hangulUnique": 203
+      },
+      "integrityOk": true
+    },
+    "B_generateBundle_vite8": {
+      "buildMs": 75.18,
+      "extractMs": 15.429,
+      "coveredCount": 216,
+      "metrics": {
+        "totalCodepoints": 227,
+        "hangulCodepoints": 100,
+        "extraTotalVsB": 0,
+        "extraHangulVsB": 0,
+        "totalBloatPctVsB": 0,
+        "hangulBloatPctVsB": 0
+      },
+      "metricsVsBStripped": {
+        "totalCodepoints": 227,
+        "hangulCodepoints": 100,
+        "extraTotalVsB": 0,
+        "extraHangulVsB": 0,
+        "totalBloatPctVsB": 0,
+        "hangulBloatPctVsB": 0
+      },
+      "rawSummaryBeforeMerge": {
+        "total": 211,
+        "hangul": 84,
+        "astral": 2
+      },
+      "withoutEscapeDecodeSummary": {
+        "total": 182,
+        "hangul": 82,
+        "astral": 2
+      },
+      "sentinels": {
+        "htmlOnly": {
+          "expected": 7,
+          "found": 7,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        },
+        "unusedI18nOnly": {
+          "expected": 47,
+          "found": 0,
+          "missing": 47,
+          "missingChars": "관함훼손복절차청불규산오류촉발치명책협위임조항초습득권장회수금폐제승누락갱신만반단번호역독재삭",
+          "allPresent": false,
+          "nonePresent": true
+        },
+        "deadImportedOnly": {
+          "expected": 29,
+          "found": 0,
+          "missing": 29,
+          "missingChars": "펼침꺾쇠괄빗쐐톱니밧줄굴뚝매듭주름살꺼풀똬뜨개질망못삽대패",
+          "allPresent": false,
+          "nonePresent": true
+        },
+        "deadUnrefOnly": {
+          "expected": 27,
+          "found": 0,
+          "missing": 27,
+          "missingChars": "철거목여선탑활닻체돛깃팔피해징꽹썰쌍씩찜쩍늪돐빚삯읊흣",
+          "allPresent": false,
+          "nonePresent": true
+        },
+        "licenseCommentOnly": {
+          "expected": 8,
+          "found": 0,
+          "missing": 8,
+          "missingChars": "저법칙끅늣댇땟뚸",
+          "allPresent": false,
+          "nonePresent": true
+        },
+        "commentOnly": {
+          "expected": 125,
+          "found": 0,
+          "missing": 125,
+          "missingChars": "을겨울봄날바람늘맥물숲속꽃잎무씨앗돌담길마건창붕계방탁의달랍필종이편봉투진그음악노래북소춤웃눈쁨슬픔희믿랑우족부형친생학농설영극경심판응원객커튼티켓좌석량터널버택박공들숙텔식당카페일채곡쌀밥찌찬양념탕된파토근섯딸참귤밤두콩팥밀빵떡콜유즈란새김벽와랒럔",
+          "allPresent": false,
+          "nonePresent": true
+        },
+        "cssEscapeOnly": {
+          "expected": 1,
+          "found": 1,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        },
+        "jsEscapeOnly": {
+          "expected": 3,
+          "found": 3,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        },
+        "extraCharsB2Only": {
+          "expected": 2,
+          "found": 0,
+          "missing": 2,
+          "missingChars": "똠똡",
+          "allPresent": false,
+          "nonePresent": true
+        },
+        "unicodeRangeHangulOnly": {
+          "expected": 16,
+          "found": 16,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        },
+        "requiredLiterals": {
+          "expected": 11,
+          "found": 11,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        },
+        "requiredUiWords": {
+          "expected": 63,
+          "found": 63,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        },
+        "requiredPreservedStrings": {
+          "expected": 30,
+          "found": 30,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        }
+      },
+      "escapeStats": {
+        "jsAstral": 0,
+        "jsSurrogatePairs": 0,
+        "jsBmp": 1,
+        "jsDoubleEscapedBmp": 51,
+        "cssDecoded": 0
+      },
+      "mergeStats": {
+        "extractedUnique": 211,
+        "extraCharsUnique": 13,
+        "unicodeRangesUnique": 112,
+        "totalUnique": 227,
+        "hangulUnique": 100
+      },
+      "survivingComments": [],
+      "bundleFilesScanned": [
+        {
+          "file": "assets/index-DU9VTFet.js",
+          "type": "chunk",
+          "bytes": 222057,
+          "addedCodepoints": 190,
+          "hangulCount": 63
+        },
+        {
+          "file": "assets/LazyBanner-AI5ILDps.js",
+          "type": "chunk",
+          "bytes": 241,
+          "addedCodepoints": 7,
+          "hangulCount": 15
+        },
+        {
+          "file": "assets/LazyBanner-DN88AFUY.css",
+          "type": "asset",
+          "bytes": 277,
+          "addedCodepoints": 0,
+          "hangulCount": 0
+        },
+        {
+          "file": "assets/index-CcJgEtfH.css",
+          "type": "asset",
+          "bytes": 490,
+          "addedCodepoints": 3,
+          "hangulCount": 4
+        },
+        {
+          "file": "index.html",
+          "type": "asset",
+          "bytes": 582,
+          "addedCodepoints": 11,
+          "hangulCount": 25
+        }
+      ],
+      "hasIndexHtmlInBundle": true,
+      "integrityOk": true
+    },
+    "B_generateBundle_vite8_strippedComments": {
+      "buildMs": 89.35,
+      "extractMs": 32.616,
+      "coveredCount": 216,
+      "metrics": {
+        "totalCodepoints": 227,
+        "hangulCodepoints": 100,
+        "extraTotalVsB": 0,
+        "extraHangulVsB": 0,
+        "totalBloatPctVsB": 0,
+        "hangulBloatPctVsB": 0
+      },
+      "rawSummaryBeforeMerge": {
+        "total": 211,
+        "hangul": 84,
+        "astral": 2
+      },
+      "sentinels": {
+        "htmlOnly": {
+          "expected": 7,
+          "found": 7,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        },
+        "unusedI18nOnly": {
+          "expected": 47,
+          "found": 0,
+          "missing": 47,
+          "missingChars": "관함훼손복절차청불규산오류촉발치명책협위임조항초습득권장회수금폐제승누락갱신만반단번호역독재삭",
+          "allPresent": false,
+          "nonePresent": true
+        },
+        "deadImportedOnly": {
+          "expected": 29,
+          "found": 0,
+          "missing": 29,
+          "missingChars": "펼침꺾쇠괄빗쐐톱니밧줄굴뚝매듭주름살꺼풀똬뜨개질망못삽대패",
+          "allPresent": false,
+          "nonePresent": true
+        },
+        "deadUnrefOnly": {
+          "expected": 27,
+          "found": 0,
+          "missing": 27,
+          "missingChars": "철거목여선탑활닻체돛깃팔피해징꽹썰쌍씩찜쩍늪돐빚삯읊흣",
+          "allPresent": false,
+          "nonePresent": true
+        },
+        "licenseCommentOnly": {
+          "expected": 8,
+          "found": 0,
+          "missing": 8,
+          "missingChars": "저법칙끅늣댇땟뚸",
+          "allPresent": false,
+          "nonePresent": true
+        },
+        "commentOnly": {
+          "expected": 125,
+          "found": 0,
+          "missing": 125,
+          "missingChars": "을겨울봄날바람늘맥물숲속꽃잎무씨앗돌담길마건창붕계방탁의달랍필종이편봉투진그음악노래북소춤웃눈쁨슬픔희믿랑우족부형친생학농설영극경심판응원객커튼티켓좌석량터널버택박공들숙텔식당카페일채곡쌀밥찌찬양념탕된파토근섯딸참귤밤두콩팥밀빵떡콜유즈란새김벽와랒럔",
+          "allPresent": false,
+          "nonePresent": true
+        },
+        "cssEscapeOnly": {
+          "expected": 1,
+          "found": 1,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        },
+        "jsEscapeOnly": {
+          "expected": 3,
+          "found": 3,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        },
+        "extraCharsB2Only": {
+          "expected": 2,
+          "found": 0,
+          "missing": 2,
+          "missingChars": "똠똡",
+          "allPresent": false,
+          "nonePresent": true
+        },
+        "unicodeRangeHangulOnly": {
+          "expected": 16,
+          "found": 16,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        },
+        "requiredLiterals": {
+          "expected": 11,
+          "found": 11,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        },
+        "requiredUiWords": {
+          "expected": 63,
+          "found": 63,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        },
+        "requiredPreservedStrings": {
+          "expected": 30,
+          "found": 30,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        }
+      },
+      "licenseOnlyHangulRemoved": "",
+      "licenseOnlyHangulRemovedCount": 0,
+      "integrityOk": true
+    },
+    "B_generateBundle_vite7": {
+      "buildMs": 225.78,
+      "extractMs": 10.938,
+      "coveredCount": 216,
+      "metrics": {
+        "totalCodepoints": 227,
+        "hangulCodepoints": 100,
+        "extraTotalVsB": 0,
+        "extraHangulVsB": 0,
+        "totalBloatPctVsB": 0,
+        "hangulBloatPctVsB": 0
+      },
+      "rawSummaryBeforeMerge": {
+        "total": 211,
+        "hangul": 84,
+        "astral": 2
+      },
+      "withoutEscapeDecodeSummary": {
+        "total": 182,
+        "hangul": 82,
+        "astral": 2
+      },
+      "sentinels": {
+        "htmlOnly": {
+          "expected": 7,
+          "found": 7,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        },
+        "unusedI18nOnly": {
+          "expected": 47,
+          "found": 0,
+          "missing": 47,
+          "missingChars": "관함훼손복절차청불규산오류촉발치명책협위임조항초습득권장회수금폐제승누락갱신만반단번호역독재삭",
+          "allPresent": false,
+          "nonePresent": true
+        },
+        "deadImportedOnly": {
+          "expected": 29,
+          "found": 0,
+          "missing": 29,
+          "missingChars": "펼침꺾쇠괄빗쐐톱니밧줄굴뚝매듭주름살꺼풀똬뜨개질망못삽대패",
+          "allPresent": false,
+          "nonePresent": true
+        },
+        "deadUnrefOnly": {
+          "expected": 27,
+          "found": 0,
+          "missing": 27,
+          "missingChars": "철거목여선탑활닻체돛깃팔피해징꽹썰쌍씩찜쩍늪돐빚삯읊흣",
+          "allPresent": false,
+          "nonePresent": true
+        },
+        "licenseCommentOnly": {
+          "expected": 8,
+          "found": 0,
+          "missing": 8,
+          "missingChars": "저법칙끅늣댇땟뚸",
+          "allPresent": false,
+          "nonePresent": true
+        },
+        "commentOnly": {
+          "expected": 125,
+          "found": 0,
+          "missing": 125,
+          "missingChars": "을겨울봄날바람늘맥물숲속꽃잎무씨앗돌담길마건창붕계방탁의달랍필종이편봉투진그음악노래북소춤웃눈쁨슬픔희믿랑우족부형친생학농설영극경심판응원객커튼티켓좌석량터널버택박공들숙텔식당카페일채곡쌀밥찌찬양념탕된파토근섯딸참귤밤두콩팥밀빵떡콜유즈란새김벽와랒럔",
+          "allPresent": false,
+          "nonePresent": true
+        },
+        "cssEscapeOnly": {
+          "expected": 1,
+          "found": 1,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        },
+        "jsEscapeOnly": {
+          "expected": 3,
+          "found": 3,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        },
+        "extraCharsB2Only": {
+          "expected": 2,
+          "found": 0,
+          "missing": 2,
+          "missingChars": "똠똡",
+          "allPresent": false,
+          "nonePresent": true
+        },
+        "unicodeRangeHangulOnly": {
+          "expected": 16,
+          "found": 16,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        },
+        "requiredLiterals": {
+          "expected": 11,
+          "found": 11,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        },
+        "requiredUiWords": {
+          "expected": 63,
+          "found": 63,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        },
+        "requiredPreservedStrings": {
+          "expected": 30,
+          "found": 30,
+          "missing": 0,
+          "missingChars": "",
+          "allPresent": true,
+          "nonePresent": false
+        }
+      },
+      "escapeStats": {
+        "jsAstral": 0,
+        "jsSurrogatePairs": 0,
+        "jsBmp": 1,
+        "jsDoubleEscapedBmp": 51,
+        "cssDecoded": 0
+      },
+      "mergeStats": {
+        "extractedUnique": 211,
+        "extraCharsUnique": 13,
+        "unicodeRangesUnique": 112,
+        "totalUnique": 227,
+        "hangulUnique": 100
+      },
+      "survivingComments": [],
+      "hasIndexHtmlInBundle": true,
+      "integrityOk": true
+    }
+  },
+  "vite8VsVite7Diff": {
+    "onlyInVite8": "",
+    "onlyInVite7": "",
+    "onlyInVite8Hangul": "",
+    "onlyInVite7Hangul": ""
+  },
+  "cssHashRewrite": {
+    "vite8UnfixedPitfall": {
+      "bWoff2": [
+        "assets/Pretendard-Regular-539596c0.woff2"
+      ],
+      "b2Woff2": [
+        "assets/Pretendard-Regular-3ef43c98.woff2"
+      ],
+      "bCss": [
+        {
+          "file": "assets/LazyBanner-DN88AFUY.css",
+          "filenameHash": "DN88AFUY",
+          "diskHash": "4d6b43f0"
+        },
+        {
+          "file": "assets/index-CcJgEtfH.css",
+          "filenameHash": "CcJgEtfH",
+          "diskHash": "43bce899"
+        }
+      ],
+      "b2Css": [
+        {
+          "file": "assets/LazyBanner-DN88AFUY.css",
+          "filenameHash": "DN88AFUY",
+          "diskHash": "64dcd139"
+        },
+        {
+          "file": "assets/index-CcJgEtfH.css",
+          "filenameHash": "CcJgEtfH",
+          "diskHash": "764764be"
+        }
+      ],
+      "staleHashConfirmed": true
+    },
+    "vite8Fixed": {
+      "bWoff2": [
+        "assets/Pretendard-Regular-539596c0.woff2"
+      ],
+      "b2Woff2": [
+        "assets/Pretendard-Regular-3ef43c98.woff2"
+      ],
+      "bCss": [
+        {
+          "file": "assets/LazyBanner-4d6b43f0.css",
+          "filenameHash": "4d6b43f0",
+          "diskHash": "4d6b43f0"
+        },
+        {
+          "file": "assets/index-43bce899.css",
+          "filenameHash": "43bce899",
+          "diskHash": "43bce899"
+        }
+      ],
+      "b2Css": [
+        {
+          "file": "assets/LazyBanner-64dcd139.css",
+          "filenameHash": "64dcd139",
+          "diskHash": "64dcd139"
+        },
+        {
+          "file": "assets/index-764764be.css",
+          "filenameHash": "764764be",
+          "diskHash": "764764be"
+        }
+      ],
+      "bJs": [
+        "assets/LazyBanner-2babd68f.js",
+        "assets/index-67128bc5.js"
+      ],
+      "b2Js": [
+        "assets/LazyBanner-2babd68f.js",
+        "assets/index-47e6ff89.js"
+      ],
+      "changedJs": [
+        "assets/index-47e6ff89.js"
+      ],
+      "bPasses": 3,
+      "b2Passes": 3,
+      "bRenameLog": [
+        {
+          "oldKey": "assets/LazyBanner-AI5ILDps.js",
+          "newKey": "assets/LazyBanner-2babd68f.js",
+          "kind": "js",
+          "pass": 1,
+          "contentHash": "2babd68f"
+        },
+        {
+          "oldKey": "assets/LazyBanner-DN88AFUY.css",
+          "newKey": "assets/LazyBanner-4d6b43f0.css",
+          "kind": "css",
+          "pass": 1,
+          "contentHash": "4d6b43f0"
+        },
+        {
+          "oldKey": "assets/index-CcJgEtfH.css",
+          "newKey": "assets/index-43bce899.css",
+          "kind": "css",
+          "pass": 1,
+          "contentHash": "43bce899"
+        },
+        {
+          "oldKey": "assets/index-DU9VTFet.js",
+          "newKey": "assets/index-67128bc5.js",
+          "kind": "js",
+          "pass": 1,
+          "contentHash": "67128bc5"
+        }
+      ],
+      "staleRefCount": 0,
+      "integrityOk": true
+    },
+    "vite8SourcemapIntegrityOk": true,
+    "vite8SourcemapRenames": [
+      {
+        "oldKey": "assets/LazyBanner-DN88AFUY.css",
+        "newKey": "assets/LazyBanner-4d6b43f0.css",
+        "kind": "css",
+        "pass": 1,
+        "contentHash": "4d6b43f0"
+      },
+      {
+        "oldKey": "assets/LazyBanner-DVPvCAon.js.map",
+        "newKey": "assets/LazyBanner-89f042f1.js.map",
+        "kind": "sourcemap",
+        "pass": 1
+      },
+      {
+        "oldKey": "assets/LazyBanner-DVPvCAon.js",
+        "newKey": "assets/LazyBanner-89f042f1.js",
+        "kind": "js",
+        "pass": 1,
+        "contentHash": "89f042f1"
+      },
+      {
+        "oldKey": "assets/index-CcJgEtfH.css",
+        "newKey": "assets/index-43bce899.css",
+        "kind": "css",
+        "pass": 1,
+        "contentHash": "43bce899"
+      },
+      {
+        "oldKey": "assets/index-D2OJ1Jt7.js.map",
+        "newKey": "assets/index-82b55753.js.map",
+        "kind": "sourcemap",
+        "pass": 1
+      },
+      {
+        "oldKey": "assets/index-D2OJ1Jt7.js",
+        "newKey": "assets/index-82b55753.js",
+        "kind": "js",
+        "pass": 1,
+        "contentHash": "82b55753"
+      }
+    ],
+    "vite7UnfixedPitfall": {
+      "bWoff2": [
+        "assets/Pretendard-Regular-539596c0.woff2"
+      ],
+      "b2Woff2": [
+        "assets/Pretendard-Regular-3ef43c98.woff2"
+      ],
+      "bCss": [
+        {
+          "file": "assets/LazyBanner-BFDBJfRw.css",
+          "filenameHash": "BFDBJfRw",
+          "diskHash": "871eaf23"
+        },
+        {
+          "file": "assets/index-Ck2ysNsP.css",
+          "filenameHash": "Ck2ysNsP",
+          "diskHash": "740be01f"
+        }
+      ],
+      "b2Css": [
+        {
+          "file": "assets/LazyBanner-BFDBJfRw.css",
+          "filenameHash": "BFDBJfRw",
+          "diskHash": "ed72dd3c"
+        },
+        {
+          "file": "assets/index-Ck2ysNsP.css",
+          "filenameHash": "Ck2ysNsP",
+          "diskHash": "bd11b464"
+        }
+      ],
+      "staleHashConfirmed": true
+    },
+    "vite7Fixed": {
+      "bWoff2": [
+        "assets/Pretendard-Regular-539596c0.woff2"
+      ],
+      "b2Woff2": [
+        "assets/Pretendard-Regular-3ef43c98.woff2"
+      ],
+      "bCss": [
+        {
+          "file": "assets/LazyBanner-871eaf23.css",
+          "filenameHash": "871eaf23",
+          "diskHash": "871eaf23"
+        },
+        {
+          "file": "assets/index-740be01f.css",
+          "filenameHash": "740be01f",
+          "diskHash": "740be01f"
+        }
+      ],
+      "b2Css": [
+        {
+          "file": "assets/LazyBanner-ed72dd3c.css",
+          "filenameHash": "ed72dd3c",
+          "diskHash": "ed72dd3c"
+        },
+        {
+          "file": "assets/index-bd11b464.css",
+          "filenameHash": "bd11b464",
+          "diskHash": "bd11b464"
+        }
+      ],
+      "bJs": [
+        "assets/LazyBanner-f1d1e50f.js",
+        "assets/index-9a53cab1.js"
+      ],
+      "b2Js": [
+        "assets/LazyBanner-f1d1e50f.js",
+        "assets/index-611ce614.js"
+      ],
+      "changedJs": [
+        "assets/index-611ce614.js"
+      ],
+      "bPasses": 3,
+      "b2Passes": 3,
+      "bRenameLog": [
+        {
+          "oldKey": "assets/LazyBanner-BFDBJfRw.css",
+          "newKey": "assets/LazyBanner-871eaf23.css",
+          "kind": "css",
+          "pass": 1,
+          "contentHash": "871eaf23"
+        },
+        {
+          "oldKey": "assets/LazyBanner-CANx3RLW.js",
+          "newKey": "assets/LazyBanner-f1d1e50f.js",
+          "kind": "js",
+          "pass": 1,
+          "contentHash": "f1d1e50f"
+        },
+        {
+          "oldKey": "assets/index-Ck2ysNsP.css",
+          "newKey": "assets/index-740be01f.css",
+          "kind": "css",
+          "pass": 1,
+          "contentHash": "740be01f"
+        },
+        {
+          "oldKey": "assets/index-LF7OAl96.js",
+          "newKey": "assets/index-9a53cab1.js",
+          "kind": "js",
+          "pass": 1,
+          "contentHash": "9a53cab1"
+        }
+      ],
+      "staleRefCount": 0,
+      "integrityOk": true
+    }
+  },
+  "hookOrderDiagnostics": {
+    "vite8": [
+      {
+        "hook": "renderChunk",
+        "order": "default",
+        "chunk": "assets/index-!~{000}~.js",
+        "codeBytes": 571443,
+        "hasMapDeps": false,
+        "hasCssRef": true,
+        "hasTtfRef": false
+      },
+      {
+        "hook": "renderChunk",
+        "order": "default",
+        "chunk": "assets/LazyBanner-!~{002}~.js",
+        "codeBytes": 463,
+        "hasMapDeps": false,
+        "hasCssRef": false,
+        "hasTtfRef": false
+      },
+      {
+        "hook": "generateBundle",
+        "order": "default",
+        "keys": [
+          "assets/LazyBanner-AI5ILDps.js",
+          "assets/LazyBanner-DN88AFUY.css",
+          "assets/Pretendard-Regular-PCFjemQu.ttf",
+          "assets/index-CcJgEtfH.css",
+          "assets/index-DU9VTFet.js"
+        ],
+        "hasIndexHtml": false,
+        "cssFiles": [
+          "assets/LazyBanner-DN88AFUY.css",
+          "assets/index-CcJgEtfH.css"
+        ],
+        "ttfFiles": [
+          "assets/Pretendard-Regular-PCFjemQu.ttf"
+        ]
+      },
+      {
+        "hook": "generateBundle",
+        "order": "post",
+        "keys": [
+          "assets/LazyBanner-AI5ILDps.js",
+          "assets/LazyBanner-DN88AFUY.css",
+          "assets/Pretendard-Regular-PCFjemQu.ttf",
+          "assets/index-CcJgEtfH.css",
+          "assets/index-DU9VTFet.js",
+          "index.html"
+        ],
+        "hasIndexHtml": true,
+        "cssFiles": [
+          "assets/LazyBanner-DN88AFUY.css",
+          "assets/index-CcJgEtfH.css"
+        ],
+        "ttfFiles": [
+          "assets/Pretendard-Regular-PCFjemQu.ttf"
+        ]
+      }
+    ],
+    "vite7": [
+      {
+        "hook": "renderChunk",
+        "order": "default",
+        "chunk": "assets/index-!~{001}~.js",
+        "codeBytes": 694344,
+        "hasMapDeps": false,
+        "hasCssRef": true,
+        "hasTtfRef": false
+      },
+      {
+        "hook": "renderChunk",
+        "order": "default",
+        "chunk": "assets/LazyBanner-!~{002}~.js",
+        "codeBytes": 381,
+        "hasMapDeps": false,
+        "hasCssRef": false,
+        "hasTtfRef": false
+      },
+      {
+        "hook": "generateBundle",
+        "order": "default",
+        "keys": [
+          "assets/LazyBanner-BFDBJfRw.css",
+          "assets/LazyBanner-CANx3RLW.js",
+          "assets/Pretendard-Regular-PCFjemQu.ttf",
+          "assets/index-Ck2ysNsP.css",
+          "assets/index-LF7OAl96.js"
+        ],
+        "hasIndexHtml": false,
+        "cssFiles": [
+          "assets/LazyBanner-BFDBJfRw.css",
+          "assets/index-Ck2ysNsP.css"
+        ],
+        "ttfFiles": [
+          "assets/Pretendard-Regular-PCFjemQu.ttf"
+        ]
+      },
+      {
+        "hook": "generateBundle",
+        "order": "post",
+        "keys": [
+          "assets/LazyBanner-BFDBJfRw.css",
+          "assets/LazyBanner-CANx3RLW.js",
+          "assets/Pretendard-Regular-PCFjemQu.ttf",
+          "assets/index-Ck2ysNsP.css",
+          "assets/index-LF7OAl96.js",
+          "index.html"
+        ],
+        "hasIndexHtml": true,
+        "cssFiles": [
+          "assets/LazyBanner-BFDBJfRw.css",
+          "assets/index-Ck2ysNsP.css"
+        ],
+        "ttfFiles": [
+          "assets/Pretendard-Regular-PCFjemQu.ttf"
+        ]
+      }
+    ]
+  },
+  "mergePolicyTests": {
+    "validMergeWarnings": [
+      "Rejected lone high surrogate U+D800 in extraChars",
+      "Excluded 2048 surrogate codepoints from range \"U+D7F0-E005\""
+    ],
+    "validMergeErrorCount": 0,
+    "invalidMergeErrors": [
+      "Invalid unicode-range syntax: \"AC00-AC10\"",
+      "Invalid unicode-range syntax: \"U+GGGG\"",
+      "Wildcard '?' must only appear at trailing positions: \"U+A?00\"",
+      "Unicode range start exceeds end (AC10 > AC00): \"U+AC10-AC00\"",
+      "Unicode range exceeds U+10FFFF: \"U+110000\"",
+      "Rejected pure surrogate unicode range: \"U+D800-DFFF\" (U+D800-DFFF is invalid)"
+    ]
+  },
+  "falsePositiveAudit": {
+    "vite8": {
+      "jsFileCount": 2,
+      "hangulCountInJs": 70,
+      "nonAsciiCountInJs": 73,
+      "legalCommentCount": 0,
+      "legalCommentSamples": [],
+      "sourceMappingUrlCount": 0,
+      "foundRuntimeScaffoldStrings": [
+        "react.dev/errors",
+        "__vite__mapDeps"
+      ],
+      "jsContainsAsciiKeywords": true,
+      "note": "Raw generateBundle scan retains /*! @license */ comments, runtime scaffold strings, and JS keywords/identifiers."
+    },
+    "vite8Sourcemap": {
+      "jsFileCount": 2,
+      "hangulCountInJs": 70,
+      "nonAsciiCountInJs": 73,
+      "legalCommentCount": 0,
+      "legalCommentSamples": [],
+      "sourceMappingUrlCount": 2,
+      "foundRuntimeScaffoldStrings": [
+        "react.dev/errors",
+        "__vite__mapDeps"
+      ],
+      "jsContainsAsciiKeywords": true,
+      "note": "With sourcemap: true, //# sourceMappingURL= comments appear in JS."
+    },
+    "vite7": {
+      "jsFileCount": 2,
+      "hangulCountInJs": 70,
+      "nonAsciiCountInJs": 73,
+      "legalCommentCount": 0,
+      "legalCommentSamples": [],
+      "sourceMappingUrlCount": 0,
+      "foundRuntimeScaffoldStrings": [
+        "react.dev/errors",
+        "__vite__mapDeps"
+      ],
+      "jsContainsAsciiKeywords": true,
+      "note": "Vite 7 (Rollup) minified JS false-positive audit."
+    }
+  }
+}

@@ -1,0 +1,23 @@
+{
+  "name": "spike-4-static-extract",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node scripts/test.mjs"
+  },
+  "dependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "plugin-react-v5": "npm:@vitejs/plugin-react@^5.2.0",
+    "typescript": "^5.9.3",
+    "vite": "^8.4.6",
+    "vite7": "npm:vite@^7.3.8"
+  }
+}
