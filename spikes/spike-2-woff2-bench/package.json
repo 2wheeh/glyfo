@@ -1,0 +1,18 @@
+{
+  "name": "spike-2-woff2-bench",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:wasm": "wasm-pack build crate --target nodejs --release --out-dir ../pkg && wasm-opt -O3 --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext --enable-mutable-globals -o pkg/spike2_woff2_bench_bg.wasm pkg/spike2_woff2_bench_bg.wasm",
+    "build:wasm:no-woff2": "wasm-pack build crate --target nodejs --release --out-dir ../pkg-no-woff2 -- --no-default-features && wasm-opt -O3 --enable-bulk-memory --enable-nontrapping-float-to-int --enable-sign-ext --enable-mutable-globals -o pkg-no-woff2/spike2_woff2_bench_bg.wasm pkg-no-woff2/spike2_woff2_bench_bg.wasm",
+    "bench": "node scripts/bench.mjs",
+    "bench:bun-workers": "bun scripts/bench.mjs --workers-only",
+    "check:ots": "node scripts/check-ots.mjs"
+  },
+  "dependencies": {
+    "cn-font-split": "^8.0.0",
+    "playwright-core": "^1.66.1",
+    "wawoff2": "^2.0.1"
+  }
+}

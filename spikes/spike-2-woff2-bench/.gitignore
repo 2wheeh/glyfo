@@ -1,0 +1,10 @@
+node_modules/
+target/
+pkg/
+pkg-no-woff2/
+dist/
+out/
+tmp/
+*.ttf
+*.otf
+*.woff2
