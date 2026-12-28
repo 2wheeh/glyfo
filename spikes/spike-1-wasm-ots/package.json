@@ -1,0 +1,14 @@
+{
+  "name": "spike-1-wasm-ots",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:wasm": "node scripts/build-wasm.mjs",
+    "verify": "node scripts/verify.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "^1.66.1",
+    "wawoff2": "^2.0.1"
+  }
+}
