@@ -1,0 +1,16 @@
+{
+  "name": "spike-6-vite-dx",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "verify": "node scripts/verify-matrix.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "^1.66.1",
+    "vite6": "npm:vite@^6",
+    "vite7": "npm:vite@^7",
+    "vite8": "npm:vite@^8",
+    "wawoff2": "^2.0.1"
+  }
+}

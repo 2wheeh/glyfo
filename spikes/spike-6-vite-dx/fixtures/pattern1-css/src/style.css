@@ -1,0 +1,17 @@
+@font-face {
+  font-family: 'TestPretendard';
+  src: url('@fonts/Pretendard-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+body {
+  margin: 0;
+  padding: 24px;
+}
+
+#heading {
+  font-family: 'TestPretendard', sans-serif;
+  font-size: 28px;
+}

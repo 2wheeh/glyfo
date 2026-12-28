@@ -1,0 +1,1351 @@
+{
+  "meta": {
+    "timestamp": "2026-12-28T17:02:34.799Z",
+    "node": "v24.11.0",
+    "platform": "darwin-arm64",
+    "chromeVersion": "159.0.8154.113",
+    "chromeExecutable": "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
+    "fixtureFont": "/Users/wonhee/Projects/2wheeh/skera-wasm/.fixtures/fonts/Pretendard-Regular.ttf",
+    "fixtureFontBytes": 2725828,
+    "packages": {
+      "vite6": {
+        "alias": "vite6",
+        "viteVersion": "6.4.6",
+        "bundler": "rollup",
+        "bundlerVersion": "4.71.1",
+        "cssMinifierDefault": "esbuild"
+      },
+      "vite7": {
+        "alias": "vite7",
+        "viteVersion": "7.3.8",
+        "bundler": "rollup",
+        "bundlerVersion": "4.71.1",
+        "cssMinifierDefault": "esbuild"
+      },
+      "vite8": {
+        "alias": "vite8",
+        "viteVersion": "8.4.6",
+        "bundler": "rolldown",
+        "bundlerVersion": "1.6.0",
+        "cssMinifierDefault": "lightningcss"
+      },
+      "playwrightCore": "1.66.1",
+      "wawoff2": "2.0.1"
+    }
+  },
+  "suite1DevBuildParity": {
+    "pattern1-css": {
+      "passed": true,
+      "label": "Pattern 1 (CSS Auto-Intercept)",
+      "parity": {
+        "headingFamilyMatch": true,
+        "lazyFamilyMatch": true,
+        "sideEffectMatch": true,
+        "devHeadingFamily": "TestPretendard, sans-serif",
+        "buildHeadingFamily": "TestPretendard, sans-serif",
+        "devLazyFamily": "TestPretendard, sans-serif",
+        "buildLazyFamily": "TestPretendard, sans-serif",
+        "devSideEffectFamily": null,
+        "buildSideEffectFamily": null
+      },
+      "dev": {
+        "passed": true,
+        "overheadMs": 0,
+        "middlewareHits": 1,
+        "middlewareOverheadMs": 0.829,
+        "fontResponses": [
+          {
+            "url": "http://127.0.0.1:5173/@fs/Users/wonhee/Projects/2wheeh/skera-wasm/.fixtures/fonts/Pretendard-Regular.ttf",
+            "status": 200,
+            "contentType": "font/ttf"
+          }
+        ],
+        "failedResponses": [],
+        "otsErrors": [],
+        "consoleErrors": [],
+        "warnings": []
+      },
+      "build": {
+        "passed": true,
+        "buildMs": 64.86,
+        "noTtfInDist": true,
+        "hasWoff2InDist": true,
+        "cssHashMutated": true,
+        "cssRenames": {
+          "assets/index-Dol46AtH.css": "assets/index-c487a02c.css"
+        },
+        "htmlUpdates": [
+          "index.html"
+        ],
+        "jsChunkUpdates": [],
+        "distSummary": {
+          "cssFiles": [
+            "assets/LazyPage-DjSPbDAK.css",
+            "assets/index-c487a02c.css"
+          ],
+          "woff2Files": [
+            "assets/Pretendard-4r4eAJJ-.woff2"
+          ],
+          "ttfFiles": [],
+          "fontFaces": [
+            {
+              "cssFile": "assets/index-c487a02c.css",
+              "family": "TestPretendard",
+              "urls": [
+                "/assets/Pretendard-4r4eAJJ-.woff2"
+              ]
+            }
+          ]
+        },
+        "fontResponses": [
+          {
+            "url": "http://127.0.0.1:61311/assets/Pretendard-4r4eAJJ-.woff2",
+            "status": 200,
+            "contentType": "font/woff2"
+          }
+        ],
+        "failedResponses": [],
+        "otsErrors": [],
+        "consoleErrors": [],
+        "warnings": []
+      }
+    },
+    "pattern2-query": {
+      "passed": true,
+      "label": "Pattern 2 (Query Import / Virtual Module)",
+      "parity": {
+        "headingFamilyMatch": true,
+        "lazyFamilyMatch": true,
+        "sideEffectMatch": true,
+        "devHeadingFamily": "TestPretendard, sans-serif",
+        "buildHeadingFamily": "TestPretendard, sans-serif",
+        "devLazyFamily": "TestPretendard, sans-serif",
+        "buildLazyFamily": "TestPretendard, sans-serif",
+        "devSideEffectFamily": "TestPretendardSideEffect, sans-serif",
+        "buildSideEffectFamily": "TestPretendardSideEffect, sans-serif"
+      },
+      "dev": {
+        "passed": true,
+        "overheadMs": 0.116,
+        "middlewareHits": 2,
+        "middlewareOverheadMs": 1.313,
+        "fontResponses": [
+          {
+            "url": "http://127.0.0.1:5173/@skera-fonts/67f7689bba51.ttf",
+            "status": 200,
+            "contentType": "font/ttf"
+          },
+          {
+            "url": "http://127.0.0.1:5173/@skera-fonts/834a73b3884b.ttf",
+            "status": 200,
+            "contentType": "font/ttf"
+          }
+        ],
+        "failedResponses": [],
+        "otsErrors": [],
+        "consoleErrors": [],
+        "warnings": []
+      },
+      "build": {
+        "passed": true,
+        "buildMs": 22.76,
+        "noTtfInDist": true,
+        "hasWoff2InDist": true,
+        "cssHashMutated": true,
+        "cssRenames": {},
+        "htmlUpdates": [],
+        "jsChunkUpdates": [],
+        "distSummary": {
+          "cssFiles": [
+            "assets/LazyPage-BA31xdTo.css",
+            "assets/index-Bv9hFgpk.css"
+          ],
+          "woff2Files": [
+            "assets/f84e825360012edc02789d3aa0f7e8da6f84a23904eb11d1e10555ae3394d04b-4r4eAJJ-.woff2"
+          ],
+          "ttfFiles": [],
+          "fontFaces": [
+            {
+              "cssFile": "assets/index-Bv9hFgpk.css",
+              "family": "TestPretendardSideEffect",
+              "urls": [
+                "/assets/f84e825360012edc02789d3aa0f7e8da6f84a23904eb11d1e10555ae3394d04b-4r4eAJJ-.woff2"
+              ]
+            },
+            {
+              "cssFile": "assets/index-Bv9hFgpk.css",
+              "family": "TestPretendard",
+              "urls": [
+                "/assets/f84e825360012edc02789d3aa0f7e8da6f84a23904eb11d1e10555ae3394d04b-4r4eAJJ-.woff2"
+              ]
+            }
+          ]
+        },
+        "fontResponses": [
+          {
+            "url": "http://127.0.0.1:61319/assets/f84e825360012edc02789d3aa0f7e8da6f84a23904eb11d1e10555ae3394d04b-4r4eAJJ-.woff2",
+            "status": 200,
+            "contentType": "font/woff2"
+          }
+        ],
+        "failedResponses": [],
+        "otsErrors": [],
+        "consoleErrors": [],
+        "warnings": []
+      }
+    },
+    "pattern3-config": {
+      "passed": true,
+      "label": "Pattern 3 (Config Declarative)",
+      "parity": {
+        "headingFamilyMatch": true,
+        "lazyFamilyMatch": true,
+        "sideEffectMatch": true,
+        "devHeadingFamily": "TestPretendard, sans-serif",
+        "buildHeadingFamily": "TestPretendard, sans-serif",
+        "devLazyFamily": "TestPretendard, sans-serif",
+        "buildLazyFamily": "TestPretendard, sans-serif",
+        "devSideEffectFamily": null,
+        "buildSideEffectFamily": null
+      },
+      "dev": {
+        "passed": true,
+        "overheadMs": 0.081,
+        "middlewareHits": 1,
+        "middlewareOverheadMs": 0.802,
+        "fontResponses": [
+          {
+            "url": "http://127.0.0.1:5173/@skera-fonts/834a73b3884b.ttf",
+            "status": 200,
+            "contentType": "font/ttf"
+          }
+        ],
+        "failedResponses": [],
+        "otsErrors": [],
+        "consoleErrors": [],
+        "warnings": []
+      },
+      "build": {
+        "passed": true,
+        "buildMs": 28.27,
+        "noTtfInDist": true,
+        "hasWoff2InDist": true,
+        "cssHashMutated": true,
+        "cssRenames": {},
+        "htmlUpdates": [],
+        "jsChunkUpdates": [],
+        "distSummary": {
+          "cssFiles": [
+            "assets/LazyPage-DjSPbDAK.css",
+            "assets/index-CwSS2H64.css"
+          ],
+          "woff2Files": [
+            "assets/f84e825360012edc02789d3aa0f7e8da6f84a23904eb11d1e10555ae3394d04b-4r4eAJJ-.woff2"
+          ],
+          "ttfFiles": [],
+          "fontFaces": [
+            {
+              "cssFile": "assets/index-CwSS2H64.css",
+              "family": "TestPretendard",
+              "urls": [
+                "/assets/f84e825360012edc02789d3aa0f7e8da6f84a23904eb11d1e10555ae3394d04b-4r4eAJJ-.woff2"
+              ]
+            }
+          ]
+        },
+        "fontResponses": [
+          {
+            "url": "http://127.0.0.1:61326/assets/f84e825360012edc02789d3aa0f7e8da6f84a23904eb11d1e10555ae3394d04b-4r4eAJJ-.woff2",
+            "status": 200,
+            "contentType": "font/woff2"
+          }
+        ],
+        "failedResponses": [],
+        "otsErrors": [],
+        "consoleErrors": [],
+        "warnings": []
+      }
+    }
+  },
+  "suite2BasePaths": {
+    "subpath": {
+      "pattern1-css": {
+        "passed": true,
+        "base": "/subpath/",
+        "urls": [
+          "/subpath/assets/Pretendard-4r4eAJJ-.woff2"
+        ],
+        "allStartWithSubpath": true,
+        "noDoubleSlash": true,
+        "chromePassed": true,
+        "fontResponses": [
+          {
+            "url": "http://127.0.0.1:61329/subpath/assets/Pretendard-4r4eAJJ-.woff2",
+            "status": 200,
+            "contentType": "font/woff2"
+          }
+        ],
+        "failedResponses": [],
+        "otsErrors": [],
+        "warnings": []
+      },
+      "pattern2-query": {
+        "passed": true,
+        "base": "/subpath/",
+        "urls": [
+          "/subpath/assets/f84e825360012edc02789d3aa0f7e8da6f84a23904eb11d1e10555ae3394d04b-4r4eAJJ-.woff2",
+          "/subpath/assets/f84e825360012edc02789d3aa0f7e8da6f84a23904eb11d1e10555ae3394d04b-4r4eAJJ-.woff2"
+        ],
+        "allStartWithSubpath": true,
+        "noDoubleSlash": true,
+        "chromePassed": true,
+        "fontResponses": [
+          {
+            "url": "http://127.0.0.1:61337/subpath/assets/f84e825360012edc02789d3aa0f7e8da6f84a23904eb11d1e10555ae3394d04b-4r4eAJJ-.woff2",
+            "status": 200,
+            "contentType": "font/woff2"
+          }
+        ],
+        "failedResponses": [],
+        "otsErrors": [],
+        "warnings": []
+      },
+      "pattern3-config": {
+        "passed": true,
+        "base": "/subpath/",
+        "urls": [
+          "/subpath/assets/f84e825360012edc02789d3aa0f7e8da6f84a23904eb11d1e10555ae3394d04b-4r4eAJJ-.woff2"
+        ],
+        "allStartWithSubpath": true,
+        "noDoubleSlash": true,
+        "chromePassed": true,
+        "fontResponses": [
+          {
+            "url": "http://127.0.0.1:61346/subpath/assets/f84e825360012edc02789d3aa0f7e8da6f84a23904eb11d1e10555ae3394d04b-4r4eAJJ-.woff2",
+            "status": 200,
+            "contentType": "font/woff2"
+          }
+        ],
+        "failedResponses": [],
+        "otsErrors": [],
+        "warnings": []
+      }
+    },
+    "relative": {
+      "pattern1-css": {
+        "passed": true,
+        "base": "./",
+        "mountedAt": "/nested/app/",
+        "urlChecks": [
+          {
+            "cssFile": "assets/index-08eb8ad6.css",
+            "url": "./Pretendard-4r4eAJJ-.woff2",
+            "isRelative": true,
+            "targetExists": true
+          }
+        ],
+        "allRelativeValid": true,
+        "chromePassed": true,
+        "fontResponses": [
+          {
+            "url": "http://127.0.0.1:61333/nested/app/assets/Pretendard-4r4eAJJ-.woff2",
+            "status": 200,
+            "contentType": "font/woff2"
+          }
+        ],
+        "failedResponses": [],
+        "otsErrors": [],
+        "warnings": []
+      },
+      "pattern2-query": {
+        "passed": true,
+        "base": "./",
+        "mountedAt": "/nested/app/",
+        "urlChecks": [
+          {
+            "cssFile": "assets/index-ZI22pHt-.css",
+            "url": "./f84e825360012edc02789d3aa0f7e8da6f84a23904eb11d1e10555ae3394d04b-4r4eAJJ-.woff2",
+            "isRelative": true,
+            "targetExists": true
+          },
+          {
+            "cssFile": "assets/index-ZI22pHt-.css",
+            "url": "./f84e825360012edc02789d3aa0f7e8da6f84a23904eb11d1e10555ae3394d04b-4r4eAJJ-.woff2",
+            "isRelative": true,
+            "targetExists": true
+          }
+        ],
+        "allRelativeValid": true,
+        "chromePassed": true,
+        "fontResponses": [
+          {
+            "url": "http://127.0.0.1:61340/nested/app/assets/f84e825360012edc02789d3aa0f7e8da6f84a23904eb11d1e10555ae3394d04b-4r4eAJJ-.woff2",
+            "status": 200,
+            "contentType": "font/woff2"
+          }
+        ],
+        "failedResponses": [],
+        "otsErrors": [],
+        "warnings": []
+      },
+      "pattern3-config": {
+        "passed": true,
+        "base": "./",
+        "mountedAt": "/nested/app/",
+        "urlChecks": [
+          {
+            "cssFile": "assets/index-CtS_yCeY.css",
+            "url": "./f84e825360012edc02789d3aa0f7e8da6f84a23904eb11d1e10555ae3394d04b-4r4eAJJ-.woff2",
+            "isRelative": true,
+            "targetExists": true
+          }
+        ],
+        "allRelativeValid": true,
+        "chromePassed": true,
+        "fontResponses": [
+          {
+            "url": "http://127.0.0.1:61350/nested/app/assets/f84e825360012edc02789d3aa0f7e8da6f84a23904eb11d1e10555ae3394d04b-4r4eAJJ-.woff2",
+            "status": 200,
+            "contentType": "font/woff2"
+          }
+        ],
+        "failedResponses": [],
+        "otsErrors": [],
+        "warnings": []
+      }
+    }
+  },
+  "suite3CssCodeSplit": {
+    "pattern1-css": {
+      "splitTrue": {
+        "passed": true,
+        "cssCodeSplit": true,
+        "cssFileCount": 2,
+        "cssFiles": [
+          "assets/LazyPage-DjSPbDAK.css",
+          "assets/index-c487a02c.css"
+        ],
+        "woff2Files": [
+          "assets/Pretendard-4r4eAJJ-.woff2"
+        ],
+        "totalFontFaceCount": 1,
+        "familyCounts": {
+          "TestPretendard": 1
+        },
+        "noDuplicates": true,
+        "allWoff2Exist": true,
+        "fontFaces": [
+          {
+            "cssFile": "assets/index-c487a02c.css",
+            "family": "TestPretendard",
+            "urls": [
+              "/assets/Pretendard-4r4eAJJ-.woff2"
+            ]
+          }
+        ],
+        "chromePassed": true,
+        "headingPrimaryFamily": "TestPretendard",
+        "lazyPrimaryFamily": "TestPretendard",
+        "failedResponses": [],
+        "otsErrors": []
+      },
+      "splitFalse": {
+        "passed": true,
+        "cssCodeSplit": false,
+        "cssFileCount": 1,
+        "cssFiles": [
+          "assets/style-85625e2e.css"
+        ],
+        "woff2Files": [
+          "assets/Pretendard-4r4eAJJ-.woff2"
+        ],
+        "totalFontFaceCount": 1,
+        "familyCounts": {
+          "TestPretendard": 1
+        },
+        "noDuplicates": true,
+        "allWoff2Exist": true,
+        "fontFaces": [
+          {
+            "cssFile": "assets/style-85625e2e.css",
+            "family": "TestPretendard",
+            "urls": [
+              "/assets/Pretendard-4r4eAJJ-.woff2"
+            ]
+          }
+        ],
+        "chromePassed": true,
+        "headingPrimaryFamily": "TestPretendard",
+        "lazyPrimaryFamily": "TestPretendard",
+        "failedResponses": [],
+        "otsErrors": []
+      }
+    },
+    "pattern2-query": {
+      "splitTrue": {
+        "passed": true,
+        "cssCodeSplit": true,
+        "cssFileCount": 2,
+        "cssFiles": [
+          "assets/LazyPage-BA31xdTo.css",
+          "assets/index-Bv9hFgpk.css"
+        ],
+        "woff2Files": [
+          "assets/f84e825360012edc02789d3aa0f7e8da6f84a23904eb11d1e10555ae3394d04b-4r4eAJJ-.woff2"
+        ],
+        "totalFontFaceCount": 2,
+        "familyCounts": {
+          "TestPretendardSideEffect": 1,
+          "TestPretendard": 1
+        },
+        "noDuplicates": true,
+        "allWoff2Exist": true,
+        "fontFaces": [
+          {
+            "cssFile": "assets/index-Bv9hFgpk.css",
+            "family": "TestPretendardSideEffect",
+            "urls": [
+              "/assets/f84e825360012edc02789d3aa0f7e8da6f84a23904eb11d1e10555ae3394d04b-4r4eAJJ-.woff2"
+            ]
+          },
+          {
+            "cssFile": "assets/index-Bv9hFgpk.css",
+            "family": "TestPretendard",
+            "urls": [
+              "/assets/f84e825360012edc02789d3aa0f7e8da6f84a23904eb11d1e10555ae3394d04b-4r4eAJJ-.woff2"
+            ]
+          }
+        ],
+        "chromePassed": true,
+        "headingPrimaryFamily": "TestPretendard",
+        "lazyPrimaryFamily": "TestPretendard",
+        "failedResponses": [],
+        "otsErrors": []
+      },
+      "splitFalse": {
+        "passed": true,
+        "cssCodeSplit": false,
+        "cssFileCount": 1,
+        "cssFiles": [
+          "assets/style-Rat8bcKV.css"
+        ],
+        "woff2Files": [
+          "assets/f84e825360012edc02789d3aa0f7e8da6f84a23904eb11d1e10555ae3394d04b-4r4eAJJ-.woff2"
+        ],
+        "totalFontFaceCount": 2,
+        "familyCounts": {
+          "TestPretendardSideEffect": 1,
+          "TestPretendard": 1
+        },
+        "noDuplicates": true,
+        "allWoff2Exist": true,
+        "fontFaces": [
+          {
+            "cssFile": "assets/style-Rat8bcKV.css",
+            "family": "TestPretendardSideEffect",
+            "urls": [
+              "/assets/f84e825360012edc02789d3aa0f7e8da6f84a23904eb11d1e10555ae3394d04b-4r4eAJJ-.woff2"
+            ]
+          },
+          {
+            "cssFile": "assets/style-Rat8bcKV.css",
+            "family": "TestPretendard",
+            "urls": [
+              "/assets/f84e825360012edc02789d3aa0f7e8da6f84a23904eb11d1e10555ae3394d04b-4r4eAJJ-.woff2"
+            ]
+          }
+        ],
+        "chromePassed": true,
+        "headingPrimaryFamily": "TestPretendard",
+        "lazyPrimaryFamily": "TestPretendard",
+        "failedResponses": [],
+        "otsErrors": []
+      }
+    },
+    "pattern3-config": {
+      "splitTrue": {
+        "passed": true,
+        "cssCodeSplit": true,
+        "cssFileCount": 2,
+        "cssFiles": [
+          "assets/LazyPage-DjSPbDAK.css",
+          "assets/index-CwSS2H64.css"
+        ],
+        "woff2Files": [
+          "assets/f84e825360012edc02789d3aa0f7e8da6f84a23904eb11d1e10555ae3394d04b-4r4eAJJ-.woff2"
+        ],
+        "totalFontFaceCount": 1,
+        "familyCounts": {
+          "TestPretendard": 1
+        },
+        "noDuplicates": true,
+        "allWoff2Exist": true,
+        "fontFaces": [
+          {
+            "cssFile": "assets/index-CwSS2H64.css",
+            "family": "TestPretendard",
+            "urls": [
+              "/assets/f84e825360012edc02789d3aa0f7e8da6f84a23904eb11d1e10555ae3394d04b-4r4eAJJ-.woff2"
+            ]
+          }
+        ],
+        "chromePassed": true,
+        "headingPrimaryFamily": "TestPretendard",
+        "lazyPrimaryFamily": "TestPretendard",
+        "failedResponses": [],
+        "otsErrors": []
+      },
+      "splitFalse": {
+        "passed": true,
+        "cssCodeSplit": false,
+        "cssFileCount": 1,
+        "cssFiles": [
+          "assets/style-C2fUisyC.css"
+        ],
+        "woff2Files": [
+          "assets/f84e825360012edc02789d3aa0f7e8da6f84a23904eb11d1e10555ae3394d04b-4r4eAJJ-.woff2"
+        ],
+        "totalFontFaceCount": 1,
+        "familyCounts": {
+          "TestPretendard": 1
+        },
+        "noDuplicates": true,
+        "allWoff2Exist": true,
+        "fontFaces": [
+          {
+            "cssFile": "assets/style-C2fUisyC.css",
+            "family": "TestPretendard",
+            "urls": [
+              "/assets/f84e825360012edc02789d3aa0f7e8da6f84a23904eb11d1e10555ae3394d04b-4r4eAJJ-.woff2"
+            ]
+          }
+        ],
+        "chromePassed": true,
+        "headingPrimaryFamily": "TestPretendard",
+        "lazyPrimaryFamily": "TestPretendard",
+        "failedResponses": [],
+        "otsErrors": []
+      }
+    }
+  },
+  "suite4DiskCache": {
+    "passed": true,
+    "cacheDir": "node_modules/.cache/skera-wasm",
+    "unitChecks": [
+      {
+        "case": "1. Cold build (creates cache)",
+        "hit": false,
+        "key": "195b76abb5dc2939",
+        "durationMs": 6140.32,
+        "encodeMs": 6137.95,
+        "inputBytes": 2725828,
+        "outputBytes": 765612,
+        "validWoff2Magic": true
+      },
+      {
+        "case": "2. Warm build (cache hit)",
+        "hit": true,
+        "key": "195b76abb5dc2939",
+        "sameKeyAsBase": true,
+        "durationMs": 1.03,
+        "encodeMs": 0,
+        "speedupVsCold": "5950.2x"
+      },
+      {
+        "case": "2b. Canonicalization (unsorted/dup cp & key order)",
+        "hit": true,
+        "key": "195b76abb5dc2939",
+        "sameKeyAsBase": true,
+        "durationMs": 0.96
+      },
+      {
+        "case": "3. Mutated font bytes (head.modified +1s)",
+        "hit": false,
+        "key": "901697d3a09e2ecb",
+        "invalidated": true,
+        "durationMs": 4261.99,
+        "validWoff2Magic": true
+      },
+      {
+        "case": "4. Changed codepoints (U+AC00 -> U+AC01)",
+        "hit": false,
+        "key": "4ca804c023f0d627",
+        "invalidated": true,
+        "durationMs": 4248.1,
+        "validWoff2Magic": true
+      },
+      {
+        "case": "5. Changed plugin options (hinting true -> false)",
+        "hit": false,
+        "key": "e11de89937172f5f",
+        "invalidated": true,
+        "durationMs": 4358.58,
+        "validWoff2Magic": true
+      },
+      {
+        "case": "6. Changed plugin version (0.1.0 -> 0.2.0)",
+        "hit": false,
+        "key": "841ff2f6295293c3",
+        "invalidated": true,
+        "durationMs": 4337.36,
+        "validWoff2Magic": true
+      }
+    ],
+    "e2eViteBuild": {
+      "pattern": "pattern1-css",
+      "coldBuildMs": 4335.53,
+      "warmBuildMs": 10.7,
+      "buildSpeedup": "405.19x",
+      "coldHookMs": 4319.149,
+      "warmHookMs": 1.102,
+      "hookSpeedup": "3919.4x",
+      "key": "f84e825360012edc",
+      "cacheEntryBytes": 765612
+    }
+  },
+  "suite5ViteMatrix": {
+    "vite6": {
+      "alias": "vite6",
+      "viteVersion": "6.4.6",
+      "bundler": "rollup",
+      "bundlerVersion": "4.71.1",
+      "cssMinifierDefault": "esbuild",
+      "allPassed": true,
+      "probe": {
+        "hookOrder": [
+          "configResolved(build)",
+          "buildStart",
+          "load(style.css)",
+          "transform(style.css)",
+          "generateBundle"
+        ],
+        "bundleKeyOrder": [
+          "assets/Pretendard-Regular-PCFjemQu.ttf",
+          "assets/index-BJcsCuyg.css",
+          "assets/LazyPage-DjSPbDAK.css",
+          "assets/index-KaVMfLEP.js",
+          "assets/LazyPage-C8ImUmjP.js",
+          "index.html"
+        ],
+        "bundleAssetShape": {
+          "keys": [
+            "fileName",
+            "name",
+            "names",
+            "needsCodeReference",
+            "originalFileName",
+            "originalFileNames",
+            "source",
+            "type"
+          ],
+          "sourceType": "object",
+          "sourceConstructor": "Buffer",
+          "sourceWritable": true,
+          "sourceHasGetter": false,
+          "sourceHasSetter": false,
+          "sourceConfigurable": true,
+          "hasName": true,
+          "hasNames": true,
+          "hasOriginalFileName": true,
+          "hasOriginalFileNames": true,
+          "hasImmutable": false,
+          "hasNeedsCodeReference": true,
+          "hasViteMetadata": false
+        },
+        "cssSourceType": "string",
+        "importedCssShape": {
+          "type": "Set",
+          "size": 1
+        },
+        "getFileNameWorked": true,
+        "renderBuiltUrlCallCount": 5,
+        "renderBuiltUrlSample": [
+          {
+            "filename": "assets/Pretendard-Regular-PCFjemQu.ttf",
+            "hostType": "css",
+            "type": "asset"
+          },
+          {
+            "filename": "assets/index-KaVMfLEP.js",
+            "hostType": "html",
+            "type": "asset"
+          },
+          {
+            "filename": "assets/index-BJcsCuyg.css",
+            "hostType": "html",
+            "type": "asset"
+          },
+          {
+            "filename": "assets/LazyPage-C8ImUmjP.js",
+            "hostType": "js",
+            "type": "asset"
+          },
+          {
+            "filename": "assets/LazyPage-DjSPbDAK.css",
+            "hostType": "js",
+            "type": "asset"
+          }
+        ],
+        "fontFaceSnippet": "@font-face{font-family:TestPretendard;src:url(/subpath/assets/Pretendard-Regular-PCFjemQu.ttf) format(\"truetype\");font-weight:400;font-style:normal;font-display:swap}",
+        "urlIsQuoted": false,
+        "formatIsQuoted": true,
+        "hasSpaceBeforeFormat": true,
+        "warnings": []
+      },
+      "patterns": {
+        "pattern1-css": {
+          "dev": {
+            "passed": true,
+            "headingPrimaryFamily": "TestPretendard",
+            "lazyPrimaryFamily": "TestPretendard",
+            "otsErrors": [],
+            "failedResponses": [],
+            "warnings": []
+          },
+          "build": {
+            "passed": true,
+            "buildMs": 23.83,
+            "headingPrimaryFamily": "TestPretendard",
+            "lazyPrimaryFamily": "TestPretendard",
+            "cssRenames": {
+              "assets/index-Dol46AtH.css": "assets/index-c487a02c.css"
+            },
+            "usedEmitFileFallback": false,
+            "fallbackReasons": [],
+            "bundleAssetShape": {
+              "keys": [
+                "fileName",
+                "name",
+                "names",
+                "needsCodeReference",
+                "originalFileName",
+                "originalFileNames",
+                "source",
+                "type"
+              ],
+              "sourceType": "object",
+              "sourceConstructor": "Buffer",
+              "sourceWritable": true,
+              "hasName": true,
+              "hasNames": true,
+              "hasOriginalFileName": true,
+              "hasOriginalFileNames": true
+            },
+            "otsErrors": [],
+            "failedResponses": [],
+            "warnings": []
+          },
+          "subpath": {
+            "passed": true,
+            "urls": [
+              "/subpath/assets/Pretendard-4r4eAJJ-.woff2"
+            ],
+            "urlOk": true,
+            "otsErrors": [],
+            "failedResponses": []
+          },
+          "passed": true,
+          "quirks": []
+        },
+        "pattern2-query": {
+          "dev": {
+            "passed": true,
+            "headingPrimaryFamily": "TestPretendard",
+            "lazyPrimaryFamily": "TestPretendard",
+            "otsErrors": [],
+            "failedResponses": [],
+            "warnings": []
+          },
+          "build": {
+            "passed": true,
+            "buildMs": 28.48,
+            "headingPrimaryFamily": "TestPretendard",
+            "lazyPrimaryFamily": "TestPretendard",
+            "cssRenames": {},
+            "usedEmitFileFallback": false,
+            "fallbackReasons": [],
+            "bundleAssetShape": null,
+            "otsErrors": [],
+            "failedResponses": [],
+            "warnings": []
+          },
+          "subpath": {
+            "passed": true,
+            "urls": [
+              "/subpath/assets/f84e825360012edc02789d3aa0f7e8da6f84a23904eb11d1e10555ae3394d04b-4r4eAJJ-.woff2",
+              "/subpath/assets/f84e825360012edc02789d3aa0f7e8da6f84a23904eb11d1e10555ae3394d04b-4r4eAJJ-.woff2"
+            ],
+            "urlOk": true,
+            "otsErrors": [],
+            "failedResponses": []
+          },
+          "passed": true,
+          "quirks": []
+        },
+        "pattern3-config": {
+          "dev": {
+            "passed": true,
+            "headingPrimaryFamily": "TestPretendard",
+            "lazyPrimaryFamily": "TestPretendard",
+            "otsErrors": [],
+            "failedResponses": [],
+            "warnings": []
+          },
+          "build": {
+            "passed": true,
+            "buildMs": 21.97,
+            "headingPrimaryFamily": "TestPretendard",
+            "lazyPrimaryFamily": "TestPretendard",
+            "cssRenames": {},
+            "usedEmitFileFallback": false,
+            "fallbackReasons": [],
+            "bundleAssetShape": null,
+            "otsErrors": [],
+            "failedResponses": [],
+            "warnings": []
+          },
+          "subpath": {
+            "passed": true,
+            "urls": [
+              "/subpath/assets/f84e825360012edc02789d3aa0f7e8da6f84a23904eb11d1e10555ae3394d04b-4r4eAJJ-.woff2"
+            ],
+            "urlOk": true,
+            "otsErrors": [],
+            "failedResponses": []
+          },
+          "passed": true,
+          "quirks": []
+        }
+      }
+    },
+    "vite7": {
+      "alias": "vite7",
+      "viteVersion": "7.3.8",
+      "bundler": "rollup",
+      "bundlerVersion": "4.71.1",
+      "cssMinifierDefault": "esbuild",
+      "allPassed": true,
+      "probe": {
+        "hookOrder": [
+          "configResolved(build)",
+          "buildStart",
+          "load(style.css)",
+          "transform(style.css)",
+          "generateBundle"
+        ],
+        "bundleKeyOrder": [
+          "assets/Pretendard-Regular-PCFjemQu.ttf",
+          "assets/index-BJcsCuyg.css",
+          "assets/LazyPage-DjSPbDAK.css",
+          "assets/index-BZKcf0cV.js",
+          "assets/LazyPage-C8ImUmjP.js",
+          "index.html"
+        ],
+        "bundleAssetShape": {
+          "keys": [
+            "fileName",
+            "name",
+            "names",
+            "needsCodeReference",
+            "originalFileName",
+            "originalFileNames",
+            "source",
+            "type"
+          ],
+          "sourceType": "object",
+          "sourceConstructor": "Buffer",
+          "sourceWritable": true,
+          "sourceHasGetter": false,
+          "sourceHasSetter": false,
+          "sourceConfigurable": true,
+          "hasName": true,
+          "hasNames": true,
+          "hasOriginalFileName": true,
+          "hasOriginalFileNames": true,
+          "hasImmutable": false,
+          "hasNeedsCodeReference": true,
+          "hasViteMetadata": false
+        },
+        "cssSourceType": "string",
+        "importedCssShape": {
+          "type": "Set",
+          "size": 1
+        },
+        "getFileNameWorked": true,
+        "renderBuiltUrlCallCount": 5,
+        "renderBuiltUrlSample": [
+          {
+            "filename": "assets/Pretendard-Regular-PCFjemQu.ttf",
+            "hostType": "css",
+            "type": "asset"
+          },
+          {
+            "filename": "assets/index-BZKcf0cV.js",
+            "hostType": "html",
+            "type": "asset"
+          },
+          {
+            "filename": "assets/index-BJcsCuyg.css",
+            "hostType": "html",
+            "type": "asset"
+          },
+          {
+            "filename": "assets/LazyPage-C8ImUmjP.js",
+            "hostType": "js",
+            "type": "asset"
+          },
+          {
+            "filename": "assets/LazyPage-DjSPbDAK.css",
+            "hostType": "js",
+            "type": "asset"
+          }
+        ],
+        "fontFaceSnippet": "@font-face{font-family:TestPretendard;src:url(/subpath/assets/Pretendard-Regular-PCFjemQu.ttf) format(\"truetype\");font-weight:400;font-style:normal;font-display:swap}",
+        "urlIsQuoted": false,
+        "formatIsQuoted": true,
+        "hasSpaceBeforeFormat": true,
+        "warnings": []
+      },
+      "patterns": {
+        "pattern1-css": {
+          "dev": {
+            "passed": true,
+            "headingPrimaryFamily": "TestPretendard",
+            "lazyPrimaryFamily": "TestPretendard",
+            "otsErrors": [],
+            "failedResponses": [],
+            "warnings": []
+          },
+          "build": {
+            "passed": true,
+            "buildMs": 17.78,
+            "headingPrimaryFamily": "TestPretendard",
+            "lazyPrimaryFamily": "TestPretendard",
+            "cssRenames": {
+              "assets/index-Dol46AtH.css": "assets/index-c487a02c.css"
+            },
+            "usedEmitFileFallback": false,
+            "fallbackReasons": [],
+            "bundleAssetShape": {
+              "keys": [
+                "fileName",
+                "name",
+                "names",
+                "needsCodeReference",
+                "originalFileName",
+                "originalFileNames",
+                "source",
+                "type"
+              ],
+              "sourceType": "object",
+              "sourceConstructor": "Buffer",
+              "sourceWritable": true,
+              "hasName": true,
+              "hasNames": true,
+              "hasOriginalFileName": true,
+              "hasOriginalFileNames": true
+            },
+            "otsErrors": [],
+            "failedResponses": [],
+            "warnings": []
+          },
+          "subpath": {
+            "passed": true,
+            "urls": [
+              "/subpath/assets/Pretendard-4r4eAJJ-.woff2"
+            ],
+            "urlOk": true,
+            "otsErrors": [],
+            "failedResponses": []
+          },
+          "passed": true,
+          "quirks": []
+        },
+        "pattern2-query": {
+          "dev": {
+            "passed": true,
+            "headingPrimaryFamily": "TestPretendard",
+            "lazyPrimaryFamily": "TestPretendard",
+            "otsErrors": [],
+            "failedResponses": [],
+            "warnings": []
+          },
+          "build": {
+            "passed": true,
+            "buildMs": 30.98,
+            "headingPrimaryFamily": "TestPretendard",
+            "lazyPrimaryFamily": "TestPretendard",
+            "cssRenames": {},
+            "usedEmitFileFallback": false,
+            "fallbackReasons": [],
+            "bundleAssetShape": null,
+            "otsErrors": [],
+            "failedResponses": [],
+            "warnings": []
+          },
+          "subpath": {
+            "passed": true,
+            "urls": [
+              "/subpath/assets/f84e825360012edc02789d3aa0f7e8da6f84a23904eb11d1e10555ae3394d04b-4r4eAJJ-.woff2",
+              "/subpath/assets/f84e825360012edc02789d3aa0f7e8da6f84a23904eb11d1e10555ae3394d04b-4r4eAJJ-.woff2"
+            ],
+            "urlOk": true,
+            "otsErrors": [],
+            "failedResponses": []
+          },
+          "passed": true,
+          "quirks": []
+        },
+        "pattern3-config": {
+          "dev": {
+            "passed": true,
+            "headingPrimaryFamily": "TestPretendard",
+            "lazyPrimaryFamily": "TestPretendard",
+            "otsErrors": [],
+            "failedResponses": [],
+            "warnings": []
+          },
+          "build": {
+            "passed": true,
+            "buildMs": 32.03,
+            "headingPrimaryFamily": "TestPretendard",
+            "lazyPrimaryFamily": "TestPretendard",
+            "cssRenames": {},
+            "usedEmitFileFallback": false,
+            "fallbackReasons": [],
+            "bundleAssetShape": null,
+            "otsErrors": [],
+            "failedResponses": [],
+            "warnings": []
+          },
+          "subpath": {
+            "passed": true,
+            "urls": [
+              "/subpath/assets/f84e825360012edc02789d3aa0f7e8da6f84a23904eb11d1e10555ae3394d04b-4r4eAJJ-.woff2"
+            ],
+            "urlOk": true,
+            "otsErrors": [],
+            "failedResponses": []
+          },
+          "passed": true,
+          "quirks": []
+        }
+      }
+    },
+    "vite8": {
+      "alias": "vite8",
+      "viteVersion": "8.4.6",
+      "bundler": "rolldown",
+      "bundlerVersion": "1.6.0",
+      "cssMinifierDefault": "lightningcss",
+      "allPassed": true,
+      "probe": {
+        "hookOrder": [
+          "configResolved(build)",
+          "buildStart",
+          "load(style.css)",
+          "transform(style.css)",
+          "generateBundle"
+        ],
+        "bundleKeyOrder": [
+          "assets/index-C9VG_ZB4.js",
+          "assets/LazyPage-B_m3lHni.js",
+          "assets/LazyPage-CLtny5I6.css",
+          "assets/Pretendard-Regular-PCFjemQu.ttf",
+          "assets/index-MGXHkwjW.css",
+          "index.html"
+        ],
+        "bundleAssetShape": {
+          "keys": [
+            "fileName",
+            "immutable",
+            "name",
+            "names",
+            "originalFileName",
+            "originalFileNames",
+            "source",
+            "type",
+            "viteMetadata"
+          ],
+          "sourceType": "object",
+          "sourceConstructor": "Buffer",
+          "sourceWritable": null,
+          "sourceHasGetter": true,
+          "sourceHasSetter": false,
+          "sourceConfigurable": true,
+          "hasName": true,
+          "hasNames": true,
+          "hasOriginalFileName": true,
+          "hasOriginalFileNames": true,
+          "hasImmutable": true,
+          "hasNeedsCodeReference": false,
+          "hasViteMetadata": true
+        },
+        "cssSourceType": "string",
+        "importedCssShape": {
+          "type": "Set",
+          "size": 1
+        },
+        "getFileNameWorked": true,
+        "renderBuiltUrlCallCount": 5,
+        "renderBuiltUrlSample": [
+          {
+            "filename": "assets/Pretendard-Regular-PCFjemQu.ttf",
+            "hostType": "css",
+            "type": "asset"
+          },
+          {
+            "filename": "assets/index-C9VG_ZB4.js",
+            "hostType": "html",
+            "type": "asset"
+          },
+          {
+            "filename": "assets/index-MGXHkwjW.css",
+            "hostType": "html",
+            "type": "asset"
+          },
+          {
+            "filename": "assets/LazyPage-B_m3lHni.js",
+            "hostType": "js",
+            "type": "asset"
+          },
+          {
+            "filename": "assets/LazyPage-CLtny5I6.css",
+            "hostType": "js",
+            "type": "asset"
+          }
+        ],
+        "fontFaceSnippet": "@font-face{font-family:TestPretendard;src:url(/subpath/assets/Pretendard-Regular-PCFjemQu.ttf)format(\"truetype\");font-weight:400;font-style:normal;font-display:swap}",
+        "urlIsQuoted": false,
+        "formatIsQuoted": true,
+        "hasSpaceBeforeFormat": false,
+        "warnings": []
+      },
+      "patterns": {
+        "pattern1-css": {
+          "dev": {
+            "passed": true,
+            "headingPrimaryFamily": "TestPretendard",
+            "lazyPrimaryFamily": "TestPretendard",
+            "otsErrors": [],
+            "failedResponses": [],
+            "warnings": []
+          },
+          "build": {
+            "passed": true,
+            "buildMs": 18.22,
+            "headingPrimaryFamily": "TestPretendard",
+            "lazyPrimaryFamily": "TestPretendard",
+            "cssRenames": {
+              "assets/index-D8miy8dz.css": "assets/index-c487a02c.css"
+            },
+            "usedEmitFileFallback": false,
+            "fallbackReasons": [],
+            "bundleAssetShape": {
+              "keys": [
+                "fileName",
+                "immutable",
+                "name",
+                "names",
+                "originalFileName",
+                "originalFileNames",
+                "source",
+                "type",
+                "viteMetadata"
+              ],
+              "sourceType": "object",
+              "sourceConstructor": "Buffer",
+              "hasName": true,
+              "hasNames": true,
+              "hasOriginalFileName": true,
+              "hasOriginalFileNames": true
+            },
+            "otsErrors": [],
+            "failedResponses": [],
+            "warnings": []
+          },
+          "subpath": {
+            "passed": true,
+            "urls": [
+              "/subpath/assets/Pretendard-4r4eAJJ-.woff2"
+            ],
+            "urlOk": true,
+            "otsErrors": [],
+            "failedResponses": []
+          },
+          "passed": true,
+          "quirks": []
+        },
+        "pattern2-query": {
+          "dev": {
+            "passed": true,
+            "headingPrimaryFamily": "TestPretendard",
+            "lazyPrimaryFamily": "TestPretendard",
+            "otsErrors": [],
+            "failedResponses": [],
+            "warnings": []
+          },
+          "build": {
+            "passed": true,
+            "buildMs": 21.56,
+            "headingPrimaryFamily": "TestPretendard",
+            "lazyPrimaryFamily": "TestPretendard",
+            "cssRenames": {},
+            "usedEmitFileFallback": false,
+            "fallbackReasons": [],
+            "bundleAssetShape": null,
+            "otsErrors": [],
+            "failedResponses": [],
+            "warnings": []
+          },
+          "subpath": {
+            "passed": true,
+            "urls": [
+              "/subpath/assets/f84e825360012edc02789d3aa0f7e8da6f84a23904eb11d1e10555ae3394d04b-4r4eAJJ-.woff2",
+              "/subpath/assets/f84e825360012edc02789d3aa0f7e8da6f84a23904eb11d1e10555ae3394d04b-4r4eAJJ-.woff2"
+            ],
+            "urlOk": true,
+            "otsErrors": [],
+            "failedResponses": []
+          },
+          "passed": true,
+          "quirks": []
+        },
+        "pattern3-config": {
+          "dev": {
+            "passed": true,
+            "headingPrimaryFamily": "TestPretendard",
+            "lazyPrimaryFamily": "TestPretendard",
+            "otsErrors": [],
+            "failedResponses": [],
+            "warnings": []
+          },
+          "build": {
+            "passed": true,
+            "buildMs": 33.96,
+            "headingPrimaryFamily": "TestPretendard",
+            "lazyPrimaryFamily": "TestPretendard",
+            "cssRenames": {},
+            "usedEmitFileFallback": false,
+            "fallbackReasons": [],
+            "bundleAssetShape": null,
+            "otsErrors": [],
+            "failedResponses": [],
+            "warnings": []
+          },
+          "subpath": {
+            "passed": true,
+            "urls": [
+              "/subpath/assets/f84e825360012edc02789d3aa0f7e8da6f84a23904eb11d1e10555ae3394d04b-4r4eAJJ-.woff2"
+            ],
+            "urlOk": true,
+            "otsErrors": [],
+            "failedResponses": []
+          },
+          "passed": true,
+          "quirks": []
+        }
+      }
+    }
+  }
+}

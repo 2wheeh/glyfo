@@ -1,0 +1,9 @@
+body {
+  margin: 0;
+  padding: 24px;
+}
+
+#side-effect {
+  font-family: 'TestPretendardSideEffect', sans-serif;
+  font-size: 20px;
+}
