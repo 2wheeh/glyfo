@@ -23,6 +23,7 @@ export interface KeyInput {
   readonly preserveAllFeatures: boolean;
   readonly extraFeatures: readonly string[];
   readonly excludedByFaceRangeCount: number;
+  readonly woff2Encoder?: Woff2.EncoderConfig;
   readonly version?: string;
 }
 
@@ -49,6 +50,7 @@ export function computeKey(input: KeyInput): string {
     .map((cp) => cp.toString(16))
     .join(',');
   const optsSegment = JSON.stringify({
+    ...(input.format === 'woff2' ? { encoder: input.woff2Encoder ?? Woff2.ENCODER_CONFIG } : {}),
     excludedByFaceRangeCount: input.excludedByFaceRangeCount,
     extraFeatures: Array.from(new Set(input.extraFeatures)).sort(),
     format: input.format,

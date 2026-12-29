@@ -10,7 +10,6 @@ catalog:
   publint: ^0.3.25
   typescript: ~7.1.2
   vite-plus: 1.12.0
-  wawoff2: ^2.0.1
 
 overrides:
   vite@*: npm:@voidzero-dev/vite-plus-core@8.4.5000

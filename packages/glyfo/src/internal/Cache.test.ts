@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it } from 'vite-plus/test';
 import { createTempDirTracker } from '../../test/fixtures.ts';
 import type * as Font from '../core/Font.ts';
 import * as Cache from './Cache.ts';
+import * as Woff2 from './Woff2.ts';
 
 function makeDiagnostics(overrides: Partial<Font.Diagnostics> = {}): Font.Diagnostics {
   return {
@@ -61,6 +62,35 @@ describe('Cache', () => {
     expect(Cache.computeKey({ ...base, extraFeatures: ['liga'] })).not.toBe(key);
     expect(Cache.computeKey({ ...base, excludedByFaceRangeCount: 1 })).not.toBe(key);
     expect(Cache.computeKey({ ...base, version: '2.0.0' })).not.toBe(key);
+
+    // WOFF2 keys depend on resolved encoder configuration; SFNT keys exclude it.
+    expect(
+      Cache.computeKey({
+        ...base,
+        woff2Encoder: { ...Woff2.ENCODER_CONFIG },
+      }),
+    ).toBe(key);
+    expect(
+      Cache.computeKey({
+        ...base,
+        woff2Encoder: { ...Woff2.ENCODER_CONFIG, revision: Woff2.ENCODER_CONFIG.revision + 1 },
+      }),
+    ).not.toBe(key);
+    expect(
+      Cache.computeKey({
+        ...base,
+        woff2Encoder: { ...Woff2.ENCODER_CONFIG, quality: 9 },
+      }),
+    ).not.toBe(key);
+
+    const sfntBase = { ...base, format: 'sfnt' as const };
+    const sfntKey = Cache.computeKey(sfntBase);
+    expect(
+      Cache.computeKey({
+        ...sfntBase,
+        woff2Encoder: { ...Woff2.ENCODER_CONFIG, revision: 99, quality: 5 },
+      }),
+    ).toBe(sfntKey);
   });
 
   it('roundtrips woff2 and sfnt entries atomically with no leftover temp files', async () => {

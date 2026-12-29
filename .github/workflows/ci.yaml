@@ -35,6 +35,12 @@ jobs:
           name: glyfo-wasm-pkg
           path: crates/glyfo-wasm/pkg
 
+      - name: Download compiled woff2-prep WASM package
+        uses: actions/download-artifact@v8
+        with:
+          name: woff2-prep-pkg
+          path: native/woff2-prep/pkg
+
       - name: Check formatting, lint, and types
         run: vp check
 
@@ -96,14 +102,31 @@ jobs:
       - name: Run tests
         run: cargo test --workspace
 
+      - name: Set up Node.js 24 (for build scripts)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Set up Emscripten (for woff2-prep WASM)
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: '4.0.9'
+
       - name: Build and optimize WASM
-        run: node scripts/build-wasm.mjs
+        run: node scripts/build-wasm.mts
 
       - name: Upload compiled WASM package
         uses: actions/upload-artifact@v7
         with:
           name: glyfo-wasm-pkg
           path: crates/glyfo-wasm/pkg
+          retention-days: 1
+
+      - name: Upload compiled woff2-prep WASM package
+        uses: actions/upload-artifact@v7
+        with:
+          name: woff2-prep-pkg
+          path: native/woff2-prep/pkg
           retention-days: 1
 
   rust-msrv:

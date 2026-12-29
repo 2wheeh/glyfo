@@ -5,7 +5,14 @@ export default defineConfig({
     singleQuote: true,
     semi: true,
     sortPackageJson: true,
-    ignorePatterns: ['target/**', '**/dist/**', '**/pkg/**', '.fixtures/**', 'spikes/**'],
+    ignorePatterns: [
+      'target/**',
+      '**/dist/**',
+      '**/pkg/**',
+      '.cache/**',
+      '.fixtures/**',
+      'spikes/**',
+    ],
   },
   lint: {
     plugins: ['typescript'],
@@ -16,14 +23,21 @@ export default defineConfig({
       typeAware: true,
       typeCheck: true,
     },
-    ignorePatterns: ['target/**', '**/dist/**', '**/pkg/**', '.fixtures/**', 'spikes/**'],
+    ignorePatterns: [
+      'target/**',
+      '**/dist/**',
+      '**/pkg/**',
+      '.cache/**',
+      '.fixtures/**',
+      'spikes/**',
+    ],
     overrides: [
       {
         files: ['**/*.test.ts', '**/*.spec.ts'],
         plugins: ['vitest'],
       },
       {
-        files: ['scripts/**/*.mjs'],
+        files: ['scripts/**/*.mts'],
         rules: {
           'no-console': 'off',
         },

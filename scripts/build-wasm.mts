@@ -4,14 +4,16 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import zlib from 'node:zlib';
 
+import { buildWoff2Wasm } from './build-woff2-wasm.mts';
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..');
 const CRATE_DIR = path.join(REPO_ROOT, 'crates', 'glyfo-wasm');
 const DEFAULT_OUT_DIR = path.join(CRATE_DIR, 'pkg');
 const WASM_OPT_FLAGS = ['-Oz', '--enable-bulk-memory', '--enable-nontrapping-float-to-int'];
-const EXPECTED_FILES = ['glyfo_wasm.js', 'glyfo_wasm.d.ts', 'glyfo_wasm_bg.wasm'];
+const EXPECTED_FILES = ['glyfo_wasm.js', 'glyfo_wasm.d.ts', 'glyfo_wasm_bg.wasm'] as const;
 
-function parseOutDir(argv) {
+function parseOutDir(argv: readonly string[]): string {
   let outDir = DEFAULT_OUT_DIR;
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
@@ -22,20 +24,20 @@ function parseOutDir(argv) {
       }
       outDir = path.resolve(REPO_ROOT, value);
       i += 1;
-    } else if (arg.startsWith('--out-dir=')) {
+    } else if (arg?.startsWith('--out-dir=')) {
       const value = arg.slice('--out-dir='.length);
       if (!value) {
         throw new Error('Missing value for --out-dir=');
       }
       outDir = path.resolve(REPO_ROOT, value);
     } else {
-      throw new Error(`Unknown argument: ${arg}`);
+      throw new Error(`Unknown argument: ${arg ?? ''}`);
     }
   }
   return outDir;
 }
 
-function run(command, args, cwd) {
+function run(command: string, args: readonly string[], cwd: string): void {
   const startedAt = performance.now();
   const result = spawnSync(command, args, {
     cwd,
@@ -51,7 +53,11 @@ function run(command, args, cwd) {
   console.log(`${command} finished in ${elapsedMs} ms`);
 }
 
-function measureSizes(filePath) {
+function measureSizes(filePath: string): {
+  readonly raw: number;
+  readonly gzip: number;
+  readonly brotli: number;
+} {
   const bytes = readFileSync(filePath);
   const gzip = zlib.gzipSync(bytes, { level: 9 });
   const brotli = zlib.brotliCompressSync(bytes, {
@@ -98,3 +104,5 @@ console.log(
 console.log(
   `glyfo_wasm_bg.wasm (post-opt): ${postOpt.raw} B raw / ${postOpt.gzip} B gzip-9 / ${postOpt.brotli} B br-11`,
 );
+
+await buildWoff2Wasm();

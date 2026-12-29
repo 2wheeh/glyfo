@@ -1,6 +1,6 @@
 # glyfo
 
-Fast, Fontations-powered web font subsetter and Vite plugin (`skera` + `wuff` + `read-fonts`/`skrifa` compiled to a single WebAssembly module, paired with `wawoff2` compression).
+Fast, Fontations-powered web font subsetter and Vite plugin (`skera` + `wuff` + `read-fonts`/`skrifa` WebAssembly core paired with transform-only `woff2` WASM preprocessing and native Node.js `node:zlib` Brotli compression).
 
 ## Installation
 
@@ -78,13 +78,14 @@ Built-in CSS `unicode-range` presets are exported from `UnicodeRange`: `UnicodeR
 ## Monorepo Structure
 
 - `crates/glyfo/` — Pure Rust font decoding, validation, metadata, and `skera` subsetting core.
-- `crates/glyfo-wasm/` — Thin `wasm-bindgen` wrapper compiled into a single `.wasm` bundle.
-- `packages/glyfo/` — Published `glyfo` npm package (`glyfo` core API + `glyfo/vite` plugin, embedding `dist/wasm/`).
+- `crates/glyfo-wasm/` — Thin `wasm-bindgen` wrapper compiled into a `.wasm` bundle.
+- `native/woff2-prep/` — Transform-only WOFF2 preprocessor compiled from upstream `google/woff2` (without Brotli).
+- `packages/glyfo/` — Published `glyfo` npm package (`glyfo` core API + `glyfo/vite` plugin, zero runtime dependencies, embedding `dist/wasm/`).
 
 ## Workspace Commands
 
 ```bash
-pnpm build:wasm   # Build and wasm-opt optimize crates/glyfo-wasm/pkg
+pnpm build:wasm   # Build glyfo-wasm (Rust/wasm-opt) and woff2-prep (Emscripten or Docker)
 pnpm check        # Format check, lint, and typecheck via Vite+
 pnpm test         # Run unit and WASM integration Vitest projects
 pnpm build        # Bundle packages/glyfo and run publint + attw

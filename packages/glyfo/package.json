@@ -31,9 +31,6 @@
     "build": "vp pack",
     "test": "vp test"
   },
-  "dependencies": {
-    "wawoff2": "catalog:"
-  },
   "devDependencies": {
     "@arethetypeswrong/core": "catalog:",
     "publint": "catalog:",

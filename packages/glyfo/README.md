@@ -1,6 +1,6 @@
 # glyfo
 
-Fontations-powered web font optimizer (`skera` + `wuff` + `read-fonts`/`skrifa` WASM + `wawoff2`) and Vite 6/7/8 plugin.
+Fontations-powered web font optimizer (`skera` + `wuff` + `read-fonts`/`skrifa` WASM, transform-only `woff2` WASM, and native `node:zlib` Brotli compression) and Vite 6/7/8 plugin.
 
 ## Requirements
 
