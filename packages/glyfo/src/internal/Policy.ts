@@ -94,6 +94,10 @@ export function resolveCodepoints(options: Font.subset.Options): ResolvedCodepoi
   };
 }
 
+function formatEmptyFaceRangeWarning(excludedByFaceRangeCount: number): string {
+  return `Empty face unicode-range intersection: 0/${excludedByFaceRangeCount} requested codepoints matched faceUnicodeRange.`;
+}
+
 export function buildDiagnostics(
   raw: RawRustDiagnostics,
   context: {
@@ -104,7 +108,7 @@ export function buildDiagnostics(
 ): Font.Diagnostics {
   const warning =
     raw.requestedCount === 0 && context.excludedByFaceRangeCount > 0
-      ? `Empty face unicode-range intersection: 0/${context.excludedByFaceRangeCount} requested codepoints matched faceUnicodeRange.`
+      ? formatEmptyFaceRangeWarning(context.excludedByFaceRangeCount)
       : raw.warning;
 
   return {
@@ -123,6 +127,39 @@ export function buildDiagnostics(
     subsetSfntBytes: raw.subsetSfntBytes,
     outputBytes: context.outputBytes,
     emptySubset: raw.emptySubset,
+    warning,
+  };
+}
+
+export function toCanonicalCacheDiagnostics(diagnostics: Font.Diagnostics): Font.Diagnostics {
+  if (diagnostics.excludedByFaceRangeCount === 0) {
+    return diagnostics;
+  }
+  return {
+    ...diagnostics,
+    excludedByFaceRangeCount: 0,
+  };
+}
+
+export function applyExcludedByFaceRangeCount(
+  diagnostics: Font.Diagnostics,
+  excludedByFaceRangeCount: number,
+): Font.Diagnostics {
+  const warning =
+    diagnostics.requestedCount === 0 && excludedByFaceRangeCount > 0
+      ? formatEmptyFaceRangeWarning(excludedByFaceRangeCount)
+      : diagnostics.warning;
+
+  if (
+    diagnostics.excludedByFaceRangeCount === excludedByFaceRangeCount &&
+    diagnostics.warning === warning
+  ) {
+    return diagnostics;
+  }
+
+  return {
+    ...diagnostics,
+    excludedByFaceRangeCount,
     warning,
   };
 }

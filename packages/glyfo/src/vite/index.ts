@@ -6,8 +6,9 @@ import path from 'node:path';
 import type { Plugin, ResolvedConfig } from 'vite';
 
 import * as Codepoints from '../core/Codepoints.ts';
-import * as Font from '../core/Font.ts';
+import type * as Font from '../core/Font.ts';
 import * as UnicodeRange from '../core/UnicodeRange.ts';
+import { SubsetExecutor, type SubsetJob } from '../internal/SubsetExecutor.ts';
 import * as Css from './Css.ts';
 import * as Html from './Html.ts';
 import * as Manifest from './Manifest.ts';
@@ -18,7 +19,7 @@ const DEV_FONT_PREFIX = '@glyfo/fonts/';
 type ResolvedFaceRange =
   | { readonly kind: 'omitted' }
   | { readonly kind: 'empty' }
-  | { readonly kind: 'active'; readonly key: string; readonly css: string };
+  | { readonly kind: 'active'; readonly css: string };
 
 interface HookEnvironment {
   readonly config: ResolvedConfig;
@@ -81,7 +82,6 @@ function resolveFaceUnicodeRange(range: UnicodeRange.Input | undefined): Resolve
   }
   return {
     kind: 'active',
-    key: parsed.map((cp) => cp.toString(16)).join(','),
     css: Css.unicodeRange(range).trim(),
   };
 }
@@ -251,6 +251,51 @@ export function glyfo(options: glyfo.Options): Plugin {
   let fallbackConfig: ResolvedConfig | undefined;
   const buildStateByScope = new WeakMap<object, Map<string, OutputDirBuildState>>();
   const pendingByScope = new WeakMap<object, Map<string, PendingManifestPatch>>();
+  const executorByScope = new WeakMap<object, SubsetExecutor>();
+  const activeExecutors = new Set<{
+    readonly scope: object;
+    readonly executor: SubsetExecutor;
+  }>();
+
+  async function disposeScopeExecutor(scope: object | undefined): Promise<void> {
+    if (scope === undefined) {
+      return;
+    }
+    const existing = executorByScope.get(scope);
+    if (existing !== undefined) {
+      executorByScope.delete(scope);
+      for (const entry of activeExecutors) {
+        if (entry.executor === existing) {
+          activeExecutors.delete(entry);
+        }
+      }
+      await existing.dispose();
+    }
+  }
+
+  async function disposeAllExecutors(): Promise<void> {
+    const entries = Array.from(activeExecutors);
+    activeExecutors.clear();
+    for (const entry of entries) {
+      if (executorByScope.get(entry.scope) === entry.executor) {
+        executorByScope.delete(entry.scope);
+      }
+    }
+    await Promise.allSettled(entries.map((entry) => entry.executor.dispose()));
+  }
+
+  function getOrCreateScopeExecutor(
+    scope: object,
+    cache: false | Font.CacheOptions,
+  ): SubsetExecutor {
+    let executor = executorByScope.get(scope);
+    if (executor === undefined) {
+      executor = new SubsetExecutor({ cache });
+      executorByScope.set(scope, executor);
+      activeExecutors.add({ scope, executor });
+    }
+    return executor;
+  }
 
   return {
     name: 'glyfo',
@@ -258,6 +303,38 @@ export function glyfo(options: glyfo.Options): Plugin {
 
     configResolved(config) {
       fallbackConfig = config;
+    },
+
+    async watchChange() {
+      const env = getHookEnvironment(this);
+      const activeConfig = env?.config ?? fallbackConfig;
+      const scope: object | undefined = env ?? activeConfig;
+      if (scope !== undefined) {
+        await disposeScopeExecutor(scope);
+      } else {
+        await disposeAllExecutors();
+      }
+    },
+
+    async closeWatcher() {
+      await disposeAllExecutors();
+    },
+
+    async buildEnd(err) {
+      if (err === undefined) {
+        return;
+      }
+      const env = getHookEnvironment(this);
+      const activeConfig = env?.config ?? fallbackConfig;
+      const scope: object | undefined = env ?? activeConfig;
+      await disposeScopeExecutor(scope);
+    },
+
+    async closeBundle() {
+      const env = getHookEnvironment(this);
+      const activeConfig = env?.config ?? fallbackConfig;
+      const scope: object | undefined = env ?? activeConfig;
+      await disposeScopeExecutor(scope);
     },
 
     configureServer(server) {
@@ -364,127 +441,154 @@ export function glyfo(options: glyfo.Options): Plugin {
         }
 
         const scope: object = env ?? activeConfig;
-        const outputDir = resolveOutputDir(activeConfig, outputOptions);
-        let stateByDir = buildStateByScope.get(scope);
-        if (stateByDir === undefined) {
-          stateByDir = new Map();
-          buildStateByScope.set(scope, stateByDir);
-        }
-        let dirState = stateByDir.get(outputDir);
-        if (dirState === undefined || dirState.completedOutputs >= dirState.expectedOutputs) {
-          pendingByScope.get(scope)?.delete(outputDir);
-          dirState = {
-            expectedOutputs: countExpectedOutputsForDir(activeConfig, outputDir),
-            completedOutputs: 0,
-            writtenOutputs: 0,
-            hasHtml: false,
-            hasEffectivePreload: false,
-            emittedWoff2Files: [],
-            emittedWoff2Set: new Set(),
-            emittedCssFiles: [],
-            emittedCssSet: new Set(),
-            deferredFallbackFaces: [],
-            deferredFallbackFaceKeys: new Set(),
-            deferredFallbackCssHostPlaceholder: '',
-            deferredFallbackAssetsDir: '',
-          };
-          stateByDir.set(outputDir, dirState);
-        }
-
-        // Detect HTML presence synchronously before any async work so concurrent multi-output
-        // builds share HTML awareness across outputs targeting the same destination directory.
-        const htmlEntries = Object.entries(bundle).filter(
-          ([fileName, item]) => item.type === 'asset' && /\.(html|htm)$/i.test(fileName),
-        );
-        if (htmlEntries.length > 0) {
-          dirState.hasHtml = true;
-          dirState.deferredFallbackFaces.length = 0;
-          dirState.deferredFallbackFaceKeys.clear();
-        }
-
-        const sources: Codepoints.Source[] = [];
-        for (const [fileName, item] of Object.entries(bundle)) {
-          sources.push({
-            fileName,
-            content: item.type === 'chunk' ? item.code : item.source,
-          });
-        }
-
-        const extraction = Codepoints.extract(sources, {
-          ...(options.extraChars !== undefined ? { extraChars: options.extraChars } : {}),
-          ...(options.unicodeRanges !== undefined ? { unicodeRanges: options.unicodeRanges } : {}),
-        });
-        for (const warning of extraction.warnings) {
-          this.warn(`[glyfo] ${warning}`);
-        }
-
-        const assetsDir = activeConfig.build.assetsDir;
-        const effectiveCache = resolveCacheOption(options.cache, activeConfig.root);
-        const fontBytesCache = new Map<string, Uint8Array>();
-        const subsetCache = new Map<string, string | null>();
-        const builtFaces: BuiltFace[] = [];
-        const cssHostPlaceholder = assetsDir
-          ? path.posix.join(assetsDir, 'fonts.css')
-          : 'fonts.css';
-
-        for (const spec of options.fonts) {
-          Css.validateDescriptors(spec);
-          const absSrc = path.resolve(activeConfig.root, spec.src);
-          const rangeInfo = resolveFaceUnicodeRange(spec.unicodeRange);
-          if (rangeInfo.kind === 'empty') {
-            this.warn(`[glyfo] ${spec.family}: Empty unicodeRange; skipping font face.`);
-            continue;
+        try {
+          const outputDir = resolveOutputDir(activeConfig, outputOptions);
+          let stateByDir = buildStateByScope.get(scope);
+          if (stateByDir === undefined) {
+            stateByDir = new Map();
+            buildStateByScope.set(scope, stateByDir);
+          }
+          let dirState = stateByDir.get(outputDir);
+          if (dirState === undefined || dirState.completedOutputs >= dirState.expectedOutputs) {
+            pendingByScope.get(scope)?.delete(outputDir);
+            dirState = {
+              expectedOutputs: countExpectedOutputsForDir(activeConfig, outputDir),
+              completedOutputs: 0,
+              writtenOutputs: 0,
+              hasHtml: false,
+              hasEffectivePreload: false,
+              emittedWoff2Files: [],
+              emittedWoff2Set: new Set(),
+              emittedCssFiles: [],
+              emittedCssSet: new Set(),
+              deferredFallbackFaces: [],
+              deferredFallbackFaceKeys: new Set(),
+              deferredFallbackCssHostPlaceholder: '',
+              deferredFallbackAssetsDir: '',
+            };
+            stateByDir.set(outputDir, dirState);
           }
 
-          const preserveAllFeatures =
-            spec.preserveAllFeatures ?? options.preserveAllFeatures ?? false;
-          const extraFeatures = mergeFeatures(options.extraFeatures, spec.extraFeatures);
-          const dedupKey = JSON.stringify([
-            absSrc,
-            rangeInfo.kind === 'omitted' ? null : rangeInfo.key,
-            preserveAllFeatures,
-            extraFeatures,
-          ]);
+          // Detect HTML presence synchronously before any async work so concurrent multi-output
+          // builds share HTML awareness across outputs targeting the same destination directory.
+          const htmlEntries = Object.entries(bundle).filter(
+            ([fileName, item]) => item.type === 'asset' && /\.(html|htm)$/i.test(fileName),
+          );
+          if (htmlEntries.length > 0) {
+            dirState.hasHtml = true;
+            dirState.deferredFallbackFaces.length = 0;
+            dirState.deferredFallbackFaceKeys.clear();
+          }
 
-          let woff2FileName = subsetCache.get(dedupKey);
-          if (woff2FileName === undefined) {
-            let result: Font.subset.Result;
-            try {
-              let fontBytes = fontBytesCache.get(absSrc);
-              if (fontBytes === undefined) {
-                fontBytes = new Uint8Array(await readFile(absSrc));
-                fontBytesCache.set(absSrc, fontBytes);
-              }
+          const sources: Codepoints.Source[] = [];
+          for (const [fileName, item] of Object.entries(bundle)) {
+            sources.push({
+              fileName,
+              content: item.type === 'chunk' ? item.code : item.source,
+            });
+          }
 
-              result = await Font.subset(fontBytes, {
-                codepoints: extraction.codepoints,
-                ...(spec.unicodeRange !== undefined ? { faceUnicodeRange: spec.unicodeRange } : {}),
-                format: 'woff2',
-                preserveAllFeatures,
-                extraFeatures,
-                cache: effectiveCache,
+          const extraction = Codepoints.extract(sources, {
+            ...(options.extraChars !== undefined ? { extraChars: options.extraChars } : {}),
+            ...(options.unicodeRanges !== undefined
+              ? { unicodeRanges: options.unicodeRanges }
+              : {}),
+          });
+          for (const warning of extraction.warnings) {
+            this.warn(`[glyfo] ${warning}`);
+          }
+
+          const assetsDir = activeConfig.build.assetsDir;
+          const effectiveCache = resolveCacheOption(options.cache, activeConfig.root);
+          const builtFaces: BuiltFace[] = [];
+          const emittedInOutputSet = new Set<string>();
+          const cssHostPlaceholder = assetsDir
+            ? path.posix.join(assetsDir, 'fonts.css')
+            : 'fonts.css';
+
+          type FacePlanEntry =
+            | { readonly kind: 'skipped'; readonly warning: string }
+            | {
+                readonly kind: 'active';
+                readonly spec: glyfo.FontFace;
+                readonly absSrc: string;
+                readonly rangeInfo: ResolvedFaceRange;
+                readonly jobIndex: number;
+              };
+
+          const planEntries: FacePlanEntry[] = [];
+          const jobs: SubsetJob[] = [];
+
+          for (const spec of options.fonts) {
+            Css.validateDescriptors(spec);
+            const absSrc = path.resolve(activeConfig.root, spec.src);
+            const rangeInfo = resolveFaceUnicodeRange(spec.unicodeRange);
+            if (rangeInfo.kind === 'empty') {
+              planEntries.push({
+                kind: 'skipped',
+                warning: `[glyfo] ${spec.family}: Empty unicodeRange; skipping font face.`,
               });
-            } catch (err) {
-              const message = err instanceof Error ? err.message : String(err);
-              throw new Error(
-                `[glyfo] Failed to process font "${spec.family}" (${absSrc}): ${message}`,
-                { cause: err },
-              );
+              continue;
+            }
+
+            const preserveAllFeatures =
+              spec.preserveAllFeatures ?? options.preserveAllFeatures ?? false;
+            const extraFeatures = mergeFeatures(options.extraFeatures, spec.extraFeatures);
+            const jobIndex = jobs.length;
+            jobs.push({
+              absPath: absSrc,
+              codepoints: extraction.codepoints,
+              ...(spec.unicodeRange !== undefined ? { faceUnicodeRange: spec.unicodeRange } : {}),
+              format: 'woff2',
+              preserveAllFeatures,
+              extraFeatures,
+              wrapError: (err) => {
+                const message = err instanceof Error ? err.message : String(err);
+                return new Error(
+                  `[glyfo] Failed to process font "${spec.family}" (${absSrc}): ${message}`,
+                  { cause: err },
+                );
+              },
+            });
+            planEntries.push({
+              kind: 'active',
+              spec,
+              absSrc,
+              rangeInfo,
+              jobIndex,
+            });
+          }
+
+          const executor = getOrCreateScopeExecutor(scope, effectiveCache);
+          const results = await executor.runBatch(jobs);
+
+          for (const entry of planEntries) {
+            if (entry.kind === 'skipped') {
+              this.warn(entry.warning);
+              continue;
+            }
+
+            const result = results[entry.jobIndex];
+            if (result === undefined) {
+              continue;
             }
 
             if (result.diagnostics.warning !== null) {
-              this.warn(`[glyfo] ${spec.family}: ${result.diagnostics.warning}`);
+              this.warn(`[glyfo] ${entry.spec.family}: ${result.diagnostics.warning}`);
             }
 
             if (result.diagnostics.emptySubset) {
-              woff2FileName = null;
-            } else {
-              const posixSrc = absSrc.replaceAll('\\', '/');
-              const stem = path.posix.basename(posixSrc, path.posix.extname(posixSrc));
-              const hash = sha256Short(result.bytes);
-              const fileName = `${stem}-${hash}.woff2`;
-              woff2FileName = assetsDir ? path.posix.join(assetsDir, fileName) : fileName;
+              continue;
+            }
 
+            const posixSrc = entry.absSrc.replaceAll('\\', '/');
+            const stem = path.posix.basename(posixSrc, path.posix.extname(posixSrc));
+            const hash = sha256Short(result.bytes);
+            const fileName = `${stem}-${hash}.woff2`;
+            const woff2FileName = assetsDir ? path.posix.join(assetsDir, fileName) : fileName;
+
+            if (!emittedInOutputSet.has(woff2FileName)) {
+              emittedInOutputSet.add(woff2FileName);
               if (bundle[woff2FileName] === undefined) {
                 this.emitFile({
                   type: 'asset',
@@ -492,292 +596,298 @@ export function glyfo(options: glyfo.Options): Plugin {
                   source: result.bytes,
                 });
               }
-              if (!dirState.emittedWoff2Set.has(woff2FileName)) {
-                dirState.emittedWoff2Set.add(woff2FileName);
-                dirState.emittedWoff2Files.push(woff2FileName);
-              }
             }
-            subsetCache.set(dedupKey, woff2FileName);
-          }
+            if (!dirState.emittedWoff2Set.has(woff2FileName)) {
+              dirState.emittedWoff2Set.add(woff2FileName);
+              dirState.emittedWoff2Files.push(woff2FileName);
+            }
 
-          if (woff2FileName === null) {
-            continue;
-          }
-
-          const preload = spec.preload ?? options.preload ?? false;
-          builtFaces.push({ spec, rangeInfo, woff2FileName, preload });
-        }
-
-        const preloadFileNames = new Set<string>();
-        for (const face of builtFaces) {
-          if (face.preload) {
-            preloadFileNames.add(face.woff2FileName);
-          }
-        }
-        if (preloadFileNames.size > 0) {
-          dirState.hasEffectivePreload = true;
-        }
-
-        dirState.completedOutputs += 1;
-        const isLastOutput = dirState.completedOutputs >= dirState.expectedOutputs;
-        const wantsInline = options.inlineCss === true;
-        const cspNonce = getCspNonce(activeConfig);
-
-        const recordEmittedCss = (fileName: string, source: string): void => {
-          if (bundle[fileName] === undefined) {
-            this.emitFile({
-              type: 'asset',
-              fileName,
-              source,
+            const preload = entry.spec.preload ?? options.preload ?? false;
+            builtFaces.push({
+              spec: entry.spec,
+              rangeInfo: entry.rangeInfo,
+              woff2FileName,
+              preload,
             });
           }
-          if (!dirState.emittedCssSet.has(fileName)) {
-            dirState.emittedCssSet.add(fileName);
-            dirState.emittedCssFiles.push(fileName);
-          }
-        };
 
-        const warnHtmlLessClientBuild = (inlinedFallback: boolean): void => {
-          if (inlinedFallback && dirState.hasEffectivePreload) {
-            this.warn(
-              '[glyfo] No HTML assets found in this client build. Emitting an external font stylesheet and skipping font preload links.',
-            );
-          } else if (inlinedFallback) {
-            this.warn(
-              '[glyfo] inlineCss is enabled, but this client build contains no HTML assets. Emitting an external font stylesheet instead.',
-            );
-          } else if (dirState.hasEffectivePreload) {
-            this.warn(
-              '[glyfo] preload is enabled, but this client build contains no HTML assets; skipping font preload links.',
-            );
-          }
-        };
-
-        const recordDeferredFallbackFaces = (faces: readonly BuiltFace[]): void => {
-          dirState.deferredFallbackCssHostPlaceholder = cssHostPlaceholder;
-          dirState.deferredFallbackAssetsDir = assetsDir;
-          for (const face of faces) {
-            const key = JSON.stringify([
-              face.spec.family,
-              face.spec.weight ?? null,
-              face.spec.style ?? null,
-              face.spec.display ?? null,
-              face.rangeInfo.kind === 'active' ? face.rangeInfo.key : null,
-              face.woff2FileName,
-            ]);
-            if (!dirState.deferredFallbackFaceKeys.has(key)) {
-              dirState.deferredFallbackFaceKeys.add(key);
-              dirState.deferredFallbackFaces.push(face);
+          const preloadFileNames = new Set<string>();
+          for (const face of builtFaces) {
+            if (face.preload) {
+              preloadFileNames.add(face.woff2FileName);
             }
           }
-        };
-
-        const flushDeferredFallback = (): void => {
-          if (dirState.deferredFallbackFaces.length === 0) {
-            return;
+          if (preloadFileNames.size > 0) {
+            dirState.hasEffectivePreload = true;
           }
-          const faces = [...dirState.deferredFallbackFaces];
-          dirState.deferredFallbackFaces.length = 0;
-          dirState.deferredFallbackFaceKeys.clear();
-          const emitted = renderExternalFontCss(
-            activeConfig,
-            faces,
-            dirState.deferredFallbackCssHostPlaceholder || cssHostPlaceholder,
-            dirState.deferredFallbackAssetsDir,
-          );
-          recordEmittedCss(emitted.fileName, emitted.source);
-          warnHtmlLessClientBuild(true);
-        };
 
-        const cleanupIfNonWritingFinal = (): void => {
-          if (isLastOutput && activeConfig.build.write === false) {
-            stateByDir.delete(outputDir);
-            pendingByScope.get(scope)?.delete(outputDir);
-          }
-        };
+          dirState.completedOutputs += 1;
+          const isLastOutput = dirState.completedOutputs >= dirState.expectedOutputs;
+          const wantsInline = options.inlineCss === true;
+          const cspNonce = getCspNonce(activeConfig);
 
-        if (builtFaces.length === 0) {
-          if (isLastOutput && !dirState.hasHtml && dirState.deferredFallbackFaces.length > 0) {
-            flushDeferredFallback();
-          } else if (dirState.emittedWoff2Files.length === 0) {
-            cleanupIfNonWritingFinal();
-            return;
-          }
-        } else if (wantsInline && htmlEntries.length > 0) {
-          for (const [htmlFileName, htmlAsset] of htmlEntries) {
-            if (htmlAsset.type !== 'asset') {
-              continue;
-            }
-            const host = { hostId: htmlFileName, hostType: 'html' as const };
-            const urlByFileName = new Map<string, string>();
-            for (const face of builtFaces) {
-              if (!urlByFileName.has(face.woff2FileName)) {
-                urlByFileName.set(
-                  face.woff2FileName,
-                  Url.resolveBuiltAssetUrl(activeConfig, face.woff2FileName, host),
-                );
+          const recordEmittedCss = (fileName: string, source: string): void => {
+            if (!emittedInOutputSet.has(fileName)) {
+              emittedInOutputSet.add(fileName);
+              if (bundle[fileName] === undefined) {
+                this.emitFile({
+                  type: 'asset',
+                  fileName,
+                  source,
+                });
               }
             }
+            if (!dirState.emittedCssSet.has(fileName)) {
+              dirState.emittedCssSet.add(fileName);
+              dirState.emittedCssFiles.push(fileName);
+            }
+          };
 
-            const preloads: string[] = [];
-            for (const fileName of preloadFileNames) {
-              const href = urlByFileName.get(fileName);
-              if (href !== undefined) {
-                preloads.push(href);
+          const warnHtmlLessClientBuild = (inlinedFallback: boolean): void => {
+            if (inlinedFallback && dirState.hasEffectivePreload) {
+              this.warn(
+                '[glyfo] No HTML assets found in this client build. Emitting an external font stylesheet and skipping font preload links.',
+              );
+            } else if (inlinedFallback) {
+              this.warn(
+                '[glyfo] inlineCss is enabled, but this client build contains no HTML assets. Emitting an external font stylesheet instead.',
+              );
+            } else if (dirState.hasEffectivePreload) {
+              this.warn(
+                '[glyfo] preload is enabled, but this client build contains no HTML assets; skipping font preload links.',
+              );
+            }
+          };
+
+          const recordDeferredFallbackFaces = (faces: readonly BuiltFace[]): void => {
+            dirState.deferredFallbackCssHostPlaceholder = cssHostPlaceholder;
+            dirState.deferredFallbackAssetsDir = assetsDir;
+            for (const face of faces) {
+              const key = JSON.stringify([
+                face.spec.family,
+                face.spec.weight ?? null,
+                face.spec.style ?? null,
+                face.spec.display ?? null,
+                face.rangeInfo.kind === 'active' ? face.rangeInfo.css : null,
+                face.woff2FileName,
+              ]);
+              if (!dirState.deferredFallbackFaceKeys.has(key)) {
+                dirState.deferredFallbackFaceKeys.add(key);
+                dirState.deferredFallbackFaces.push(face);
               }
             }
+          };
 
-            const fontFaceBlocks = builtFaces.map((face) =>
-              renderSpecFontFace(
-                face.spec,
-                urlByFileName.get(face.woff2FileName) as string,
-                'woff2',
-                face.rangeInfo,
-              ),
-            );
-            const updatedHtml = Html.injectHead(asUtf8(htmlAsset.source), {
-              kind: 'style',
-              css: `${fontFaceBlocks.join('\n\n')}\n`,
-              preloads,
-              ...(cspNonce !== undefined ? { cspNonce } : {}),
-            });
-            delete bundle[htmlFileName];
-            this.emitFile({
-              type: 'asset',
-              fileName: htmlFileName,
-              source: updatedHtml,
-            });
-          }
-        } else if (wantsInline) {
-          if (!dirState.hasHtml) {
-            recordDeferredFallbackFaces(builtFaces);
-            if (isLastOutput) {
-              flushDeferredFallback();
+          const flushDeferredFallback = (): void => {
+            if (dirState.deferredFallbackFaces.length === 0) {
+              return;
             }
-          }
-        } else {
-          const emitted = renderExternalFontCss(
-            activeConfig,
-            builtFaces,
-            cssHostPlaceholder,
-            assetsDir,
-          );
-          recordEmittedCss(emitted.fileName, emitted.source);
-
-          const hasCustomRenderBuiltUrl =
-            typeof activeConfig.experimental?.renderBuiltUrl === 'function';
-          const warnedPreloadMismatch = new Set<string>();
-
-          for (const [htmlFileName, htmlAsset] of htmlEntries) {
-            if (htmlAsset.type !== 'asset') {
-              continue;
-            }
-            const htmlHost = { hostId: htmlFileName, hostType: 'html' as const };
-            const stylesheetHref = Url.resolveBuiltAssetUrl(
+            const faces = [...dirState.deferredFallbackFaces];
+            dirState.deferredFallbackFaces.length = 0;
+            dirState.deferredFallbackFaceKeys.clear();
+            const emitted = renderExternalFontCss(
               activeConfig,
-              emitted.fileName,
-              htmlHost,
+              faces,
+              dirState.deferredFallbackCssHostPlaceholder || cssHostPlaceholder,
+              dirState.deferredFallbackAssetsDir,
             );
+            recordEmittedCss(emitted.fileName, emitted.source);
+            warnHtmlLessClientBuild(true);
+          };
 
-            const preloads: string[] = [];
-            for (const fileName of preloadFileNames) {
-              const cssUrls = emitted.cssUrlsByFileName.get(fileName);
-              if (cssUrls !== undefined && cssUrls.size > 1) {
-                if (!warnedPreloadMismatch.has(fileName)) {
-                  warnedPreloadMismatch.add(fileName);
-                  this.warn(
-                    `[glyfo] Skipping preload for "${fileName}": experimental.renderBuiltUrl produced multiple distinct CSS URLs for the same asset.`,
-                  );
-                }
+          const cleanupIfNonWritingFinal = (): void => {
+            if (isLastOutput && activeConfig.build.write === false) {
+              stateByDir.delete(outputDir);
+              pendingByScope.get(scope)?.delete(outputDir);
+            }
+          };
+
+          if (builtFaces.length === 0) {
+            if (isLastOutput && !dirState.hasHtml && dirState.deferredFallbackFaces.length > 0) {
+              flushDeferredFallback();
+            } else if (dirState.emittedWoff2Files.length === 0) {
+              cleanupIfNonWritingFinal();
+              return;
+            }
+          } else if (wantsInline && htmlEntries.length > 0) {
+            for (const [htmlFileName, htmlAsset] of htmlEntries) {
+              if (htmlAsset.type !== 'asset') {
                 continue;
               }
+              const host = { hostId: htmlFileName, hostType: 'html' as const };
+              const urlByFileName = new Map<string, string>();
+              for (const face of builtFaces) {
+                if (!urlByFileName.has(face.woff2FileName)) {
+                  urlByFileName.set(
+                    face.woff2FileName,
+                    Url.resolveBuiltAssetUrl(activeConfig, face.woff2FileName, host),
+                  );
+                }
+              }
 
-              const htmlFontUrl = Url.resolveBuiltAssetUrl(activeConfig, fileName, htmlHost);
-              let preloadHref = htmlFontUrl;
-              if (hasCustomRenderBuiltUrl && cssUrls !== undefined && cssUrls.size === 1) {
-                const cssFontUrl = cssUrls.values().next().value as string;
-                const reconciled = Url.reconcileExternalPreloadUrl(
-                  htmlFileName,
-                  stylesheetHref,
-                  cssFontUrl,
-                  htmlFontUrl,
-                );
-                if (reconciled.kind === 'resolved') {
-                  preloadHref = reconciled.url;
-                } else {
+              const preloads: string[] = [];
+              for (const fileName of preloadFileNames) {
+                const href = urlByFileName.get(fileName);
+                if (href !== undefined) {
+                  preloads.push(href);
+                }
+              }
+
+              const fontFaceBlocks = builtFaces.map((face) =>
+                renderSpecFontFace(
+                  face.spec,
+                  urlByFileName.get(face.woff2FileName) as string,
+                  'woff2',
+                  face.rangeInfo,
+                ),
+              );
+              const updatedHtml = Html.injectHead(asUtf8(htmlAsset.source), {
+                kind: 'style',
+                css: `${fontFaceBlocks.join('\n\n')}\n`,
+                preloads,
+                ...(cspNonce !== undefined ? { cspNonce } : {}),
+              });
+              delete bundle[htmlFileName];
+              this.emitFile({
+                type: 'asset',
+                fileName: htmlFileName,
+                source: updatedHtml,
+              });
+            }
+          } else if (wantsInline) {
+            if (!dirState.hasHtml) {
+              recordDeferredFallbackFaces(builtFaces);
+              if (isLastOutput) {
+                flushDeferredFallback();
+              }
+            }
+          } else {
+            const emitted = renderExternalFontCss(
+              activeConfig,
+              builtFaces,
+              cssHostPlaceholder,
+              assetsDir,
+            );
+            recordEmittedCss(emitted.fileName, emitted.source);
+
+            const hasCustomRenderBuiltUrl =
+              typeof activeConfig.experimental?.renderBuiltUrl === 'function';
+            const warnedPreloadMismatch = new Set<string>();
+
+            for (const [htmlFileName, htmlAsset] of htmlEntries) {
+              if (htmlAsset.type !== 'asset') {
+                continue;
+              }
+              const htmlHost = { hostId: htmlFileName, hostType: 'html' as const };
+              const stylesheetHref = Url.resolveBuiltAssetUrl(
+                activeConfig,
+                emitted.fileName,
+                htmlHost,
+              );
+
+              const preloads: string[] = [];
+              for (const fileName of preloadFileNames) {
+                const cssUrls = emitted.cssUrlsByFileName.get(fileName);
+                if (cssUrls !== undefined && cssUrls.size > 1) {
                   if (!warnedPreloadMismatch.has(fileName)) {
                     warnedPreloadMismatch.add(fileName);
                     this.warn(
-                      `[glyfo] Skipping preload for "${fileName}": ${reconciled.reason}. Ensure experimental.renderBuiltUrl resolves HTML and CSS font URLs to the same target.`,
+                      `[glyfo] Skipping preload for "${fileName}": experimental.renderBuiltUrl produced multiple distinct CSS URLs for the same asset.`,
                     );
                   }
                   continue;
                 }
+
+                const htmlFontUrl = Url.resolveBuiltAssetUrl(activeConfig, fileName, htmlHost);
+                let preloadHref = htmlFontUrl;
+                if (hasCustomRenderBuiltUrl && cssUrls !== undefined && cssUrls.size === 1) {
+                  const cssFontUrl = cssUrls.values().next().value as string;
+                  const reconciled = Url.reconcileExternalPreloadUrl(
+                    htmlFileName,
+                    stylesheetHref,
+                    cssFontUrl,
+                    htmlFontUrl,
+                  );
+                  if (reconciled.kind === 'resolved') {
+                    preloadHref = reconciled.url;
+                  } else {
+                    if (!warnedPreloadMismatch.has(fileName)) {
+                      warnedPreloadMismatch.add(fileName);
+                      this.warn(
+                        `[glyfo] Skipping preload for "${fileName}": ${reconciled.reason}. Ensure experimental.renderBuiltUrl resolves HTML and CSS font URLs to the same target.`,
+                      );
+                    }
+                    continue;
+                  }
+                }
+
+                preloads.push(preloadHref);
               }
 
-              preloads.push(preloadHref);
+              const updatedHtml = Html.injectHead(asUtf8(htmlAsset.source), {
+                kind: 'stylesheet',
+                href: stylesheetHref,
+                preloads,
+                ...(cspNonce !== undefined ? { cspNonce } : {}),
+              });
+              delete bundle[htmlFileName];
+              this.emitFile({
+                type: 'asset',
+                fileName: htmlFileName,
+                source: updatedHtml,
+              });
             }
 
-            const updatedHtml = Html.injectHead(asUtf8(htmlAsset.source), {
-              kind: 'stylesheet',
-              href: stylesheetHref,
-              preloads,
-              ...(cspNonce !== undefined ? { cspNonce } : {}),
-            });
-            delete bundle[htmlFileName];
+            if (htmlEntries.length === 0 && isLastOutput && !dirState.hasHtml) {
+              warnHtmlLessClientBuild(false);
+            }
+          }
+
+          if (options.manifest === false || dirState.emittedWoff2Files.length === 0) {
+            cleanupIfNonWritingFinal();
+            return;
+          }
+
+          syncInMemoryManifest(env, dirState.emittedCssFiles, dirState.emittedWoff2Files);
+
+          const manifestFileName = Manifest.resolveManifestFileName(activeConfig.build.manifest);
+          if (manifestFileName === null) {
+            cleanupIfNonWritingFinal();
+            return;
+          }
+
+          const manifestAsset = bundle[manifestFileName];
+          if (isLastOutput && manifestAsset !== undefined && manifestAsset.type === 'asset') {
+            const parsed = JSON.parse(asUtf8(manifestAsset.source)) as Manifest.ManifestMap;
+            const patched = Manifest.patchManifest(
+              parsed,
+              dirState.emittedCssFiles.length > 0 ? dirState.emittedCssFiles : null,
+              dirState.emittedWoff2Files,
+            );
+            delete bundle[manifestFileName];
             this.emitFile({
               type: 'asset',
-              fileName: htmlFileName,
-              source: updatedHtml,
+              fileName: manifestFileName,
+              source: JSON.stringify(patched, null, 2),
+            });
+            pendingByScope.get(scope)?.delete(outputDir);
+          } else if (activeConfig.build.write !== false) {
+            let byDir = pendingByScope.get(scope);
+            if (byDir === undefined) {
+              byDir = new Map();
+              pendingByScope.set(scope, byDir);
+            }
+            byDir.set(outputDir, {
+              manifestFileName,
+              fontsCssFileNames: [...dirState.emittedCssFiles],
+              woff2FileNames: [...dirState.emittedWoff2Files],
             });
           }
-
-          if (htmlEntries.length === 0 && isLastOutput && !dirState.hasHtml) {
-            warnHtmlLessClientBuild(false);
-          }
-        }
-
-        if (options.manifest === false || dirState.emittedWoff2Files.length === 0) {
           cleanupIfNonWritingFinal();
-          return;
+        } catch (err) {
+          await disposeScopeExecutor(scope);
+          throw err;
         }
-
-        syncInMemoryManifest(env, dirState.emittedCssFiles, dirState.emittedWoff2Files);
-
-        const manifestFileName = Manifest.resolveManifestFileName(activeConfig.build.manifest);
-        if (manifestFileName === null) {
-          cleanupIfNonWritingFinal();
-          return;
-        }
-
-        const manifestAsset = bundle[manifestFileName];
-        if (isLastOutput && manifestAsset !== undefined && manifestAsset.type === 'asset') {
-          const parsed = JSON.parse(asUtf8(manifestAsset.source)) as Manifest.ManifestMap;
-          const patched = Manifest.patchManifest(
-            parsed,
-            dirState.emittedCssFiles.length > 0 ? dirState.emittedCssFiles : null,
-            dirState.emittedWoff2Files,
-          );
-          delete bundle[manifestFileName];
-          this.emitFile({
-            type: 'asset',
-            fileName: manifestFileName,
-            source: JSON.stringify(patched, null, 2),
-          });
-          pendingByScope.get(scope)?.delete(outputDir);
-        } else if (activeConfig.build.write !== false) {
-          let byDir = pendingByScope.get(scope);
-          if (byDir === undefined) {
-            byDir = new Map();
-            pendingByScope.set(scope, byDir);
-          }
-          byDir.set(outputDir, {
-            manifestFileName,
-            fontsCssFileNames: [...dirState.emittedCssFiles],
-            woff2FileNames: [...dirState.emittedWoff2Files],
-          });
-        }
-        cleanupIfNonWritingFinal();
       },
     },
 
@@ -789,44 +899,51 @@ export function glyfo(options: glyfo.Options): Plugin {
       }
 
       const scope: object = env ?? activeConfig;
-      const outputDir = resolveOutputDir(activeConfig, outputOptions);
-      const stateByDir = buildStateByScope.get(scope);
-      const dirState = stateByDir?.get(outputDir);
-      if (dirState !== undefined) {
-        dirState.writtenOutputs += 1;
-        if (dirState.writtenOutputs < dirState.expectedOutputs) {
+      try {
+        const outputDir = resolveOutputDir(activeConfig, outputOptions);
+        const stateByDir = buildStateByScope.get(scope);
+        const dirState = stateByDir?.get(outputDir);
+        if (dirState !== undefined) {
+          dirState.writtenOutputs += 1;
+          if (dirState.writtenOutputs < dirState.expectedOutputs) {
+            return;
+          }
+          stateByDir?.delete(outputDir);
+        }
+
+        const byDir = pendingByScope.get(scope);
+        if (byDir === undefined) {
           return;
         }
-        stateByDir?.delete(outputDir);
+
+        const patch = byDir.get(outputDir);
+        if (patch === undefined) {
+          return;
+        }
+        byDir.delete(outputDir);
+
+        const cssFiles =
+          dirState !== undefined ? dirState.emittedCssFiles : patch.fontsCssFileNames;
+        const woff2Files =
+          dirState !== undefined ? dirState.emittedWoff2Files : patch.woff2FileNames;
+
+        syncInMemoryManifest(env, cssFiles, woff2Files);
+
+        const manifestPath = path.join(outputDir, patch.manifestFileName);
+        if (!existsSync(manifestPath)) {
+          return;
+        }
+        const parsed = JSON.parse(await readFile(manifestPath, 'utf8')) as Manifest.ManifestMap;
+        const patched = Manifest.patchManifest(
+          parsed,
+          cssFiles.length > 0 ? cssFiles : null,
+          woff2Files,
+        );
+        await writeFile(manifestPath, JSON.stringify(patched, null, 2));
+      } catch (err) {
+        await disposeScopeExecutor(scope);
+        throw err;
       }
-
-      const byDir = pendingByScope.get(scope);
-      if (byDir === undefined) {
-        return;
-      }
-
-      const patch = byDir.get(outputDir);
-      if (patch === undefined) {
-        return;
-      }
-      byDir.delete(outputDir);
-
-      const cssFiles = dirState !== undefined ? dirState.emittedCssFiles : patch.fontsCssFileNames;
-      const woff2Files = dirState !== undefined ? dirState.emittedWoff2Files : patch.woff2FileNames;
-
-      syncInMemoryManifest(env, cssFiles, woff2Files);
-
-      const manifestPath = path.join(outputDir, patch.manifestFileName);
-      if (!existsSync(manifestPath)) {
-        return;
-      }
-      const parsed = JSON.parse(await readFile(manifestPath, 'utf8')) as Manifest.ManifestMap;
-      const patched = Manifest.patchManifest(
-        parsed,
-        cssFiles.length > 0 ? cssFiles : null,
-        woff2Files,
-      );
-      await writeFile(manifestPath, JSON.stringify(patched, null, 2));
     },
   };
 }
