@@ -21,16 +21,25 @@ const REQUIRED_WASM_FILES = ['glyfo_wasm.js', 'glyfo_wasm.d.ts', 'glyfo_wasm_bg.
 
 const SMOKE_SCRIPT = `
 import assert from 'node:assert/strict';
-import { FontSession, subsetFont } from 'glyfo';
+import * as Glyfo from 'glyfo';
+import { Codepoints, Font, UnicodeRange } from 'glyfo';
 import { glyfo } from 'glyfo/vite';
 
+assert.deepEqual(Object.keys(Glyfo).sort(), ['Codepoints', 'Font', 'UnicodeRange']);
+assert.deepEqual(UnicodeRange.parse('U+0041, U+AC00'), [0x0041, 0xac00]);
+
+const extracted = Codepoints.extract([{ fileName: 'index.html', content: '<p>A가</p>' }]);
+assert.ok(extracted.codepoints.includes(0x0041));
+assert.ok(extracted.codepoints.includes(0xac00));
+
 const font = new Uint8Array(Buffer.from(process.argv[2], 'base64'));
-const result = await subsetFont(font, { extraChars: 'A가' });
+const result = await Font.subset(font, { extraChars: 'A가' });
 assert.equal(result.format, 'woff2');
 assert.equal(Buffer.from(result.bytes.subarray(0, 4)).toString('ascii'), 'wOF2');
 
-const session = await FontSession.open(result.bytes);
+const session = await Font.open(result.bytes);
 try {
+  assert.ok(session instanceof Font.Session);
   assert.deepEqual(Array.from(session.mappedCodepoints()), [0x0041, 0xac00]);
 } finally {
   session.free();
@@ -89,6 +98,9 @@ describe('packed tarball smoke test', () => {
     expect(existsSync(path.resolve(installedGlyfoDir, 'dist/../../../crates/glyfo-wasm/pkg'))).toBe(
       false,
     );
+    expect(
+      existsSync(path.resolve(installedGlyfoDir, 'dist/../../../../crates/glyfo-wasm/pkg')),
+    ).toBe(false);
 
     for (const file of REQUIRED_WASM_FILES) {
       const filePath = path.join(installedGlyfoDir, 'dist', 'wasm', file);

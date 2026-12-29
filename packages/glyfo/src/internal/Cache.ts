@@ -2,10 +2,10 @@ import { createHash, randomBytes } from 'node:crypto';
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import type { CacheOptions, OutputFormat, SubsetDiagnostics } from './types.ts';
-import { hasSfntMagic, hasWoff2Magic } from './woff2.ts';
+import type * as Font from '../core/Font.ts';
+import * as Woff2 from './Woff2.ts';
 
-export const CACHE_VERSION = '0.1.0';
+export const VERSION = '0.1.0';
 const CACHE_SCHEMA_VERSION = 1;
 const ENVELOPE_MAGIC_0 = 0x47; // 'G'
 const ENVELOPE_MAGIC_1 = 0x4c; // 'L'
@@ -16,18 +16,18 @@ const ENVELOPE_HEADER_BYTES = 9;
 const utf8Encoder = new TextEncoder();
 const utf8Decoder = new TextDecoder('utf-8', { fatal: true });
 
-export interface CacheKeyInput {
+export interface KeyInput {
   readonly fontBytes: Uint8Array;
   readonly codepoints: readonly number[];
-  readonly format: OutputFormat;
+  readonly format: Font.OutputFormat;
   readonly preserveAllFeatures: boolean;
   readonly extraFeatures: readonly string[];
   readonly excludedByFaceRangeCount: number;
   readonly version?: string;
 }
 
-export type CacheReadResult =
-  | { readonly status: 'hit'; readonly bytes: Uint8Array; readonly diagnostics: SubsetDiagnostics }
+export type ReadResult =
+  | { readonly status: 'hit'; readonly bytes: Uint8Array; readonly diagnostics: Font.Diagnostics }
   | { readonly status: 'miss' }
   | { readonly status: 'corrupted' };
 
@@ -35,14 +35,14 @@ function sha256Hex(data: string | Uint8Array): string {
   return createHash('sha256').update(data).digest('hex');
 }
 
-export function resolveCacheDir(cache: true | CacheOptions): string {
+export function resolveDir(cache: true | Font.CacheOptions): string {
   if (cache !== true && cache.dir !== undefined) {
     return path.resolve(cache.dir);
   }
   return path.resolve(process.cwd(), 'node_modules/.cache/glyfo');
 }
 
-export function computeCacheKey(input: CacheKeyInput): string {
+export function computeKey(input: KeyInput): string {
   const fontHash = sha256Hex(input.fontBytes);
   const cpSegment = Array.from(new Set(input.codepoints))
     .sort((a, b) => a - b)
@@ -54,11 +54,11 @@ export function computeCacheKey(input: CacheKeyInput): string {
     format: input.format,
     preserveAllFeatures: input.preserveAllFeatures,
   });
-  const verSegment = `${CACHE_SCHEMA_VERSION}:${input.version ?? CACHE_VERSION}`;
+  const verSegment = `${CACHE_SCHEMA_VERSION}:${input.version ?? VERSION}`;
   return sha256Hex(`${fontHash}\0${cpSegment}\0${optsSegment}\0${verSegment}`);
 }
 
-function isValidDiagnostics(value: unknown): value is SubsetDiagnostics {
+function isValidDiagnostics(value: unknown): value is Font.Diagnostics {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
     return false;
   }
@@ -108,7 +108,7 @@ function isEnoent(err: unknown): boolean {
   );
 }
 
-export async function readCacheEntry(cacheDir: string, key: string): Promise<CacheReadResult> {
+export async function read(cacheDir: string, key: string): Promise<ReadResult> {
   const cachePath = path.join(cacheDir, `${key}.glyfo`);
   let raw: Buffer;
   try {
@@ -160,7 +160,7 @@ export async function readCacheEntry(cacheDir: string, key: string): Promise<Cac
 
   if (!parsed.emptySubset) {
     const validMagic =
-      parsed.outputFormat === 'woff2' ? hasWoff2Magic(payload) : hasSfntMagic(payload);
+      parsed.outputFormat === 'woff2' ? Woff2.isWoff2(payload) : Woff2.isSfnt(payload);
     if (!validMagic) {
       await bestEffortUnlink(cachePath);
       return { status: 'corrupted' };
@@ -177,11 +177,11 @@ export async function readCacheEntry(cacheDir: string, key: string): Promise<Cac
   };
 }
 
-export async function writeCacheEntry(
+export async function write(
   cacheDir: string,
   key: string,
   bytes: Uint8Array,
-  diagnostics: SubsetDiagnostics,
+  diagnostics: Font.Diagnostics,
 ): Promise<void> {
   await mkdir(cacheDir, { recursive: true });
 

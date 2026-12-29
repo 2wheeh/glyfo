@@ -12,7 +12,7 @@ export default defineConfig({
   pack: {
     entry: {
       index: 'src/index.ts',
-      vite: 'src/vite.ts',
+      vite: 'src/vite/index.ts',
     },
     format: ['esm'],
     dts: true,

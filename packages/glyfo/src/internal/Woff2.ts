@@ -14,7 +14,7 @@ function getWawoff2(): Wawoff2Module {
   return cachedWawoff2;
 }
 
-export function hasWoff2Magic(bytes: Uint8Array): boolean {
+export function isWoff2(bytes: Uint8Array): boolean {
   return (
     bytes.byteLength >= 4 &&
     bytes[0] === 0x77 && // 'w'
@@ -24,7 +24,7 @@ export function hasWoff2Magic(bytes: Uint8Array): boolean {
   );
 }
 
-export function hasSfntMagic(bytes: Uint8Array): boolean {
+export function isSfnt(bytes: Uint8Array): boolean {
   if (bytes.byteLength < 4) {
     return false;
   }
@@ -52,13 +52,13 @@ export function hasSfntMagic(bytes: Uint8Array): boolean {
   return false;
 }
 
-export async function encodeWoff2(sfntBytes: Uint8Array): Promise<Uint8Array> {
+export async function encode(sfntBytes: Uint8Array): Promise<Uint8Array> {
   if (sfntBytes.byteLength < 4) {
     throw new Error(
       `Cannot encode WOFF2: SFNT input too short (${sfntBytes.byteLength} bytes; expected at least 4 bytes).`,
     );
   }
-  if (hasWoff2Magic(sfntBytes)) {
+  if (isWoff2(sfntBytes)) {
     throw new Error('Cannot encode WOFF2: input is already in WOFF2 format.');
   }
 
@@ -67,7 +67,7 @@ export async function encodeWoff2(sfntBytes: Uint8Array): Promise<Uint8Array> {
   const output = new Uint8Array(compressed.byteLength);
   output.set(compressed);
 
-  if (!hasWoff2Magic(output)) {
+  if (!isWoff2(output)) {
     throw new Error('wawoff2 produced output without a valid wOF2 magic header.');
   }
   return output;

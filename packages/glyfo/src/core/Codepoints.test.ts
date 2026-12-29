@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vite-plus/test';
 
-import { extractCodepoints, parseUnicodeRanges } from './extract.ts';
+import * as Codepoints from './Codepoints.ts';
 
 function toChars(codepoints: readonly number[]): string {
   return String.fromCodePoint(...codepoints);
 }
 
-describe('extractCodepoints', () => {
+describe('Codepoints.extract', () => {
   it('strips HTML, CSS, and JS/TS comments while preserving strings, regexes, and templates', () => {
-    const result = extractCodepoints([
+    const result = Codepoints.extract([
       {
         fileName: 'index.html',
         content: '<!-- 주석제외 --><p>안녕</p>',
@@ -42,7 +42,7 @@ describe('extractCodepoints', () => {
   });
 
   it('decodes JS unicode escapes including surrogate pairs and double-escaped sequences', () => {
-    const result = extractCodepoints([
+    const result = Codepoints.extract([
       {
         fileName: 'bundle.js',
         content:
@@ -61,7 +61,7 @@ describe('extractCodepoints', () => {
   });
 
   it('decodes CSS escapes and ignores escaped backslashes', () => {
-    const result = extractCodepoints([
+    const result = Codepoints.extract([
       {
         fileName: 'icons.css',
         content:
@@ -76,7 +76,7 @@ describe('extractCodepoints', () => {
   });
 
   it('decodes HTML numeric and common named entities', () => {
-    const result = extractCodepoints([
+    const result = Codepoints.extract([
       {
         fileName: 'index.html',
         content: '&#xAC00;&#45208;&mdash;&nbsp;&copy;&#xD800;&#x110000;',
@@ -93,7 +93,7 @@ describe('extractCodepoints', () => {
 
   it('handles Uint8Array sources, skips unsupported extensions, merges extraChars and filters controls', () => {
     const encoder = new TextEncoder();
-    const result = extractCodepoints(
+    const result = Codepoints.extract(
       [
         { fileName: 'entry.js', content: encoder.encode('const s = "가";') },
         { fileName: 'manifest.json', content: '{"ignored":"한"}' },
@@ -117,33 +117,5 @@ describe('extractCodepoints', () => {
     expect(result.codepoints).not.toContain('글'.codePointAt(0));
     expect(result.warnings).toHaveLength(1);
     expect(result.warnings[0]).toContain('lone high surrogate');
-  });
-});
-
-describe('parseUnicodeRanges', () => {
-  it('parses single, range, wildcard, comma-separated, and lowercase tokens and skips surrogates', () => {
-    expect(parseUnicodeRanges('u+0041, U+0043-0044, U+005?')).toEqual([
-      0x0041,
-      0x0043,
-      0x0044,
-      ...Array.from({ length: 16 }, (_, i) => 0x0050 + i),
-    ]);
-
-    const crossingSurrogates = parseUnicodeRanges(['U+D7FF-E000']);
-    expect(crossingSurrogates).toEqual([0xd7ff, 0xe000]);
-  });
-
-  it('rejects malformed or invalid unicode ranges', () => {
-    for (const invalid of [
-      '',
-      '0041',
-      'U+4??-4FF',
-      'U+4?F',
-      'U+0050-0040',
-      'U+110000',
-      'U+D800-DFFF',
-    ]) {
-      expect(() => parseUnicodeRanges(invalid)).toThrow(/Invalid unicodeRanges/);
-    }
   });
 });

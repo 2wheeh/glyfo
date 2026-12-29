@@ -1,16 +1,26 @@
-import { collectExtraChars, isRenderableCodepoint, parseUnicodeRanges } from './extract.ts';
-import type {
-  OutputFormat,
-  RawRustSubsetDiagnostics,
-  SubsetDiagnostics,
-  SubsetOptions,
-} from './types.ts';
+import type * as Font from '../core/Font.ts';
+import * as UnicodeRange from '../core/UnicodeRange.ts';
+import * as Scalar from './Scalar.ts';
 
-export function validateScalarCodepoint(cp: number): number {
-  if (!Number.isInteger(cp) || cp < 0 || cp > 0x10ffff || (cp >= 0xd800 && cp <= 0xdfff)) {
-    throw new RangeError(`Invalid Unicode scalar codepoint: ${String(cp)}`);
-  }
-  return cp;
+export interface RawRustDiagnostics {
+  readonly requestedCount: number;
+  readonly matchedCount: number;
+  readonly missingCount: number;
+  readonly missingRatio: number;
+  readonly missingCodepoints: readonly number[];
+  readonly missingCodepointsTruncated: boolean;
+  readonly mappedCount: number;
+  readonly inputFormat: Font.InputFormat;
+  readonly inputBytes: number;
+  readonly decodedSfntBytes: number;
+  readonly subsetSfntBytes: number;
+  readonly emptySubset: boolean;
+  readonly warning: string | null;
+}
+
+export interface ResolvedCodepoints {
+  readonly effectiveCodepoints: number[];
+  readonly excludedByFaceRangeCount: number;
 }
 
 export function validateFeatureTags(extraFeatures?: readonly string[]): string[] {
@@ -41,27 +51,22 @@ export function validateFeatureTags(extraFeatures?: readonly string[]): string[]
   return Array.from(tags).sort();
 }
 
-export interface ResolvedCodepoints {
-  readonly effectiveCodepoints: number[];
-  readonly excludedByFaceRangeCount: number;
-}
-
-export function resolveRequestedCodepoints(options: SubsetOptions): ResolvedCodepoints {
+export function resolveCodepoints(options: Font.subset.Options): ResolvedCodepoints {
   const requested = new Set<number>();
 
   if (options.codepoints !== undefined) {
     for (const cp of options.codepoints) {
-      requested.add(validateScalarCodepoint(cp));
+      requested.add(Scalar.assertScalar(cp));
     }
   }
 
   if (options.extraChars !== undefined && options.extraChars.length > 0) {
-    collectExtraChars(options.extraChars, requested, []);
+    Scalar.collectExtraChars(options.extraChars, requested, []);
   }
 
   if (options.unicodeRanges !== undefined) {
-    for (const cp of parseUnicodeRanges(options.unicodeRanges)) {
-      if (isRenderableCodepoint(cp)) {
+    for (const cp of UnicodeRange.parse(options.unicodeRanges)) {
+      if (Scalar.isRenderable(cp)) {
         requested.add(cp);
       }
     }
@@ -74,7 +79,7 @@ export function resolveRequestedCodepoints(options: SubsetOptions): ResolvedCode
     };
   }
 
-  const faceRangeSet = new Set(parseUnicodeRanges(options.faceUnicodeRange));
+  const faceRangeSet = new Set(UnicodeRange.parse(options.faceUnicodeRange));
   const effective: number[] = [];
   for (const cp of requested) {
     if (faceRangeSet.has(cp)) {
@@ -90,13 +95,13 @@ export function resolveRequestedCodepoints(options: SubsetOptions): ResolvedCode
 }
 
 export function buildDiagnostics(
-  raw: RawRustSubsetDiagnostics,
+  raw: RawRustDiagnostics,
   context: {
     readonly excludedByFaceRangeCount: number;
-    readonly outputFormat: OutputFormat;
+    readonly outputFormat: Font.OutputFormat;
     readonly outputBytes: number;
   },
-): SubsetDiagnostics {
+): Font.Diagnostics {
   const warning =
     raw.requestedCount === 0 && context.excludedByFaceRangeCount > 0
       ? `Empty face unicode-range intersection: 0/${context.excludedByFaceRangeCount} requested codepoints matched faceUnicodeRange.`
