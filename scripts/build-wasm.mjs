@@ -7,9 +7,33 @@ import zlib from 'node:zlib';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..');
 const CRATE_DIR = path.join(REPO_ROOT, 'crates', 'glyfo-wasm');
-const PKG_DIR = path.join(CRATE_DIR, 'pkg');
-const WASM_PATH = path.join(PKG_DIR, 'glyfo_wasm_bg.wasm');
+const DEFAULT_OUT_DIR = path.join(CRATE_DIR, 'pkg');
 const WASM_OPT_FLAGS = ['-Oz', '--enable-bulk-memory', '--enable-nontrapping-float-to-int'];
+const EXPECTED_FILES = ['glyfo_wasm.js', 'glyfo_wasm.d.ts', 'glyfo_wasm_bg.wasm'];
+
+function parseOutDir(argv) {
+  let outDir = DEFAULT_OUT_DIR;
+  for (let i = 0; i < argv.length; i += 1) {
+    const arg = argv[i];
+    if (arg === '--out-dir') {
+      const value = argv[i + 1];
+      if (!value) {
+        throw new Error('Missing value for --out-dir');
+      }
+      outDir = path.resolve(REPO_ROOT, value);
+      i += 1;
+    } else if (arg.startsWith('--out-dir=')) {
+      const value = arg.slice('--out-dir='.length);
+      if (!value) {
+        throw new Error('Missing value for --out-dir=');
+      }
+      outDir = path.resolve(REPO_ROOT, value);
+    } else {
+      throw new Error(`Unknown argument: ${arg}`);
+    }
+  }
+  return outDir;
+}
 
 function run(command, args, cwd) {
   const startedAt = performance.now();
@@ -43,20 +67,31 @@ function measureSizes(filePath) {
   };
 }
 
-run('wasm-pack', ['build', '--target', 'nodejs', '--release', '--out-dir', 'pkg'], CRATE_DIR);
+const outDir = parseOutDir(process.argv.slice(2));
+const wasmPackOutDir = path.relative(CRATE_DIR, outDir) || '.';
+const wasmPath = path.join(outDir, 'glyfo_wasm_bg.wasm');
 
-if (!existsSync(WASM_PATH)) {
-  throw new Error(`Expected wasm output not found at ${WASM_PATH}`);
+run(
+  'wasm-pack',
+  ['build', '--target', 'web', '--release', '--no-pack', '--out-dir', wasmPackOutDir],
+  CRATE_DIR,
+);
+
+for (const file of EXPECTED_FILES) {
+  const fullPath = path.join(outDir, file);
+  if (!existsSync(fullPath)) {
+    throw new Error(`Expected wasm-pack output not found at ${fullPath}`);
+  }
 }
 
-const preOpt = measureSizes(WASM_PATH);
-run('wasm-opt', [...WASM_OPT_FLAGS, WASM_PATH, '-o', WASM_PATH], REPO_ROOT);
+const preOpt = measureSizes(wasmPath);
+run('wasm-opt', [...WASM_OPT_FLAGS, wasmPath, '-o', wasmPath], REPO_ROOT);
 
-if (statSync(WASM_PATH).size === 0) {
-  throw new Error(`Optimized wasm output is empty at ${WASM_PATH}`);
+if (statSync(wasmPath).size === 0) {
+  throw new Error(`Optimized wasm output is empty at ${wasmPath}`);
 }
 
-const postOpt = measureSizes(WASM_PATH);
+const postOpt = measureSizes(wasmPath);
 console.log(
   `glyfo_wasm_bg.wasm (pre-opt):  ${preOpt.raw} B raw / ${preOpt.gzip} B gzip-9 / ${preOpt.brotli} B br-11`,
 );
