@@ -9,6 +9,7 @@ import * as Codepoints from '../core/Codepoints.ts';
 import * as Font from '../core/Font.ts';
 import * as UnicodeRange from '../core/UnicodeRange.ts';
 import * as Css from './Css.ts';
+import * as Html from './Html.ts';
 import * as Manifest from './Manifest.ts';
 import * as Url from './Url.ts';
 
@@ -81,7 +82,7 @@ function resolveFaceUnicodeRange(range: UnicodeRange.Input | undefined): Resolve
   return {
     kind: 'active',
     key: parsed.map((cp) => cp.toString(16)).join(','),
-    css: Css.formatUnicodeRange(range).trim(),
+    css: Css.unicodeRange(range).trim(),
   };
 }
 
@@ -181,10 +182,10 @@ function getCspNonce(config: ResolvedConfig): string | undefined {
 function renderSpecFontFace(
   spec: glyfo.FontFace,
   url: string,
-  format: Css.CssFontFormat,
+  format: Css.Format,
   rangeInfo: ResolvedFaceRange,
 ): string {
-  return Css.renderFontFace({
+  return Css.fontFace({
     family: spec.family,
     url,
     format,
@@ -265,7 +266,7 @@ export function glyfo(options: glyfo.Options): Plugin {
         const absPath = path.resolve(server.config.root, spec.src);
         const ext = path.extname(absPath).toLowerCase();
         const token = devTokenForPath(absPath);
-        const { contentType } = Css.fontMimeAndFormat(absPath);
+        const { contentType } = Css.fontFormat(absPath);
         serverFontMap.set(`${token}${ext}`, { absPath, contentType });
       }
 
@@ -319,7 +320,7 @@ export function glyfo(options: glyfo.Options): Plugin {
         const devBase = Url.normalizeDevBase(activeConfig.base);
         const blocks: string[] = [];
         for (const spec of options.fonts) {
-          Css.validateFontFaceDescriptors(spec);
+          Css.validateDescriptors(spec);
           const rangeInfo = resolveFaceUnicodeRange(spec.unicodeRange);
           if (rangeInfo.kind === 'empty') {
             continue;
@@ -327,12 +328,12 @@ export function glyfo(options: glyfo.Options): Plugin {
           const absPath = path.resolve(activeConfig.root, spec.src);
           const ext = path.extname(absPath).toLowerCase();
           const token = devTokenForPath(absPath);
-          const { cssFormat } = Css.fontMimeAndFormat(absPath);
+          const { format } = Css.fontFormat(absPath);
           blocks.push(
             renderSpecFontFace(
               spec,
               `${devBase}${DEV_FONT_PREFIX}${token}${ext}`,
-              cssFormat,
+              format,
               rangeInfo,
             ),
           );
@@ -342,7 +343,11 @@ export function glyfo(options: glyfo.Options): Plugin {
           return;
         }
 
-        return Css.injectStyleBlock(html, `${blocks.join('\n\n')}\n`);
+        return Html.injectHead(html, {
+          kind: 'style',
+          css: `${blocks.join('\n\n')}\n`,
+          dev: true,
+        });
       },
     },
 
@@ -423,7 +428,7 @@ export function glyfo(options: glyfo.Options): Plugin {
           : 'fonts.css';
 
         for (const spec of options.fonts) {
-          Css.validateFontFaceDescriptors(spec);
+          Css.validateDescriptors(spec);
           const absSrc = path.resolve(activeConfig.root, spec.src);
           const rangeInfo = resolveFaceUnicodeRange(spec.unicodeRange);
           if (rangeInfo.kind === 'empty') {
@@ -614,13 +619,11 @@ export function glyfo(options: glyfo.Options): Plugin {
               }
             }
 
-            const seenPreloadUrls = new Set<string>();
-            const preloadTags: string[] = [];
+            const preloads: string[] = [];
             for (const fileName of preloadFileNames) {
               const href = urlByFileName.get(fileName);
-              if (href !== undefined && !seenPreloadUrls.has(href)) {
-                seenPreloadUrls.add(href);
-                preloadTags.push(Css.renderPreloadLink(href));
+              if (href !== undefined) {
+                preloads.push(href);
               }
             }
 
@@ -632,14 +635,12 @@ export function glyfo(options: glyfo.Options): Plugin {
                 face.rangeInfo,
               ),
             );
-            const styleMarkup = Css.renderStyleBlock(`${fontFaceBlocks.join('\n\n')}\n`, {
-              dev: false,
+            const updatedHtml = Html.injectHead(asUtf8(htmlAsset.source), {
+              kind: 'style',
+              css: `${fontFaceBlocks.join('\n\n')}\n`,
+              preloads,
               ...(cspNonce !== undefined ? { cspNonce } : {}),
             });
-            const updatedHtml = Css.injectHeadMarkup(
-              asUtf8(htmlAsset.source),
-              `${preloadTags.join('')}${styleMarkup}`,
-            );
             delete bundle[htmlFileName];
             this.emitFile({
               type: 'asset',
@@ -678,8 +679,7 @@ export function glyfo(options: glyfo.Options): Plugin {
               htmlHost,
             );
 
-            const seenPreloadUrls = new Set<string>();
-            const preloadTags: string[] = [];
+            const preloads: string[] = [];
             for (const fileName of preloadFileNames) {
               const cssUrls = emitted.cssUrlsByFileName.get(fileName);
               if (cssUrls !== undefined && cssUrls.size > 1) {
@@ -715,17 +715,15 @@ export function glyfo(options: glyfo.Options): Plugin {
                 }
               }
 
-              if (!seenPreloadUrls.has(preloadHref)) {
-                seenPreloadUrls.add(preloadHref);
-                preloadTags.push(Css.renderPreloadLink(preloadHref));
-              }
+              preloads.push(preloadHref);
             }
 
-            const stylesheetTag = Css.renderStylesheetLink(stylesheetHref, cspNonce);
-            const updatedHtml = Css.injectHeadMarkup(
-              asUtf8(htmlAsset.source),
-              `${preloadTags.join('')}${stylesheetTag}`,
-            );
+            const updatedHtml = Html.injectHead(asUtf8(htmlAsset.source), {
+              kind: 'stylesheet',
+              href: stylesheetHref,
+              preloads,
+              ...(cspNonce !== undefined ? { cspNonce } : {}),
+            });
             delete bundle[htmlFileName];
             this.emitFile({
               type: 'asset',
