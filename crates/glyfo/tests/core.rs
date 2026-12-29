@@ -165,7 +165,7 @@ fn matches_metadata_cmap_advances_and_subset_between_ttf_and_woff2() {
     assert_eq!(ttf_meta.metrics.width_class, Some(5));
     assert!(!ttf_meta.metrics.is_italic);
     assert!(ttf_meta.metrics.use_typo_metrics);
-    assert!(ttf_meta.axes.is_empty());
+    assert_eq!(ttf_meta.axes, Vec::new());
 
     assert_eq!(ttf_session.mapped_codepoints(), ALL_CODEPOINTS);
     assert_eq!(woff2_session.mapped_codepoints(), ALL_CODEPOINTS);
@@ -282,14 +282,14 @@ fn reports_subset_diagnostics_and_guards_empty_cases() {
     // Empty request guard.
     let empty_req = session.subset(&[], &opts).unwrap();
     assert!(empty_req.diagnostics.empty_subset);
-    assert!(empty_req.sfnt_bytes.is_empty());
+    assert_eq!(empty_req.sfnt_bytes, Vec::new());
     assert_eq!(empty_req.diagnostics.subset_sfnt_bytes, 0);
     assert!(empty_req.diagnostics.warning.is_some());
 
     // Empty intersection guard.
     let empty_hit = session.subset(&[0x005A, 0xB098], &opts).unwrap();
     assert!(empty_hit.diagnostics.empty_subset);
-    assert!(empty_hit.sfnt_bytes.is_empty());
+    assert_eq!(empty_hit.sfnt_bytes, Vec::new());
     assert_eq!(empty_hit.diagnostics.matched_count, 0);
     assert_eq!(empty_hit.diagnostics.missing_count, 2);
     assert!(empty_hit.diagnostics.warning.is_some());
@@ -346,7 +346,7 @@ fn preserves_unicode_variation_sequences_and_flags_inapplicable_selectors() {
     // Bare selector without a mapped base codepoint produces an empty subset.
     let bare = session.subset(&[0x0000_FE00], &opts).unwrap();
     assert!(bare.diagnostics.empty_subset);
-    assert!(bare.sfnt_bytes.is_empty());
+    assert_eq!(bare.sfnt_bytes, Vec::new());
     assert_eq!(bare.diagnostics.missing_count, 1);
 
     // Non-default UVS mapping to an out-of-range glyph ID is reported missing consistently
