@@ -9,6 +9,7 @@ import * as Codepoints from '../core/Codepoints.ts';
 import * as Font from '../core/Font.ts';
 import * as UnicodeRange from '../core/UnicodeRange.ts';
 import * as Css from './Css.ts';
+import * as Html from './Html.ts';
 import * as Manifest from './Manifest.ts';
 import * as Url from './Url.ts';
 
@@ -29,9 +30,32 @@ interface DevFontEntry {
   readonly contentType: string;
 }
 
+interface BuiltFace {
+  readonly spec: glyfo.FontFace;
+  readonly rangeInfo: ResolvedFaceRange;
+  readonly woff2FileName: string;
+  readonly preload: boolean;
+}
+
+interface OutputDirBuildState {
+  readonly expectedOutputs: number;
+  completedOutputs: number;
+  writtenOutputs: number;
+  hasHtml: boolean;
+  hasEffectivePreload: boolean;
+  readonly emittedWoff2Files: string[];
+  readonly emittedWoff2Set: Set<string>;
+  readonly emittedCssFiles: string[];
+  readonly emittedCssSet: Set<string>;
+  readonly deferredFallbackFaces: BuiltFace[];
+  readonly deferredFallbackFaceKeys: Set<string>;
+  deferredFallbackCssHostPlaceholder: string;
+  deferredFallbackAssetsDir: string;
+}
+
 interface PendingManifestPatch {
   readonly manifestFileName: string;
-  readonly fontsCssFileName: string;
+  readonly fontsCssFileNames: readonly string[];
   readonly woff2FileNames: readonly string[];
 }
 
@@ -58,7 +82,7 @@ function resolveFaceUnicodeRange(range: UnicodeRange.Input | undefined): Resolve
   return {
     kind: 'active',
     key: parsed.map((cp) => cp.toString(16)).join(','),
-    css: Css.formatUnicodeRange(range).trim(),
+    css: Css.unicodeRange(range).trim(),
   };
 }
 
@@ -109,13 +133,59 @@ function getHookEnvironment(ctx: unknown): HookEnvironment | undefined {
   return undefined;
 }
 
+function resolveOutputDir(
+  config: ResolvedConfig,
+  outputOptions: { readonly dir?: string | undefined; readonly file?: string | undefined },
+): string {
+  if (outputOptions.dir !== undefined) {
+    return path.resolve(outputOptions.dir);
+  }
+  if (outputOptions.file !== undefined) {
+    return path.resolve(path.dirname(outputOptions.file));
+  }
+  return path.resolve(config.root, config.build.outDir);
+}
+
+function countExpectedOutputsForDir(config: ResolvedConfig, targetDir: string): number {
+  const buildConfig = config.build as {
+    readonly rolldownOptions?: {
+      readonly output?:
+        | { readonly dir?: string | undefined; readonly file?: string | undefined }
+        | readonly { readonly dir?: string | undefined; readonly file?: string | undefined }[];
+    };
+    readonly rollupOptions?: {
+      readonly output?:
+        | { readonly dir?: string | undefined; readonly file?: string | undefined }
+        | readonly { readonly dir?: string | undefined; readonly file?: string | undefined }[];
+    };
+  };
+  const output = buildConfig.rolldownOptions?.output ?? buildConfig.rollupOptions?.output;
+  if (!Array.isArray(output) || output.length === 0) {
+    return 1;
+  }
+  let count = 0;
+  for (const entry of output) {
+    if (resolveOutputDir(config, entry) === targetDir) {
+      count += 1;
+    }
+  }
+  return Math.max(count, 1);
+}
+
+function getCspNonce(config: ResolvedConfig): string | undefined {
+  const htmlConfig = config.html as { readonly cspNonce?: unknown } | undefined;
+  return typeof htmlConfig?.cspNonce === 'string' && htmlConfig.cspNonce.length > 0
+    ? htmlConfig.cspNonce
+    : undefined;
+}
+
 function renderSpecFontFace(
   spec: glyfo.FontFace,
   url: string,
-  format: Css.CssFontFormat,
+  format: Css.Format,
   rangeInfo: ResolvedFaceRange,
 ): string {
-  return Css.renderFontFace({
+  return Css.fontFace({
     family: spec.family,
     url,
     format,
@@ -126,20 +196,60 @@ function renderSpecFontFace(
   });
 }
 
+function renderExternalFontCss(
+  config: ResolvedConfig,
+  builtFaces: readonly BuiltFace[],
+  cssHostPlaceholder: string,
+  assetsDir: string,
+): {
+  readonly fileName: string;
+  readonly source: string;
+  readonly cssUrlsByFileName: Map<string, Set<string>>;
+} {
+  const cssHost = { hostId: cssHostPlaceholder, hostType: 'css' as const };
+  const cssUrlsByFileName = new Map<string, Set<string>>();
+  const fontFaceBlocks: string[] = [];
+
+  // Resolve per surviving face in external mode to preserve pre-existing callback invocation
+  // behavior and output hashes even for stateful experimental.renderBuiltUrl callbacks.
+  for (const face of builtFaces) {
+    const cssUrl = Url.resolveBuiltAssetUrl(config, face.woff2FileName, cssHost);
+    let urls = cssUrlsByFileName.get(face.woff2FileName);
+    if (urls === undefined) {
+      urls = new Set<string>();
+      cssUrlsByFileName.set(face.woff2FileName, urls);
+    }
+    urls.add(cssUrl);
+    fontFaceBlocks.push(renderSpecFontFace(face.spec, cssUrl, 'woff2', face.rangeInfo));
+  }
+
+  const source = `${fontFaceBlocks.join('\n\n')}\n`;
+  const hash = sha256Short(source);
+  const fileName = assetsDir
+    ? path.posix.join(assetsDir, `fonts-${hash}.css`)
+    : `fonts-${hash}.css`;
+  return { fileName, source, cssUrlsByFileName };
+}
+
 function syncInMemoryManifest(
   env: HookEnvironment | undefined,
-  fontsCssFileName: string,
+  fontsCssFileNames: readonly string[],
   woff2FileNames: readonly string[],
 ): void {
   if (env?.manifest === undefined) {
     return;
   }
-  const patched = Manifest.patchManifest(env.manifest, fontsCssFileName, woff2FileNames);
+  const patched = Manifest.patchManifest(
+    env.manifest,
+    fontsCssFileNames.length > 0 ? fontsCssFileNames : null,
+    woff2FileNames,
+  );
   Object.assign(env.manifest, patched);
 }
 
 export function glyfo(options: glyfo.Options): Plugin {
   let fallbackConfig: ResolvedConfig | undefined;
+  const buildStateByScope = new WeakMap<object, Map<string, OutputDirBuildState>>();
   const pendingByScope = new WeakMap<object, Map<string, PendingManifestPatch>>();
 
   return {
@@ -156,7 +266,7 @@ export function glyfo(options: glyfo.Options): Plugin {
         const absPath = path.resolve(server.config.root, spec.src);
         const ext = path.extname(absPath).toLowerCase();
         const token = devTokenForPath(absPath);
-        const { contentType } = Css.fontMimeAndFormat(absPath);
+        const { contentType } = Css.fontFormat(absPath);
         serverFontMap.set(`${token}${ext}`, { absPath, contentType });
       }
 
@@ -210,6 +320,7 @@ export function glyfo(options: glyfo.Options): Plugin {
         const devBase = Url.normalizeDevBase(activeConfig.base);
         const blocks: string[] = [];
         for (const spec of options.fonts) {
+          Css.validateDescriptors(spec);
           const rangeInfo = resolveFaceUnicodeRange(spec.unicodeRange);
           if (rangeInfo.kind === 'empty') {
             continue;
@@ -217,12 +328,12 @@ export function glyfo(options: glyfo.Options): Plugin {
           const absPath = path.resolve(activeConfig.root, spec.src);
           const ext = path.extname(absPath).toLowerCase();
           const token = devTokenForPath(absPath);
-          const { cssFormat } = Css.fontMimeAndFormat(absPath);
+          const { format } = Css.fontFormat(absPath);
           blocks.push(
             renderSpecFontFace(
               spec,
               `${devBase}${DEV_FONT_PREFIX}${token}${ext}`,
-              cssFormat,
+              format,
               rangeInfo,
             ),
           );
@@ -232,7 +343,11 @@ export function glyfo(options: glyfo.Options): Plugin {
           return;
         }
 
-        return Css.injectStyleBlock(html, `${blocks.join('\n\n')}\n`);
+        return Html.injectHead(html, {
+          kind: 'style',
+          css: `${blocks.join('\n\n')}\n`,
+          dev: true,
+        });
       },
     },
 
@@ -246,6 +361,45 @@ export function glyfo(options: glyfo.Options): Plugin {
         }
         if (options.fonts.length === 0 || isServerEnvironment(activeConfig)) {
           return;
+        }
+
+        const scope: object = env ?? activeConfig;
+        const outputDir = resolveOutputDir(activeConfig, outputOptions);
+        let stateByDir = buildStateByScope.get(scope);
+        if (stateByDir === undefined) {
+          stateByDir = new Map();
+          buildStateByScope.set(scope, stateByDir);
+        }
+        let dirState = stateByDir.get(outputDir);
+        if (dirState === undefined || dirState.completedOutputs >= dirState.expectedOutputs) {
+          pendingByScope.get(scope)?.delete(outputDir);
+          dirState = {
+            expectedOutputs: countExpectedOutputsForDir(activeConfig, outputDir),
+            completedOutputs: 0,
+            writtenOutputs: 0,
+            hasHtml: false,
+            hasEffectivePreload: false,
+            emittedWoff2Files: [],
+            emittedWoff2Set: new Set(),
+            emittedCssFiles: [],
+            emittedCssSet: new Set(),
+            deferredFallbackFaces: [],
+            deferredFallbackFaceKeys: new Set(),
+            deferredFallbackCssHostPlaceholder: '',
+            deferredFallbackAssetsDir: '',
+          };
+          stateByDir.set(outputDir, dirState);
+        }
+
+        // Detect HTML presence synchronously before any async work so concurrent multi-output
+        // builds share HTML awareness across outputs targeting the same destination directory.
+        const htmlEntries = Object.entries(bundle).filter(
+          ([fileName, item]) => item.type === 'asset' && /\.(html|htm)$/i.test(fileName),
+        );
+        if (htmlEntries.length > 0) {
+          dirState.hasHtml = true;
+          dirState.deferredFallbackFaces.length = 0;
+          dirState.deferredFallbackFaceKeys.clear();
         }
 
         const sources: Codepoints.Source[] = [];
@@ -268,14 +422,13 @@ export function glyfo(options: glyfo.Options): Plugin {
         const effectiveCache = resolveCacheOption(options.cache, activeConfig.root);
         const fontBytesCache = new Map<string, Uint8Array>();
         const subsetCache = new Map<string, string | null>();
-        const emittedWoff2Files: string[] = [];
-        const emittedWoff2Set = new Set<string>();
-        const fontFaceBlocks: string[] = [];
+        const builtFaces: BuiltFace[] = [];
         const cssHostPlaceholder = assetsDir
           ? path.posix.join(assetsDir, 'fonts.css')
           : 'fonts.css';
 
         for (const spec of options.fonts) {
+          Css.validateDescriptors(spec);
           const absSrc = path.resolve(activeConfig.root, spec.src);
           const rangeInfo = resolveFaceUnicodeRange(spec.unicodeRange);
           if (rangeInfo.kind === 'empty') {
@@ -339,9 +492,9 @@ export function glyfo(options: glyfo.Options): Plugin {
                   source: result.bytes,
                 });
               }
-              if (!emittedWoff2Set.has(woff2FileName)) {
-                emittedWoff2Set.add(woff2FileName);
-                emittedWoff2Files.push(woff2FileName);
+              if (!dirState.emittedWoff2Set.has(woff2FileName)) {
+                dirState.emittedWoff2Set.add(woff2FileName);
+                dirState.emittedWoff2Files.push(woff2FileName);
               }
             }
             subsetCache.set(dedupKey, woff2FileName);
@@ -351,75 +504,268 @@ export function glyfo(options: glyfo.Options): Plugin {
             continue;
           }
 
-          const resolvedUrl = Url.resolveBuiltAssetUrl(activeConfig, woff2FileName, {
-            hostId: cssHostPlaceholder,
-            hostType: 'css',
-          });
-          fontFaceBlocks.push(renderSpecFontFace(spec, resolvedUrl, 'woff2', rangeInfo));
+          const preload = spec.preload ?? options.preload ?? false;
+          builtFaces.push({ spec, rangeInfo, woff2FileName, preload });
         }
 
-        if (fontFaceBlocks.length === 0) {
-          return;
-        }
-
-        const fontsCss = `${fontFaceBlocks.join('\n\n')}\n`;
-        const fontsCssHash = sha256Short(fontsCss);
-        const fontsCssFileName = assetsDir
-          ? path.posix.join(assetsDir, `fonts-${fontsCssHash}.css`)
-          : `fonts-${fontsCssHash}.css`;
-
-        this.emitFile({
-          type: 'asset',
-          fileName: fontsCssFileName,
-          source: fontsCss,
-        });
-
-        const htmlEntries = Object.entries(bundle).filter(
-          ([fileName, item]) => item.type === 'asset' && /\.(html|htm)$/i.test(fileName),
-        );
-        for (const [htmlFileName, htmlAsset] of htmlEntries) {
-          if (htmlAsset.type !== 'asset') {
-            continue;
+        const preloadFileNames = new Set<string>();
+        for (const face of builtFaces) {
+          if (face.preload) {
+            preloadFileNames.add(face.woff2FileName);
           }
-          const href = Url.resolveBuiltAssetUrl(activeConfig, fontsCssFileName, {
-            hostId: htmlFileName,
-            hostType: 'html',
-          });
-          const updatedHtml = Css.injectStylesheetLink(asUtf8(htmlAsset.source), href);
-          delete bundle[htmlFileName];
-          this.emitFile({
-            type: 'asset',
-            fileName: htmlFileName,
-            source: updatedHtml,
-          });
+        }
+        if (preloadFileNames.size > 0) {
+          dirState.hasEffectivePreload = true;
         }
 
-        if (options.manifest === false) {
+        dirState.completedOutputs += 1;
+        const isLastOutput = dirState.completedOutputs >= dirState.expectedOutputs;
+        const wantsInline = options.inlineCss === true;
+        const cspNonce = getCspNonce(activeConfig);
+
+        const recordEmittedCss = (fileName: string, source: string): void => {
+          if (bundle[fileName] === undefined) {
+            this.emitFile({
+              type: 'asset',
+              fileName,
+              source,
+            });
+          }
+          if (!dirState.emittedCssSet.has(fileName)) {
+            dirState.emittedCssSet.add(fileName);
+            dirState.emittedCssFiles.push(fileName);
+          }
+        };
+
+        const warnHtmlLessClientBuild = (inlinedFallback: boolean): void => {
+          if (inlinedFallback && dirState.hasEffectivePreload) {
+            this.warn(
+              '[glyfo] No HTML assets found in this client build. Emitting an external font stylesheet and skipping font preload links.',
+            );
+          } else if (inlinedFallback) {
+            this.warn(
+              '[glyfo] inlineCss is enabled, but this client build contains no HTML assets. Emitting an external font stylesheet instead.',
+            );
+          } else if (dirState.hasEffectivePreload) {
+            this.warn(
+              '[glyfo] preload is enabled, but this client build contains no HTML assets; skipping font preload links.',
+            );
+          }
+        };
+
+        const recordDeferredFallbackFaces = (faces: readonly BuiltFace[]): void => {
+          dirState.deferredFallbackCssHostPlaceholder = cssHostPlaceholder;
+          dirState.deferredFallbackAssetsDir = assetsDir;
+          for (const face of faces) {
+            const key = JSON.stringify([
+              face.spec.family,
+              face.spec.weight ?? null,
+              face.spec.style ?? null,
+              face.spec.display ?? null,
+              face.rangeInfo.kind === 'active' ? face.rangeInfo.key : null,
+              face.woff2FileName,
+            ]);
+            if (!dirState.deferredFallbackFaceKeys.has(key)) {
+              dirState.deferredFallbackFaceKeys.add(key);
+              dirState.deferredFallbackFaces.push(face);
+            }
+          }
+        };
+
+        const flushDeferredFallback = (): void => {
+          if (dirState.deferredFallbackFaces.length === 0) {
+            return;
+          }
+          const faces = [...dirState.deferredFallbackFaces];
+          dirState.deferredFallbackFaces.length = 0;
+          dirState.deferredFallbackFaceKeys.clear();
+          const emitted = renderExternalFontCss(
+            activeConfig,
+            faces,
+            dirState.deferredFallbackCssHostPlaceholder || cssHostPlaceholder,
+            dirState.deferredFallbackAssetsDir,
+          );
+          recordEmittedCss(emitted.fileName, emitted.source);
+          warnHtmlLessClientBuild(true);
+        };
+
+        const cleanupIfNonWritingFinal = (): void => {
+          if (isLastOutput && activeConfig.build.write === false) {
+            stateByDir.delete(outputDir);
+            pendingByScope.get(scope)?.delete(outputDir);
+          }
+        };
+
+        if (builtFaces.length === 0) {
+          if (isLastOutput && !dirState.hasHtml && dirState.deferredFallbackFaces.length > 0) {
+            flushDeferredFallback();
+          } else if (dirState.emittedWoff2Files.length === 0) {
+            cleanupIfNonWritingFinal();
+            return;
+          }
+        } else if (wantsInline && htmlEntries.length > 0) {
+          for (const [htmlFileName, htmlAsset] of htmlEntries) {
+            if (htmlAsset.type !== 'asset') {
+              continue;
+            }
+            const host = { hostId: htmlFileName, hostType: 'html' as const };
+            const urlByFileName = new Map<string, string>();
+            for (const face of builtFaces) {
+              if (!urlByFileName.has(face.woff2FileName)) {
+                urlByFileName.set(
+                  face.woff2FileName,
+                  Url.resolveBuiltAssetUrl(activeConfig, face.woff2FileName, host),
+                );
+              }
+            }
+
+            const preloads: string[] = [];
+            for (const fileName of preloadFileNames) {
+              const href = urlByFileName.get(fileName);
+              if (href !== undefined) {
+                preloads.push(href);
+              }
+            }
+
+            const fontFaceBlocks = builtFaces.map((face) =>
+              renderSpecFontFace(
+                face.spec,
+                urlByFileName.get(face.woff2FileName) as string,
+                'woff2',
+                face.rangeInfo,
+              ),
+            );
+            const updatedHtml = Html.injectHead(asUtf8(htmlAsset.source), {
+              kind: 'style',
+              css: `${fontFaceBlocks.join('\n\n')}\n`,
+              preloads,
+              ...(cspNonce !== undefined ? { cspNonce } : {}),
+            });
+            delete bundle[htmlFileName];
+            this.emitFile({
+              type: 'asset',
+              fileName: htmlFileName,
+              source: updatedHtml,
+            });
+          }
+        } else if (wantsInline) {
+          if (!dirState.hasHtml) {
+            recordDeferredFallbackFaces(builtFaces);
+            if (isLastOutput) {
+              flushDeferredFallback();
+            }
+          }
+        } else {
+          const emitted = renderExternalFontCss(
+            activeConfig,
+            builtFaces,
+            cssHostPlaceholder,
+            assetsDir,
+          );
+          recordEmittedCss(emitted.fileName, emitted.source);
+
+          const hasCustomRenderBuiltUrl =
+            typeof activeConfig.experimental?.renderBuiltUrl === 'function';
+          const warnedPreloadMismatch = new Set<string>();
+
+          for (const [htmlFileName, htmlAsset] of htmlEntries) {
+            if (htmlAsset.type !== 'asset') {
+              continue;
+            }
+            const htmlHost = { hostId: htmlFileName, hostType: 'html' as const };
+            const stylesheetHref = Url.resolveBuiltAssetUrl(
+              activeConfig,
+              emitted.fileName,
+              htmlHost,
+            );
+
+            const preloads: string[] = [];
+            for (const fileName of preloadFileNames) {
+              const cssUrls = emitted.cssUrlsByFileName.get(fileName);
+              if (cssUrls !== undefined && cssUrls.size > 1) {
+                if (!warnedPreloadMismatch.has(fileName)) {
+                  warnedPreloadMismatch.add(fileName);
+                  this.warn(
+                    `[glyfo] Skipping preload for "${fileName}": experimental.renderBuiltUrl produced multiple distinct CSS URLs for the same asset.`,
+                  );
+                }
+                continue;
+              }
+
+              const htmlFontUrl = Url.resolveBuiltAssetUrl(activeConfig, fileName, htmlHost);
+              let preloadHref = htmlFontUrl;
+              if (hasCustomRenderBuiltUrl && cssUrls !== undefined && cssUrls.size === 1) {
+                const cssFontUrl = cssUrls.values().next().value as string;
+                const reconciled = Url.reconcileExternalPreloadUrl(
+                  htmlFileName,
+                  stylesheetHref,
+                  cssFontUrl,
+                  htmlFontUrl,
+                );
+                if (reconciled.kind === 'resolved') {
+                  preloadHref = reconciled.url;
+                } else {
+                  if (!warnedPreloadMismatch.has(fileName)) {
+                    warnedPreloadMismatch.add(fileName);
+                    this.warn(
+                      `[glyfo] Skipping preload for "${fileName}": ${reconciled.reason}. Ensure experimental.renderBuiltUrl resolves HTML and CSS font URLs to the same target.`,
+                    );
+                  }
+                  continue;
+                }
+              }
+
+              preloads.push(preloadHref);
+            }
+
+            const updatedHtml = Html.injectHead(asUtf8(htmlAsset.source), {
+              kind: 'stylesheet',
+              href: stylesheetHref,
+              preloads,
+              ...(cspNonce !== undefined ? { cspNonce } : {}),
+            });
+            delete bundle[htmlFileName];
+            this.emitFile({
+              type: 'asset',
+              fileName: htmlFileName,
+              source: updatedHtml,
+            });
+          }
+
+          if (htmlEntries.length === 0 && isLastOutput && !dirState.hasHtml) {
+            warnHtmlLessClientBuild(false);
+          }
+        }
+
+        if (options.manifest === false || dirState.emittedWoff2Files.length === 0) {
+          cleanupIfNonWritingFinal();
           return;
         }
 
-        syncInMemoryManifest(env, fontsCssFileName, emittedWoff2Files);
+        syncInMemoryManifest(env, dirState.emittedCssFiles, dirState.emittedWoff2Files);
 
         const manifestFileName = Manifest.resolveManifestFileName(activeConfig.build.manifest);
         if (manifestFileName === null) {
+          cleanupIfNonWritingFinal();
           return;
         }
 
         const manifestAsset = bundle[manifestFileName];
-        if (manifestAsset !== undefined && manifestAsset.type === 'asset') {
+        if (isLastOutput && manifestAsset !== undefined && manifestAsset.type === 'asset') {
           const parsed = JSON.parse(asUtf8(manifestAsset.source)) as Manifest.ManifestMap;
-          const patched = Manifest.patchManifest(parsed, fontsCssFileName, emittedWoff2Files);
+          const patched = Manifest.patchManifest(
+            parsed,
+            dirState.emittedCssFiles.length > 0 ? dirState.emittedCssFiles : null,
+            dirState.emittedWoff2Files,
+          );
           delete bundle[manifestFileName];
           this.emitFile({
             type: 'asset',
             fileName: manifestFileName,
             source: JSON.stringify(patched, null, 2),
           });
-        } else {
-          const scope: object = env ?? activeConfig;
-          const outputDir = path.resolve(
-            outputOptions.dir ?? path.resolve(activeConfig.root, activeConfig.build.outDir),
-          );
+          pendingByScope.get(scope)?.delete(outputDir);
+        } else if (activeConfig.build.write !== false) {
           let byDir = pendingByScope.get(scope);
           if (byDir === undefined) {
             byDir = new Map();
@@ -427,10 +773,11 @@ export function glyfo(options: glyfo.Options): Plugin {
           }
           byDir.set(outputDir, {
             manifestFileName,
-            fontsCssFileName,
-            woff2FileNames: emittedWoff2Files,
+            fontsCssFileNames: [...dirState.emittedCssFiles],
+            woff2FileNames: [...dirState.emittedWoff2Files],
           });
         }
+        cleanupIfNonWritingFinal();
       },
     },
 
@@ -442,28 +789,43 @@ export function glyfo(options: glyfo.Options): Plugin {
       }
 
       const scope: object = env ?? activeConfig;
+      const outputDir = resolveOutputDir(activeConfig, outputOptions);
+      const stateByDir = buildStateByScope.get(scope);
+      const dirState = stateByDir?.get(outputDir);
+      if (dirState !== undefined) {
+        dirState.writtenOutputs += 1;
+        if (dirState.writtenOutputs < dirState.expectedOutputs) {
+          return;
+        }
+        stateByDir?.delete(outputDir);
+      }
+
       const byDir = pendingByScope.get(scope);
       if (byDir === undefined) {
         return;
       }
 
-      const outputDir = path.resolve(
-        outputOptions.dir ?? path.resolve(activeConfig.root, activeConfig.build.outDir),
-      );
       const patch = byDir.get(outputDir);
       if (patch === undefined) {
         return;
       }
       byDir.delete(outputDir);
 
-      syncInMemoryManifest(env, patch.fontsCssFileName, patch.woff2FileNames);
+      const cssFiles = dirState !== undefined ? dirState.emittedCssFiles : patch.fontsCssFileNames;
+      const woff2Files = dirState !== undefined ? dirState.emittedWoff2Files : patch.woff2FileNames;
+
+      syncInMemoryManifest(env, cssFiles, woff2Files);
 
       const manifestPath = path.join(outputDir, patch.manifestFileName);
       if (!existsSync(manifestPath)) {
         return;
       }
       const parsed = JSON.parse(await readFile(manifestPath, 'utf8')) as Manifest.ManifestMap;
-      const patched = Manifest.patchManifest(parsed, patch.fontsCssFileName, patch.woff2FileNames);
+      const patched = Manifest.patchManifest(
+        parsed,
+        cssFiles.length > 0 ? cssFiles : null,
+        woff2Files,
+      );
       await writeFile(manifestPath, JSON.stringify(patched, null, 2));
     },
   };
@@ -479,6 +841,7 @@ export declare namespace glyfo {
     readonly unicodeRange?: UnicodeRange.Input;
     readonly preserveAllFeatures?: boolean;
     readonly extraFeatures?: readonly string[];
+    readonly preload?: boolean;
   }
 
   export interface Options {
@@ -487,6 +850,8 @@ export declare namespace glyfo {
     readonly unicodeRanges?: UnicodeRange.Input;
     readonly preserveAllFeatures?: boolean;
     readonly extraFeatures?: readonly string[];
+    readonly preload?: boolean;
+    readonly inlineCss?: boolean;
     readonly cache?: boolean | Font.CacheOptions;
     readonly manifest?: boolean;
   }

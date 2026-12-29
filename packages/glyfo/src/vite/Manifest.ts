@@ -19,15 +19,27 @@ export function resolveManifestFileName(
 
 export function patchManifest(
   manifest: ManifestMap,
-  fontsCssFileName: string,
+  fontsCssFileNames: string | readonly string[] | null,
   woff2FileNames: readonly string[],
 ): ManifestMap {
+  const cssToAdd =
+    fontsCssFileNames === null
+      ? []
+      : typeof fontsCssFileNames === 'string'
+        ? [fontsCssFileNames]
+        : fontsCssFileNames;
   const updated: ManifestMap = {};
   for (const [key, entry] of Object.entries(manifest)) {
     if (entry.isEntry === true) {
-      const css = Array.isArray(entry.css) ? [...entry.css] : [];
-      if (!css.includes(fontsCssFileName)) {
-        css.push(fontsCssFileName);
+      let nextCss = entry.css;
+      if (cssToAdd.length > 0) {
+        const css = Array.isArray(entry.css) ? [...entry.css] : [];
+        for (const cssFile of cssToAdd) {
+          if (!css.includes(cssFile)) {
+            css.push(cssFile);
+          }
+        }
+        nextCss = css;
       }
       const assets = Array.isArray(entry.assets) ? [...entry.assets] : [];
       for (const wf of woff2FileNames) {
@@ -35,7 +47,11 @@ export function patchManifest(
           assets.push(wf);
         }
       }
-      updated[key] = { ...entry, css, assets };
+      updated[key] = {
+        ...entry,
+        ...(nextCss !== undefined ? { css: nextCss } : {}),
+        assets,
+      };
     } else {
       updated[key] = entry;
     }

@@ -2,21 +2,82 @@ import path from 'node:path';
 
 import type * as UnicodeRange from '../core/UnicodeRange.ts';
 
-export type CssFontFormat = 'woff2' | 'truetype' | 'opentype';
+export type Format = 'woff2' | 'truetype' | 'opentype';
 
-export interface FontFaceInput {
+export interface Descriptors {
   readonly family: string;
-  readonly url: string;
-  readonly format: CssFontFormat;
   readonly weight?: string | number;
   readonly style?: string;
   readonly display?: string;
+}
+
+export interface FontFace extends Descriptors {
+  readonly url: string;
+  readonly format: Format;
   readonly unicodeRange?: string;
 }
 
-const RAW_TEXT_ELEMENTS = new Set(['script', 'style', 'title', 'textarea']);
+const VALID_FONT_DISPLAY = new Set(['auto', 'block', 'swap', 'fallback', 'optional']);
+const UNSAFE_CSS_DESCRIPTOR_RE = /[;{}<>"'\\\0]|\/\*|\*\//;
 
-export function escapeCssString(value: string): string {
+function hasBalancedDelimiters(value: string): boolean {
+  const stack: string[] = [];
+  for (let i = 0; i < value.length; i += 1) {
+    const ch = value.charAt(i);
+    if (ch === '(') {
+      stack.push(')');
+    } else if (ch === '[') {
+      stack.push(']');
+    } else if (ch === ')' || ch === ']') {
+      if (stack.pop() !== ch) {
+        return false;
+      }
+    }
+  }
+  return stack.length === 0;
+}
+
+function isSafeDescriptorValue(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.trim().length > 0 &&
+    !UNSAFE_CSS_DESCRIPTOR_RE.test(value) &&
+    hasBalancedDelimiters(value)
+  );
+}
+
+export function validateDescriptors(input: Descriptors): void {
+  if (input.weight !== undefined) {
+    if (typeof input.weight === 'number') {
+      if (!Number.isFinite(input.weight)) {
+        throw new Error(
+          `[glyfo] Invalid font-weight descriptor for "${input.family}": expected a finite number.`,
+        );
+      }
+    } else if (!isSafeDescriptorValue(input.weight)) {
+      throw new Error(
+        `[glyfo] Invalid font-weight descriptor for "${input.family}": "${String(input.weight)}".`,
+      );
+    }
+  }
+
+  if (input.style !== undefined && !isSafeDescriptorValue(input.style)) {
+    throw new Error(
+      `[glyfo] Invalid font-style descriptor for "${input.family}": "${String(input.style)}".`,
+    );
+  }
+
+  if (
+    input.display !== undefined &&
+    (typeof input.display !== 'string' || !VALID_FONT_DISPLAY.has(input.display))
+  ) {
+    throw new Error(
+      `[glyfo] Invalid font-display descriptor for "${input.family}": "${String(input.display)}".`,
+    );
+  }
+}
+
+export function escape(value: string): string {
   return value
     .replaceAll('\\', '\\\\')
     .replaceAll('"', '\\"')
@@ -28,23 +89,16 @@ export function escapeCssString(value: string): string {
     .replaceAll('>', '\\3e ');
 }
 
-export function escapeHtmlAttr(value: string): string {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('"', '&quot;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;');
-}
-
-export function formatUnicodeRange(range: UnicodeRange.Input): string {
+export function unicodeRange(range: UnicodeRange.Input): string {
   return typeof range === 'string' ? range : range.join(', ');
 }
 
-export function renderFontFace(input: FontFaceInput): string {
+export function fontFace(input: FontFace): string {
+  validateDescriptors(input);
   const lines = [
     '@font-face {',
-    `  font-family: "${escapeCssString(input.family)}";`,
-    `  src: url("${escapeCssString(input.url)}") format("${input.format}");`,
+    `  font-family: "${escape(input.family)}";`,
+    `  src: url("${escape(input.url)}") format("${input.format}");`,
     `  font-weight: ${input.weight ?? '400'};`,
     `  font-style: ${input.style ?? 'normal'};`,
     `  font-display: ${input.display ?? 'swap'};`,
@@ -57,160 +111,16 @@ export function renderFontFace(input: FontFaceInput): string {
   return lines.join('\n');
 }
 
-function findTagEnd(html: string, start: number): number {
-  let quote: string | null = null;
-  for (let i = start; i < html.length; i += 1) {
-    const ch = html.charAt(i);
-    if (quote !== null) {
-      if (ch === quote) {
-        quote = null;
-      }
-      continue;
-    }
-    if (ch === '"' || ch === "'") {
-      quote = ch;
-    } else if (ch === '>') {
-      return i;
-    }
-  }
-  return html.length - 1;
-}
-
-function findRawTextEnd(html: string, start: number, tagName: string): number {
-  const needle = `</${tagName}`;
-  const lower = html.toLowerCase();
-  let cursor = start;
-  for (;;) {
-    const idx = lower.indexOf(needle, cursor);
-    if (idx === -1) {
-      return html.length;
-    }
-    const after = html.charAt(idx + needle.length);
-    if (after === '' || /[\s/>]/.test(after)) {
-      return findTagEnd(html, idx + needle.length) + 1;
-    }
-    cursor = idx + needle.length;
-  }
-}
-
-function findStylesheetInsertIndex(html: string): number {
-  const n = html.length;
-  let i = 0;
-  let bodyStart = -1;
-  let headOpenEnd = -1;
-  let htmlOpenEnd = -1;
-  let doctypeEnd = -1;
-
-  while (i < n) {
-    const lt = html.indexOf('<', i);
-    if (lt === -1) {
-      break;
-    }
-
-    if (html.startsWith('<!--', lt)) {
-      const end = html.indexOf('-->', lt + 4);
-      i = end === -1 ? n : end + 3;
-      continue;
-    }
-
-    if (html.startsWith('<![CDATA[', lt)) {
-      const end = html.indexOf(']]>', lt + 9);
-      i = end === -1 ? n : end + 3;
-      continue;
-    }
-
-    if (html.startsWith('<?', lt)) {
-      const end = html.indexOf('?>', lt + 2);
-      i = end === -1 ? n : end + 2;
-      continue;
-    }
-
-    if (html.startsWith('<!', lt)) {
-      const end = html.indexOf('>', lt + 2);
-      const next = end === -1 ? n : end + 1;
-      if (doctypeEnd === -1 && /^<!doctype\b/i.test(html.slice(lt, next))) {
-        doctypeEnd = next;
-      }
-      i = next;
-      continue;
-    }
-
-    const isClose = html.charAt(lt + 1) === '/';
-    const nameStart = isClose ? lt + 2 : lt + 1;
-    let nameEnd = nameStart;
-    while (nameEnd < n && /[A-Za-z0-9:-]/.test(html.charAt(nameEnd))) {
-      nameEnd += 1;
-    }
-    if (nameEnd === nameStart) {
-      i = lt + 1;
-      continue;
-    }
-
-    const tagName = html.slice(nameStart, nameEnd).toLowerCase();
-    const tagEnd = findTagEnd(html, nameEnd);
-    const next = tagEnd + 1;
-
-    if (isClose) {
-      if (tagName === 'head') {
-        return lt;
-      }
-      i = next;
-      continue;
-    }
-
-    if (tagName === 'head' && headOpenEnd === -1) {
-      headOpenEnd = next;
-    } else if (tagName === 'body' && bodyStart === -1) {
-      bodyStart = lt;
-    } else if (tagName === 'html' && htmlOpenEnd === -1) {
-      htmlOpenEnd = next;
-    }
-
-    if (RAW_TEXT_ELEMENTS.has(tagName)) {
-      i = findRawTextEnd(html, next, tagName);
-      continue;
-    }
-
-    i = next;
-  }
-
-  if (bodyStart !== -1) {
-    return bodyStart;
-  }
-  if (headOpenEnd !== -1) {
-    return headOpenEnd;
-  }
-  if (htmlOpenEnd !== -1) {
-    return htmlOpenEnd;
-  }
-  if (doctypeEnd !== -1) {
-    return doctypeEnd;
-  }
-  return 0;
-}
-
-export function injectStylesheetLink(html: string, href: string): string {
-  const linkTag = `    <link rel="stylesheet" crossorigin href="${escapeHtmlAttr(href)}">\n`;
-  const pos = findStylesheetInsertIndex(html);
-  return `${html.slice(0, pos)}${linkTag}${html.slice(pos)}`;
-}
-
-export function injectStyleBlock(html: string, css: string): string {
-  const styleTag = `    <style data-glyfo-dev>\n${css}</style>\n`;
-  const pos = findStylesheetInsertIndex(html);
-  return `${html.slice(0, pos)}${styleTag}${html.slice(pos)}`;
-}
-
-export function fontMimeAndFormat(filePath: string): {
+export function fontFormat(filePath: string): {
   readonly contentType: string;
-  readonly cssFormat: CssFontFormat;
+  readonly format: Format;
 } {
   const ext = path.extname(filePath).toLowerCase();
   if (ext === '.woff2') {
-    return { contentType: 'font/woff2', cssFormat: 'woff2' };
+    return { contentType: 'font/woff2', format: 'woff2' };
   }
   if (ext === '.otf') {
-    return { contentType: 'font/otf', cssFormat: 'opentype' };
+    return { contentType: 'font/otf', format: 'opentype' };
   }
-  return { contentType: 'font/ttf', cssFormat: 'truetype' };
+  return { contentType: 'font/ttf', format: 'truetype' };
 }

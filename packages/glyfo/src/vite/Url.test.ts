@@ -4,6 +4,7 @@ import {
   computeRelativeUrl,
   normalizeBase,
   normalizeDevBase,
+  reconcileExternalPreloadUrl,
   resolveBuiltAssetUrl,
 } from './Url.ts';
 
@@ -70,5 +71,172 @@ describe('Vite URL helpers', () => {
         hostType: 'css',
       }),
     ).toBe('/subpath/assets/My%20%22Font%22%20%231.woff2');
+  });
+
+  it('reconciles external CSS font URLs with HTML preload candidates safely', () => {
+    // Matching same-origin root, subpath, relative MPA, and CDN URLs preserve the HTML candidate.
+    expect(
+      reconcileExternalPreloadUrl(
+        'index.html',
+        '/assets/fonts-a.css',
+        '/assets/F-1.woff2',
+        '/assets/F-1.woff2',
+      ),
+    ).toEqual({ kind: 'resolved', url: '/assets/F-1.woff2' });
+
+    expect(
+      reconcileExternalPreloadUrl(
+        'nested/page.html',
+        '../assets/fonts-a.css',
+        './F-1.woff2',
+        '../assets/F-1.woff2',
+      ),
+    ).toEqual({ kind: 'resolved', url: '../assets/F-1.woff2' });
+
+    expect(
+      reconcileExternalPreloadUrl(
+        'index.html',
+        'https://cdn.example.com/assets/fonts-a.css?v=1',
+        'https://cdn.example.com/assets/F-1.woff2?v=2#frag',
+        'https://cdn.example.com/assets/F-1.woff2?v=2#frag',
+      ),
+    ).toEqual({ kind: 'resolved', url: 'https://cdn.example.com/assets/F-1.woff2?v=2#frag' });
+
+    // Host-sensitive renderBuiltUrl pointing CSS to CDN while HTML points to local path.
+    expect(
+      reconcileExternalPreloadUrl(
+        'index.html',
+        '/assets/fonts-a.css',
+        'https://cdn.example.com/assets/F-1.woff2?v=1#hash',
+        '/assets/F-1.woff2',
+      ),
+    ).toEqual({ kind: 'resolved', url: 'https://cdn.example.com/assets/F-1.woff2?v=1#hash' });
+
+    // Stylesheet hosted on CDN with relative CSS font URL resolves to the CDN target.
+    expect(
+      reconcileExternalPreloadUrl(
+        'index.html',
+        'https://cdn.example.com/static/assets/fonts-a.css',
+        './F-1.woff2',
+        '/assets/F-1.woff2',
+      ),
+    ).toEqual({ kind: 'resolved', url: 'https://cdn.example.com/static/assets/F-1.woff2' });
+
+    // Protocol-relative authority retains '//' instead of baking in 'https:'.
+    expect(
+      reconcileExternalPreloadUrl(
+        'index.html',
+        '//cdn.example.com/assets/fonts-a.css',
+        './F-1.woff2?v=1',
+        '/assets/F-1.woff2',
+      ),
+    ).toEqual({ kind: 'resolved', url: '//cdn.example.com/assets/F-1.woff2?v=1' });
+
+    // Protocol-relative with explicit default port round-trips safely across both probes.
+    expect(
+      reconcileExternalPreloadUrl(
+        'index.html',
+        '//cdn.example.com:443/assets/fonts-a.css',
+        './F-1.woff2',
+        '/assets/F-1.woff2',
+      ),
+    ).toEqual({ kind: 'resolved', url: '//cdn.example.com:443/assets/F-1.woff2' });
+
+    expect(
+      reconcileExternalPreloadUrl(
+        'index.html',
+        '//cdn.example.com:80/assets/fonts-a.css',
+        './F-1.woff2',
+        '/assets/F-1.woff2',
+      ),
+    ).toEqual({ kind: 'resolved', url: '//cdn.example.com:80/assets/F-1.woff2' });
+
+    // Empty query and fragment delimiters are preserved verbatim during reconstruction.
+    expect(
+      reconcileExternalPreloadUrl(
+        'index.html',
+        './assets/fonts-a.css',
+        '/fonts/F-1.woff2?',
+        './assets/F-1.woff2',
+      ),
+    ).toEqual({ kind: 'resolved', url: '/fonts/F-1.woff2?' });
+
+    expect(
+      reconcileExternalPreloadUrl(
+        'index.html',
+        '//cdn.example.com/assets/fonts-a.css',
+        './F-1.woff2#',
+        '/assets/F-1.woff2',
+      ),
+    ).toEqual({ kind: 'resolved', url: '//cdn.example.com/assets/F-1.woff2#' });
+
+    // Relative stylesheet + root-absolute CSS font URL resolves cleanly to the root-absolute path.
+    expect(
+      reconcileExternalPreloadUrl(
+        'index.html',
+        './assets/fonts-a.css',
+        '/fonts/F-1.woff2?q=1',
+        './assets/F-1.woff2',
+      ),
+    ).toEqual({ kind: 'resolved', url: '/fonts/F-1.woff2?q=1' });
+
+    // Root-absolute stylesheet + relative CSS font URL resolves to the stylesheet directory.
+    expect(
+      reconcileExternalPreloadUrl(
+        'index.html',
+        '/cdn-proxy/fonts-a.css',
+        './F-1.woff2',
+        '/assets/F-1.woff2',
+      ),
+    ).toEqual({ kind: 'resolved', url: '/cdn-proxy/F-1.woff2' });
+
+    // Deployment-independence check: relative CSS target must not falsely match root-absolute HTML target.
+    expect(
+      reconcileExternalPreloadUrl(
+        'index.html',
+        './assets/fonts-a.css',
+        './F-1.woff2',
+        '/assets/F-1.woff2',
+      ).kind,
+    ).toBe('mismatch');
+
+    // Deep parent traversals (including backslashes) must never clamp both probes to origin root.
+    expect(
+      reconcileExternalPreloadUrl(
+        'index.html',
+        '../../../shared/fonts.css',
+        './A.woff2',
+        '/shared/A.woff2',
+      ).kind,
+    ).toBe('mismatch');
+
+    expect(
+      reconcileExternalPreloadUrl(
+        'index.html',
+        '..\\..\\..\\..\\shared\\fonts.css',
+        './A.woff2',
+        '/other/A.woff2',
+      ).kind,
+    ).toBe('mismatch');
+
+    // Escaping relative stylesheet cannot be safely reconstructed as root-relative.
+    expect(
+      reconcileExternalPreloadUrl(
+        'index.html',
+        '../outside/fonts-a.css',
+        './F-1.woff2',
+        '/outside/F-1.woff2',
+      ).kind,
+    ).toBe('mismatch');
+
+    // Non-HTTP(S) schemes are rejected.
+    expect(
+      reconcileExternalPreloadUrl(
+        'index.html',
+        '/assets/fonts-a.css',
+        'data:font/woff2;base64,AAAA',
+        '/assets/F-1.woff2',
+      ).kind,
+    ).toBe('mismatch');
   });
 });

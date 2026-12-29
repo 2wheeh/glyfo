@@ -1,63 +1,54 @@
 import { describe, expect, it } from 'vite-plus/test';
 
-import { escapeCssString, injectStyleBlock, injectStylesheetLink, renderFontFace } from './Css.ts';
+import * as Css from './Css.ts';
 
-describe('Vite CSS and HTML helpers', () => {
-  it('escapes CSS strings and omits empty unicode-range declarations', () => {
-    expect(escapeCssString('My "Font"\\</style>\n')).toBe('My \\"Font\\"\\\\\\3c /style\\3e \\a ');
+describe('Vite CSS helpers', () => {
+  it('escapes strings, formats font-face rules, and resolves font formats', () => {
+    expect(Css.escape('My "Font"\\</style>\n')).toBe('My \\"Font\\"\\\\\\3c /style\\3e \\a ');
+    expect(Css.unicodeRange(['U+0041', 'U+AC00'])).toBe('U+0041, U+AC00');
+    expect(Css.fontFormat('a.woff2')).toEqual({ contentType: 'font/woff2', format: 'woff2' });
+    expect(Css.fontFormat('a.otf')).toEqual({ contentType: 'font/otf', format: 'opentype' });
+    expect(Css.fontFormat('a.ttf')).toEqual({ contentType: 'font/ttf', format: 'truetype' });
 
-    const css = renderFontFace({
+    const rule = Css.fontFace({
       family: 'A</style>"B',
       url: 'https://cdn.example/a"b.woff2',
       format: 'woff2',
       unicodeRange: '   ',
     });
-    expect(css).toContain('font-family: "A\\3c /style\\3e \\"B";');
-    expect(css).toContain('src: url("https://cdn.example/a\\"b.woff2") format("woff2");');
-    expect(css).not.toContain('unicode-range');
+    expect(rule).toContain('font-family: "A\\3c /style\\3e \\"B";');
+    expect(rule).toContain('src: url("https://cdn.example/a\\"b.woff2") format("woff2");');
+    expect(rule).not.toContain('unicode-range');
   });
 
-  it('injects stylesheet links safely across doctype, comments, raw text, and $& URLs', () => {
-    const standard = injectStylesheetLink(
-      '<!doctype html><html><head><title>A</title></head><body>Hi</body></html>',
-      '/assets/fonts.css',
-    );
-    expect(standard).toContain(
-      '<link rel="stylesheet" crossorigin href="/assets/fonts.css">\n</head>',
-    );
+  it('validates font-face descriptors', () => {
+    expect(() =>
+      Css.validateDescriptors({
+        family: 'Valid',
+        weight: '100\n900',
+        style: 'oblique\r\n10deg 20deg',
+        display: 'optional',
+      }),
+    ).not.toThrow();
+    expect(() =>
+      Css.validateDescriptors({ family: 'ValidCalc', style: 'oblique calc(10deg + 5deg)' }),
+    ).not.toThrow();
 
-    const omittedHeadClose = injectStylesheetLink(
-      '<!DOCTYPE html><html><title>A</title><body>ABC</body></html>',
-      '/assets/fonts.css',
-    );
-    expect(omittedHeadClose.startsWith('<!DOCTYPE html>')).toBe(true);
-    expect(omittedHeadClose.indexOf('<link')).toBeLessThan(omittedHeadClose.indexOf('<body>'));
-
-    const trickyHead = injectStylesheetLink(
-      '<!doctype html><html><head><!-- </head> --><script>const x = "</head>";</script></head><body>Hi</body></html>',
-      'https://cdn.example/a$&b?x=1&y="2"',
-    );
-    const linkIdx = trickyHead.indexOf('<link');
-    expect(linkIdx).toBeGreaterThan(trickyHead.indexOf('</script>'));
-    expect(linkIdx).toBeLessThan(trickyHead.lastIndexOf('</head>'));
-    expect(trickyHead).toContain('href="https://cdn.example/a$&amp;b?x=1&amp;y=&quot;2&quot;"');
-
-    // Unquoted attribute ending in '/' must not make HTML5 raw-text elements self-closing.
-    const unquotedSlashScript = injectStylesheetLink(
-      '<!doctype html><html><head><script data-dir=/foo/>const end = "</head>";</script></head><body>Hi</body></html>',
-      '/assets/fonts.css',
-    );
-    const slashLinkIdx = unquotedSlashScript.indexOf('<link');
-    expect(slashLinkIdx).toBeGreaterThan(unquotedSlashScript.indexOf('</script>'));
-    expect(slashLinkIdx).toBeLessThan(unquotedSlashScript.lastIndexOf('</head>'));
-
-    // Style block injection preserves '$&' verbatim even when <head> is omitted.
-    const devStyle = injectStyleBlock(
-      '<!DOCTYPE html><html><title>A</title><body>A</body></html>',
-      '@font-face {\n  font-family: "A$&B";\n}\n',
-    );
-    expect(devStyle.startsWith('<!DOCTYPE html>')).toBe(true);
-    expect(devStyle).toContain('font-family: "A$&B";');
-    expect(devStyle).not.toContain('A<html>B');
+    const invalidCases: readonly [Css.Descriptors, RegExp][] = [
+      [{ family: 'Bad', weight: Number.NaN }, /font-weight.*Bad/],
+      [{ family: 'Bad', weight: Number.POSITIVE_INFINITY }, /font-weight.*Bad/],
+      [{ family: 'Bad', weight: '400; color: red' }, /font-weight.*Bad/],
+      [{ family: 'Bad', weight: '400 /* x */' }, /font-weight.*Bad/],
+      [{ family: 'Bad', weight: '400\\' }, /font-weight.*Bad/],
+      [{ family: 'Bad', style: 'oblique calc(10deg' }, /font-style.*Bad/],
+      [{ family: 'Bad', style: 'oblique 10deg)' }, /font-style.*Bad/],
+      [{ family: 'Bad', style: 'oblique calc([10deg)]' }, /font-style.*Bad/],
+      [{ family: 'Bad', style: 'oblique "10deg' }, /font-style.*Bad/],
+      [{ family: 'Bad', style: 'italic</style>' }, /font-style.*Bad/],
+      [{ family: 'Bad', display: 'bogus' }, /font-display.*Bad/],
+    ];
+    for (const [input, pattern] of invalidCases) {
+      expect(() => Css.validateDescriptors(input)).toThrow(pattern);
+    }
   });
 });
