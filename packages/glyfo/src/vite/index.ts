@@ -7,12 +7,33 @@ import type { Plugin, ResolvedConfig } from 'vite';
 
 import * as Codepoints from '../core/Codepoints.ts';
 import * as Font from '../core/Font.ts';
-import type * as UnicodeRange from '../core/UnicodeRange.ts';
+import * as UnicodeRange from '../core/UnicodeRange.ts';
 import * as Css from './Css.ts';
 import * as Manifest from './Manifest.ts';
 import * as Url from './Url.ts';
 
 const DEV_FONT_PREFIX = '@glyfo/fonts/';
+
+type ResolvedFaceRange =
+  | { readonly kind: 'omitted' }
+  | { readonly kind: 'empty' }
+  | { readonly kind: 'active'; readonly key: string; readonly css: string };
+
+interface HookEnvironment {
+  readonly config: ResolvedConfig;
+  manifest?: Manifest.ManifestMap;
+}
+
+interface DevFontEntry {
+  readonly absPath: string;
+  readonly contentType: string;
+}
+
+interface PendingManifestPatch {
+  readonly manifestFileName: string;
+  readonly fontsCssFileName: string;
+  readonly woff2FileNames: readonly string[];
+}
 
 function sha256Short(data: string | Uint8Array): string {
   return createHash('sha256').update(data).digest('hex').slice(0, 8);
@@ -26,11 +47,19 @@ function asUtf8(source: string | Uint8Array): string {
   return typeof source === 'string' ? source : Buffer.from(source).toString('utf8');
 }
 
-function canonicalRange(range: UnicodeRange.Input | undefined): string {
+function resolveFaceUnicodeRange(range: UnicodeRange.Input | undefined): ResolvedFaceRange {
   if (range === undefined) {
-    return '';
+    return { kind: 'omitted' };
   }
-  return typeof range === 'string' ? range : range.join(',');
+  const parsed = UnicodeRange.parse(range);
+  if (parsed.length === 0) {
+    return { kind: 'empty' };
+  }
+  return {
+    kind: 'active',
+    key: parsed.map((cp) => cp.toString(16)).join(','),
+    css: Css.formatUnicodeRange(range).trim(),
+  };
 }
 
 function mergeFeatures(
@@ -66,31 +95,67 @@ function resolveCacheOption(
   return version !== undefined ? { dir, version } : { dir };
 }
 
-interface DevFontEntry {
-  readonly absPath: string;
-  readonly contentType: string;
+function isServerEnvironment(config: ResolvedConfig): boolean {
+  if ('consumer' in config && (config as { consumer?: unknown }).consumer === 'server') {
+    return true;
+  }
+  return Boolean(config.build.ssr);
 }
 
-interface PendingManifestPatch {
-  readonly manifestFileName: string;
-  readonly fontsCssFileName: string;
-  readonly woff2FileNames: readonly string[];
+function getHookEnvironment(ctx: unknown): HookEnvironment | undefined {
+  if (typeof ctx === 'object' && ctx !== null && 'environment' in ctx) {
+    return (ctx as { environment?: HookEnvironment }).environment;
+  }
+  return undefined;
+}
+
+function renderSpecFontFace(
+  spec: glyfo.FontFace,
+  url: string,
+  format: Css.CssFontFormat,
+  rangeInfo: ResolvedFaceRange,
+): string {
+  return Css.renderFontFace({
+    family: spec.family,
+    url,
+    format,
+    ...(spec.weight !== undefined ? { weight: spec.weight } : {}),
+    ...(spec.style !== undefined ? { style: spec.style } : {}),
+    ...(spec.display !== undefined ? { display: spec.display } : {}),
+    ...(rangeInfo.kind === 'active' ? { unicodeRange: rangeInfo.css } : {}),
+  });
+}
+
+function syncInMemoryManifest(
+  env: HookEnvironment | undefined,
+  fontsCssFileName: string,
+  woff2FileNames: readonly string[],
+): void {
+  if (env?.manifest === undefined) {
+    return;
+  }
+  const patched = Manifest.patchManifest(env.manifest, fontsCssFileName, woff2FileNames);
+  Object.assign(env.manifest, patched);
 }
 
 export function glyfo(options: glyfo.Options): Plugin {
-  let resolvedConfig: ResolvedConfig | undefined;
+  let fallbackConfig: ResolvedConfig | undefined;
+  let devConfig: ResolvedConfig | undefined;
   const devFontMap = new Map<string, DevFontEntry>();
-  let pendingManifestPatch: PendingManifestPatch | null = null;
+  const pendingByScope = new WeakMap<object, Map<string, PendingManifestPatch>>();
 
   return {
     name: 'glyfo',
     enforce: 'post',
 
     configResolved(config) {
-      resolvedConfig = config;
-      devFontMap.clear();
-      pendingManifestPatch = null;
+      fallbackConfig = config;
+      if (config.command !== 'serve') {
+        return;
+      }
 
+      devConfig = config;
+      devFontMap.clear();
       for (const spec of options.fonts) {
         const absPath = path.resolve(config.root, spec.src);
         const ext = path.extname(absPath).toLowerCase();
@@ -104,7 +169,7 @@ export function glyfo(options: glyfo.Options): Plugin {
       server.middlewares.use((req, res, next) => {
         const rawUrl = req.url ?? '';
         const reqPath = rawUrl.split('?')[0] ?? '';
-        const devBase = Url.normalizeDevBase(resolvedConfig?.base);
+        const devBase = Url.normalizeDevBase((devConfig ?? fallbackConfig)?.base);
         const baseMarker = `${devBase}${DEV_FONT_PREFIX}`;
         const rootMarker = `/${DEV_FONT_PREFIX}`;
 
@@ -143,29 +208,38 @@ export function glyfo(options: glyfo.Options): Plugin {
     transformIndexHtml: {
       order: 'pre',
       handler() {
-        if (resolvedConfig === undefined || resolvedConfig.command !== 'serve') {
+        const activeConfig = devConfig ?? fallbackConfig;
+        if (activeConfig === undefined || activeConfig.command !== 'serve') {
           return;
         }
         if (options.fonts.length === 0) {
           return;
         }
 
-        const devBase = Url.normalizeDevBase(resolvedConfig.base);
-        const blocks = options.fonts.map((spec) => {
-          const absPath = path.resolve(resolvedConfig!.root, spec.src);
+        const devBase = Url.normalizeDevBase(activeConfig.base);
+        const blocks: string[] = [];
+        for (const spec of options.fonts) {
+          const rangeInfo = resolveFaceUnicodeRange(spec.unicodeRange);
+          if (rangeInfo.kind === 'empty') {
+            continue;
+          }
+          const absPath = path.resolve(activeConfig.root, spec.src);
           const ext = path.extname(absPath).toLowerCase();
           const token = devTokenForPath(absPath);
           const { cssFormat } = Css.fontMimeAndFormat(absPath);
-          return Css.renderFontFace({
-            family: spec.family,
-            url: `${devBase}${DEV_FONT_PREFIX}${token}${ext}`,
-            format: cssFormat,
-            ...(spec.weight !== undefined ? { weight: spec.weight } : {}),
-            ...(spec.style !== undefined ? { style: spec.style } : {}),
-            ...(spec.display !== undefined ? { display: spec.display } : {}),
-            ...(spec.unicodeRange !== undefined ? { unicodeRange: spec.unicodeRange } : {}),
-          });
-        });
+          blocks.push(
+            renderSpecFontFace(
+              spec,
+              `${devBase}${DEV_FONT_PREFIX}${token}${ext}`,
+              cssFormat,
+              rangeInfo,
+            ),
+          );
+        }
+
+        if (blocks.length === 0) {
+          return;
+        }
 
         return [
           {
@@ -180,11 +254,13 @@ export function glyfo(options: glyfo.Options): Plugin {
 
     generateBundle: {
       order: 'post',
-      async handler(_outputOptions, bundle) {
-        if (resolvedConfig === undefined || resolvedConfig.command !== 'build') {
+      async handler(outputOptions, bundle) {
+        const env = getHookEnvironment(this);
+        const activeConfig = env?.config ?? fallbackConfig;
+        if (activeConfig === undefined || activeConfig.command !== 'build') {
           return;
         }
-        if (options.fonts.length === 0 || Boolean(resolvedConfig.build.ssr)) {
+        if (options.fonts.length === 0 || isServerEnvironment(activeConfig)) {
           return;
         }
 
@@ -204,8 +280,8 @@ export function glyfo(options: glyfo.Options): Plugin {
           this.warn(`[glyfo] ${warning}`);
         }
 
-        const assetsDir = resolvedConfig.build.assetsDir;
-        const effectiveCache = resolveCacheOption(options.cache, resolvedConfig.root);
+        const assetsDir = activeConfig.build.assetsDir;
+        const effectiveCache = resolveCacheOption(options.cache, activeConfig.root);
         const fontBytesCache = new Map<string, Uint8Array>();
         const subsetCache = new Map<string, string | null>();
         const emittedWoff2Files: string[] = [];
@@ -216,33 +292,48 @@ export function glyfo(options: glyfo.Options): Plugin {
           : 'fonts.css';
 
         for (const spec of options.fonts) {
-          const absSrc = path.resolve(resolvedConfig.root, spec.src);
+          const absSrc = path.resolve(activeConfig.root, spec.src);
+          const rangeInfo = resolveFaceUnicodeRange(spec.unicodeRange);
+          if (rangeInfo.kind === 'empty') {
+            this.warn(`[glyfo] ${spec.family}: Empty unicodeRange; skipping font face.`);
+            continue;
+          }
+
           const preserveAllFeatures =
             spec.preserveAllFeatures ?? options.preserveAllFeatures ?? false;
           const extraFeatures = mergeFeatures(options.extraFeatures, spec.extraFeatures);
           const dedupKey = JSON.stringify([
             absSrc,
-            canonicalRange(spec.unicodeRange),
+            rangeInfo.kind === 'omitted' ? null : rangeInfo.key,
             preserveAllFeatures,
             extraFeatures,
           ]);
 
           let woff2FileName = subsetCache.get(dedupKey);
           if (woff2FileName === undefined) {
-            let fontBytes = fontBytesCache.get(absSrc);
-            if (fontBytes === undefined) {
-              fontBytes = new Uint8Array(await readFile(absSrc));
-              fontBytesCache.set(absSrc, fontBytes);
-            }
+            let result: Font.subset.Result;
+            try {
+              let fontBytes = fontBytesCache.get(absSrc);
+              if (fontBytes === undefined) {
+                fontBytes = new Uint8Array(await readFile(absSrc));
+                fontBytesCache.set(absSrc, fontBytes);
+              }
 
-            const result = await Font.subset(fontBytes, {
-              codepoints: extraction.codepoints,
-              ...(spec.unicodeRange !== undefined ? { faceUnicodeRange: spec.unicodeRange } : {}),
-              format: 'woff2',
-              preserveAllFeatures,
-              extraFeatures,
-              cache: effectiveCache,
-            });
+              result = await Font.subset(fontBytes, {
+                codepoints: extraction.codepoints,
+                ...(spec.unicodeRange !== undefined ? { faceUnicodeRange: spec.unicodeRange } : {}),
+                format: 'woff2',
+                preserveAllFeatures,
+                extraFeatures,
+                cache: effectiveCache,
+              });
+            } catch (err) {
+              const message = err instanceof Error ? err.message : String(err);
+              throw new Error(
+                `[glyfo] Failed to process font "${spec.family}" (${absSrc}): ${message}`,
+                { cause: err },
+              );
+            }
 
             if (result.diagnostics.warning !== null) {
               this.warn(`[glyfo] ${spec.family}: ${result.diagnostics.warning}`);
@@ -276,21 +367,11 @@ export function glyfo(options: glyfo.Options): Plugin {
             continue;
           }
 
-          const resolvedUrl = Url.resolveBuiltAssetUrl(resolvedConfig, woff2FileName, {
+          const resolvedUrl = Url.resolveBuiltAssetUrl(activeConfig, woff2FileName, {
             hostId: cssHostPlaceholder,
             hostType: 'css',
           });
-          fontFaceBlocks.push(
-            Css.renderFontFace({
-              family: spec.family,
-              url: resolvedUrl,
-              format: 'woff2',
-              ...(spec.weight !== undefined ? { weight: spec.weight } : {}),
-              ...(spec.style !== undefined ? { style: spec.style } : {}),
-              ...(spec.display !== undefined ? { display: spec.display } : {}),
-              ...(spec.unicodeRange !== undefined ? { unicodeRange: spec.unicodeRange } : {}),
-            }),
-          );
+          fontFaceBlocks.push(renderSpecFontFace(spec, resolvedUrl, 'woff2', rangeInfo));
         }
 
         if (fontFaceBlocks.length === 0) {
@@ -316,7 +397,7 @@ export function glyfo(options: glyfo.Options): Plugin {
           if (htmlAsset.type !== 'asset') {
             continue;
           }
-          const href = Url.resolveBuiltAssetUrl(resolvedConfig, fontsCssFileName, {
+          const href = Url.resolveBuiltAssetUrl(activeConfig, fontsCssFileName, {
             hostId: htmlFileName,
             hostType: 'html',
           });
@@ -332,7 +413,10 @@ export function glyfo(options: glyfo.Options): Plugin {
         if (options.manifest === false) {
           return;
         }
-        const manifestFileName = Manifest.resolveManifestFileName(resolvedConfig.build.manifest);
+
+        syncInMemoryManifest(env, fontsCssFileName, emittedWoff2Files);
+
+        const manifestFileName = Manifest.resolveManifestFileName(activeConfig.build.manifest);
         if (manifestFileName === null) {
           return;
         }
@@ -348,24 +432,49 @@ export function glyfo(options: glyfo.Options): Plugin {
             source: JSON.stringify(patched, null, 2),
           });
         } else {
-          pendingManifestPatch = {
+          const scope: object = env ?? activeConfig;
+          const outputDir = path.resolve(
+            outputOptions.dir ?? path.resolve(activeConfig.root, activeConfig.build.outDir),
+          );
+          let byDir = pendingByScope.get(scope);
+          if (byDir === undefined) {
+            byDir = new Map();
+            pendingByScope.set(scope, byDir);
+          }
+          byDir.set(outputDir, {
             manifestFileName,
             fontsCssFileName,
             woff2FileNames: emittedWoff2Files,
-          };
+          });
         }
       },
     },
 
-    async writeBundle() {
-      if (pendingManifestPatch === null || resolvedConfig === undefined) {
+    async writeBundle(outputOptions) {
+      const env = getHookEnvironment(this);
+      const activeConfig = env?.config ?? fallbackConfig;
+      if (activeConfig === undefined) {
         return;
       }
-      const patch = pendingManifestPatch;
-      pendingManifestPatch = null;
 
-      const outDir = path.resolve(resolvedConfig.root, resolvedConfig.build.outDir);
-      const manifestPath = path.join(outDir, patch.manifestFileName);
+      const scope: object = env ?? activeConfig;
+      const byDir = pendingByScope.get(scope);
+      if (byDir === undefined) {
+        return;
+      }
+
+      const outputDir = path.resolve(
+        outputOptions.dir ?? path.resolve(activeConfig.root, activeConfig.build.outDir),
+      );
+      const patch = byDir.get(outputDir);
+      if (patch === undefined) {
+        return;
+      }
+      byDir.delete(outputDir);
+
+      syncInMemoryManifest(env, patch.fontsCssFileName, patch.woff2FileNames);
+
+      const manifestPath = path.join(outputDir, patch.manifestFileName);
       if (!existsSync(manifestPath)) {
         return;
       }

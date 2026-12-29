@@ -2,6 +2,11 @@ import path from 'node:path';
 
 import type { ResolvedConfig } from 'vite';
 
+export interface UrlConfig {
+  readonly base: string;
+  readonly experimental?: Pick<ResolvedConfig['experimental'], 'renderBuiltUrl'>;
+}
+
 export function normalizeBase(base: string | undefined): string {
   if (!base || base === '/') {
     return '/';
@@ -38,9 +43,8 @@ export function computeRelativeUrl(hostId: string, targetFileName: string): stri
   return `./${rel}`;
 }
 
-export interface UrlConfig {
-  readonly base: string;
-  readonly experimental?: Pick<ResolvedConfig['experimental'], 'renderBuiltUrl'>;
+function encodeAssetPath(assetPath: string): string {
+  return assetPath.split('/').map(encodeURIComponent).join('/');
 }
 
 export function resolveBuiltAssetUrl(
@@ -49,8 +53,10 @@ export function resolveBuiltAssetUrl(
   host: { readonly hostId: string; readonly hostType: 'html' | 'css' },
 ): string {
   const cleanAsset = assetFileName.replace(/^\/+/, '');
+  const encodedAsset = encodeAssetPath(cleanAsset);
   const renderBuiltUrl = config.experimental?.renderBuiltUrl;
 
+  let relative = config.base === '' || config.base === '.' || config.base === './';
   if (typeof renderBuiltUrl === 'function') {
     const resolved = renderBuiltUrl(cleanAsset, {
       hostId: host.hostId,
@@ -58,24 +64,28 @@ export function resolveBuiltAssetUrl(
       type: 'asset',
       ssr: false,
     });
-    if (typeof resolved === 'string') {
-      return resolved;
-    }
-    if (resolved !== undefined) {
+    if (typeof resolved === 'object' && resolved !== null) {
       if ('runtime' in resolved && resolved.runtime) {
         throw new Error(
           `Unsupported renderBuiltUrl runtime expression for static font asset: ${cleanAsset}`,
         );
       }
-      if ('relative' in resolved && resolved.relative) {
-        return computeRelativeUrl(host.hostId, cleanAsset);
+      if ('relative' in resolved && typeof resolved.relative === 'boolean') {
+        relative = resolved.relative;
       }
+    } else if (typeof resolved === 'string' && resolved.length > 0) {
+      return resolved;
     }
   }
 
-  const base = config.base;
-  if (base === '' || base === '.' || base === './') {
-    return computeRelativeUrl(host.hostId, cleanAsset);
+  if (relative) {
+    return computeRelativeUrl(host.hostId, encodedAsset);
   }
-  return `${normalizeBase(base)}${cleanAsset}`;
+  if (config.base === '') {
+    return encodedAsset;
+  }
+  if (config.base === '.' || config.base === './') {
+    return `./${encodedAsset}`;
+  }
+  return `${normalizeBase(config.base)}${encodedAsset}`;
 }

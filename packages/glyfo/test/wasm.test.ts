@@ -214,20 +214,22 @@ describe('WASM integration', () => {
     const customFeatures = await Font.subset(SYNTHETIC_WOFF2, {
       codepoints: [0xac00],
       preserveAllFeatures: false,
-      extraFeatures: ['ss02'],
+      extraFeatures: ['ss02', 'liga', 'ss02'],
     });
     expect(customFeatures.bytes.byteLength).toBeGreaterThan(0);
 
-    await expect(
-      Font.subset(SYNTHETIC_WOFF2, { codepoints: [], extraFeatures: ['bad'] }),
-    ).rejects.toThrow(/Invalid OpenType feature tag/);
+    for (const badTag of ['bad', 'toolong', 'a\nb ', '한글AB']) {
+      await expect(
+        Font.subset(SYNTHETIC_WOFF2, { codepoints: [], extraFeatures: [badTag] }),
+      ).rejects.toThrow(/Invalid OpenType feature tag/);
+    }
 
-    for (const bad of [-1, 1.5, 0xd800, 0x110000, Number.NaN]) {
+    for (const bad of [-1, 1.5, 0xd800, 0xdfff, 0x110000, Number.NaN]) {
       await expect(Font.subset(SYNTHETIC_WOFF2, { codepoints: [bad] })).rejects.toThrow(RangeError);
     }
   });
 
-  it('caches subsets on disk and self-heals corrupted entries', async () => {
+  it('caches subsets on disk, invalidates on option changes, and self-heals corrupted entries', async () => {
     const cacheDir = await makeTempDir();
 
     const cold = await Font.subset(SYNTHETIC_WOFF2, {
@@ -245,6 +247,34 @@ describe('WASM integration', () => {
     expect(warm.cacheKey).toBe(cold.cacheKey);
     expect(warm.bytes).toEqual(cold.bytes);
     expect(warm.diagnostics).toEqual(cold.diagnostics);
+
+    const diffCps = await Font.subset(SYNTHETIC_WOFF2, {
+      codepoints: [0x0041],
+      cache: { dir: cacheDir, version: 'v1' },
+    });
+    expect(diffCps.fromCache).toBe(false);
+    expect(diffCps.cacheKey).not.toBe(cold.cacheKey);
+
+    const diffFormat = await Font.subset(SYNTHETIC_WOFF2, {
+      codepoints: [0x0041, 0xac00],
+      format: 'sfnt',
+      cache: { dir: cacheDir, version: 'v1' },
+    });
+    expect(diffFormat.fromCache).toBe(false);
+    expect(diffFormat.cacheKey).not.toBe(cold.cacheKey);
+
+    const diffFeatures = await Font.subset(SYNTHETIC_WOFF2, {
+      codepoints: [0x0041, 0xac00],
+      preserveAllFeatures: true,
+      cache: { dir: cacheDir, version: 'v1' },
+    });
+    expect(diffFeatures.fromCache).toBe(false);
+
+    const diffVersion = await Font.subset(SYNTHETIC_WOFF2, {
+      codepoints: [0x0041, 0xac00],
+      cache: { dir: cacheDir, version: 'v2' },
+    });
+    expect(diffVersion.fromCache).toBe(false);
 
     // Corrupt cached file and verify transparent rebuild + subsequent cache hit.
     await writeFile(path.join(cacheDir, `${cold.cacheKey}.glyfo`), Buffer.from('corrupt'));

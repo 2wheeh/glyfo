@@ -84,5 +84,52 @@ describe('Vite URL helpers', () => {
         { hostId: 'assets/fonts.css', hostType: 'css' },
       ),
     ).toThrow(/runtime expression/i);
+
+    // Explicit relative: false honors base directly instead of host-relative paths.
+    expect(
+      resolveBuiltAssetUrl(
+        {
+          base: './',
+          experimental: {
+            renderBuiltUrl: () => ({ relative: false }),
+          },
+        },
+        'assets/font.woff2',
+        { hostId: 'nested/page.html', hostType: 'html' },
+      ),
+    ).toBe('./assets/font.woff2');
+    expect(
+      resolveBuiltAssetUrl(
+        {
+          base: './',
+          experimental: {
+            renderBuiltUrl: () => ({ relative: false }),
+          },
+        },
+        'assets/font.woff2',
+        { hostId: 'assets/fonts.css', hostType: 'css' },
+      ),
+    ).toBe('./assets/font.woff2');
+    expect(
+      resolveBuiltAssetUrl(
+        {
+          base: '',
+          experimental: {
+            renderBuiltUrl: () => ({ relative: false }),
+          },
+        },
+        'assets/font.woff2',
+        { hostId: 'nested/page.html', hostType: 'html' },
+      ),
+    ).toBe('assets/font.woff2');
+  });
+
+  it('encodes unsafe asset filename characters in fallback URLs', () => {
+    expect(
+      resolveBuiltAssetUrl({ base: '/subpath/' }, 'assets/My "Font" #1.woff2', {
+        hostId: 'assets/fonts.css',
+        hostType: 'css',
+      }),
+    ).toBe('/subpath/assets/My%20%22Font%22%20%231.woff2');
   });
 });
