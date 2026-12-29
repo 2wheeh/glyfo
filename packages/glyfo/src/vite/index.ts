@@ -5,10 +5,16 @@ import path from 'node:path';
 
 import type { Plugin, ResolvedConfig } from 'vite';
 
+import * as Chunking from '../core/Chunking.ts';
 import * as Codepoints from '../core/Codepoints.ts';
 import type * as Font from '../core/Font.ts';
 import * as UnicodeRange from '../core/UnicodeRange.ts';
-import { SubsetExecutor, type SubsetJob } from '../internal/SubsetExecutor.ts';
+import * as RangeIntervals from '../internal/RangeIntervals.ts';
+import {
+  attachApplicableVariationSelectors,
+  SubsetExecutor,
+  type SubsetJob,
+} from '../internal/SubsetExecutor.ts';
 import * as Css from './Css.ts';
 import * as Html from './Html.ts';
 import * as Manifest from './Manifest.ts';
@@ -31,10 +37,26 @@ interface DevFontEntry {
   readonly contentType: string;
 }
 
+type EmittedFontRole = 'single' | 'critical' | 'lazy';
+
+type EmitPlanEntry =
+  | { readonly kind: 'warning'; readonly message: string }
+  | {
+      readonly kind: 'emit';
+      readonly faceIndex: number;
+      readonly spec: glyfo.FontFace;
+      readonly absSrc: string;
+      readonly role: EmittedFontRole;
+      readonly chunkId?: string;
+      readonly cssUnicodeRange?: string;
+      readonly jobIndex: number;
+    };
+
 interface BuiltFace {
   readonly spec: glyfo.FontFace;
-  readonly rangeInfo: ResolvedFaceRange;
+  readonly cssUnicodeRange?: string;
   readonly woff2FileName: string;
+  readonly role: EmittedFontRole;
   readonly preload: boolean;
 }
 
@@ -76,8 +98,8 @@ function resolveFaceUnicodeRange(range: UnicodeRange.Input | undefined): Resolve
   if (range === undefined) {
     return { kind: 'omitted' };
   }
-  const parsed = UnicodeRange.parse(range);
-  if (parsed.length === 0) {
+  const intervals = RangeIntervals.parse(range);
+  if (intervals.length === 0) {
     return { kind: 'empty' };
   }
   return {
@@ -183,7 +205,7 @@ function renderSpecFontFace(
   spec: glyfo.FontFace,
   url: string,
   format: Css.Format,
-  rangeInfo: ResolvedFaceRange,
+  unicodeRange: string | undefined,
 ): string {
   return Css.fontFace({
     family: spec.family,
@@ -192,8 +214,68 @@ function renderSpecFontFace(
     ...(spec.weight !== undefined ? { weight: spec.weight } : {}),
     ...(spec.style !== undefined ? { style: spec.style } : {}),
     ...(spec.display !== undefined ? { display: spec.display } : {}),
-    ...(rangeInfo.kind === 'active' ? { unicodeRange: rangeInfo.css } : {}),
+    ...(unicodeRange !== undefined ? { unicodeRange } : {}),
   });
+}
+
+function wrapFaceError(spec: glyfo.FontFace, absSrc: string, err: unknown): Error {
+  const message = err instanceof Error ? err.message : String(err);
+  return new Error(`[glyfo] Failed to process font "${spec.family}" (${absSrc}): ${message}`, {
+    cause: err,
+  });
+}
+
+interface NormalizedSplitOptions {
+  readonly profile: Chunking.ProfileInput;
+  readonly critical: boolean;
+}
+
+function resolveAndValidateSplitOption(
+  pluginSplit: glyfo.SplitOptions | undefined,
+  faceSplit: glyfo.SplitOptions | undefined,
+): NormalizedSplitOptions | null {
+  const effective: unknown = faceSplit !== undefined ? faceSplit : pluginSplit;
+  if (effective === undefined || effective === false) {
+    return null;
+  }
+  if (typeof effective === 'string') {
+    Chunking.resolveProfile(effective as Chunking.BuiltinProfile);
+    return {
+      profile: effective as Chunking.BuiltinProfile,
+      critical: true,
+    };
+  }
+  if (typeof effective !== 'object' || effective === null || Array.isArray(effective)) {
+    const described = Array.isArray(effective) ? 'array' : typeof effective;
+    throw new Error(
+      `Invalid split option: expected false, a built-in profile name ("ko" | "unicode"), or a { profile, critical? } object, received ${described}.`,
+    );
+  }
+  const candidate = effective as Record<string, unknown>;
+  if ('mode' in candidate) {
+    throw new Error(
+      'Invalid split option: `mode` is not supported; use `critical: true` (default) or `critical: false` instead.',
+    );
+  }
+  if (!Object.hasOwn(candidate, 'profile') || candidate['profile'] === undefined) {
+    if ('tiers' in candidate) {
+      throw new Error(
+        'Invalid split option: wrap custom Chunking.Profile objects as `{ profile: customProfile }`.',
+      );
+    }
+    throw new Error('Invalid split option: `profile` is required.');
+  }
+  Chunking.resolveProfile(candidate['profile'] as Chunking.ProfileInput);
+  const critical = candidate['critical'];
+  if (critical !== undefined && typeof critical !== 'boolean') {
+    throw new Error(
+      `Invalid split option: \`critical\` must be a boolean, received ${typeof critical}.`,
+    );
+  }
+  return {
+    profile: candidate['profile'] as Chunking.ProfileInput,
+    critical: critical ?? true,
+  };
 }
 
 function renderExternalFontCss(
@@ -220,7 +302,7 @@ function renderExternalFontCss(
       cssUrlsByFileName.set(face.woff2FileName, urls);
     }
     urls.add(cssUrl);
-    fontFaceBlocks.push(renderSpecFontFace(face.spec, cssUrl, 'woff2', face.rangeInfo));
+    fontFaceBlocks.push(renderSpecFontFace(face.spec, cssUrl, 'woff2', face.cssUnicodeRange));
   }
 
   const source = `${fontFaceBlocks.join('\n\n')}\n`;
@@ -411,7 +493,7 @@ export function glyfo(options: glyfo.Options): Plugin {
               spec,
               `${devBase}${DEV_FONT_PREFIX}${token}${ext}`,
               format,
-              rangeInfo,
+              rangeInfo.kind === 'active' ? rangeInfo.css : undefined,
             ),
           );
         }
@@ -442,6 +524,40 @@ export function glyfo(options: glyfo.Options): Plugin {
 
         const scope: object = env ?? activeConfig;
         try {
+          const validatedFaces: {
+            readonly faceIndex: number;
+            readonly spec: glyfo.FontFace;
+            readonly absSrc: string;
+            readonly rangeInfo: ResolvedFaceRange;
+            readonly split: NormalizedSplitOptions | null;
+            readonly preserveAllFeatures: boolean;
+            readonly extraFeatures: readonly string[];
+          }[] = [];
+
+          for (let faceIndex = 0; faceIndex < options.fonts.length; faceIndex += 1) {
+            const spec = options.fonts[faceIndex] as glyfo.FontFace;
+            Css.validateDescriptors(spec);
+            const absSrc = path.resolve(activeConfig.root, spec.src);
+            try {
+              const rangeInfo = resolveFaceUnicodeRange(spec.unicodeRange);
+              const split = resolveAndValidateSplitOption(options.split, spec.split);
+              const preserveAllFeatures =
+                spec.preserveAllFeatures ?? options.preserveAllFeatures ?? false;
+              const extraFeatures = mergeFeatures(options.extraFeatures, spec.extraFeatures);
+              validatedFaces.push({
+                faceIndex,
+                spec,
+                absSrc,
+                rangeInfo,
+                split,
+                preserveAllFeatures,
+                extraFeatures,
+              });
+            } catch (err) {
+              throw wrapFaceError(spec, absSrc, err);
+            }
+          }
+
           const outputDir = resolveOutputDir(activeConfig, outputOptions);
           let stateByDir = buildStateByScope.get(scope);
           if (stateByDir === undefined) {
@@ -480,91 +596,146 @@ export function glyfo(options: glyfo.Options): Plugin {
             dirState.deferredFallbackFaceKeys.clear();
           }
 
-          const sources: Codepoints.Source[] = [];
-          for (const [fileName, item] of Object.entries(bundle)) {
-            sources.push({
-              fileName,
-              content: item.type === 'chunk' ? item.code : item.source,
-            });
-          }
+          const needsBundleExtraction = validatedFaces.some(
+            (face) =>
+              face.rangeInfo.kind !== 'empty' && (face.split === null || face.split.critical),
+          );
 
-          const extraction = Codepoints.extract(sources, {
-            ...(options.extraChars !== undefined ? { extraChars: options.extraChars } : {}),
-            ...(options.unicodeRanges !== undefined
-              ? { unicodeRanges: options.unicodeRanges }
-              : {}),
-          });
-          for (const warning of extraction.warnings) {
-            this.warn(`[glyfo] ${warning}`);
+          let extractedCodepoints: readonly number[] = [];
+          if (needsBundleExtraction) {
+            const sources: Codepoints.Source[] = [];
+            for (const [fileName, item] of Object.entries(bundle)) {
+              sources.push({
+                fileName,
+                content: item.type === 'chunk' ? item.code : item.source,
+              });
+            }
+
+            const extraction = Codepoints.extract(sources, {
+              ...(options.extraChars !== undefined ? { extraChars: options.extraChars } : {}),
+              ...(options.unicodeRanges !== undefined
+                ? { unicodeRanges: options.unicodeRanges }
+                : {}),
+            });
+            for (const warning of extraction.warnings) {
+              this.warn(`[glyfo] ${warning}`);
+            }
+            extractedCodepoints = extraction.codepoints;
           }
 
           const assetsDir = activeConfig.build.assetsDir;
           const effectiveCache = resolveCacheOption(options.cache, activeConfig.root);
+          const executor = getOrCreateScopeExecutor(scope, effectiveCache);
+
+          const planEntries: EmitPlanEntry[] = [];
+          const jobs: SubsetJob[] = [];
+
+          for (const face of validatedFaces) {
+            if (face.rangeInfo.kind === 'empty') {
+              planEntries.push({
+                kind: 'warning',
+                message: `[glyfo] ${face.spec.family}: Empty unicodeRange; skipping font face.`,
+              });
+              continue;
+            }
+
+            if (face.split === null) {
+              const jobIndex = jobs.length;
+              jobs.push({
+                absPath: face.absSrc,
+                codepoints: extractedCodepoints,
+                ...(face.spec.unicodeRange !== undefined
+                  ? { faceUnicodeRange: face.spec.unicodeRange }
+                  : {}),
+                format: 'woff2',
+                preserveAllFeatures: face.preserveAllFeatures,
+                extraFeatures: face.extraFeatures,
+                wrapError: (err) => wrapFaceError(face.spec, face.absSrc, err),
+              });
+              planEntries.push({
+                kind: 'emit',
+                faceIndex: face.faceIndex,
+                spec: face.spec,
+                absSrc: face.absSrc,
+                role: 'single',
+                ...(face.rangeInfo.kind === 'active'
+                  ? { cssUnicodeRange: face.rangeInfo.css }
+                  : {}),
+                jobIndex,
+              });
+              continue;
+            }
+
+            let plan: Chunking.Plan;
+            let coverage: Awaited<ReturnType<SubsetExecutor['getCoverage']>>;
+            try {
+              coverage = await executor.getCoverage(face.absSrc);
+              plan = Chunking.plan({
+                mappedCodepoints: coverage.mappedCodepoints,
+                profile: face.split.profile,
+                ...(face.split.critical ? { criticalCodepoints: extractedCodepoints } : {}),
+                ...(face.spec.unicodeRange !== undefined
+                  ? { faceUnicodeRange: face.spec.unicodeRange }
+                  : {}),
+              });
+            } catch (err) {
+              throw wrapFaceError(face.spec, face.absSrc, err);
+            }
+
+            if (plan.chunks.length === 0) {
+              planEntries.push({
+                kind: 'warning',
+                message: `[glyfo] ${face.spec.family}: Empty split coverage; skipping font face.`,
+              });
+              continue;
+            }
+
+            if (plan.criticalConsumedAll) {
+              planEntries.push({
+                kind: 'warning',
+                message: `[glyfo] ${face.spec.family}: Critical subset consumed the entire eligible face; consider narrowing extraChars/unicodeRanges or setting split: { profile, critical: false }.`,
+              });
+            }
+
+            for (const chunk of plan.chunks) {
+              const binaryCodepoints = attachApplicableVariationSelectors(
+                coverage,
+                chunk.binaryCodepoints,
+              );
+              const cssUnicodeRange = UnicodeRange.format(chunk.cssCodepoints);
+              const jobIndex = jobs.length;
+              jobs.push({
+                absPath: face.absSrc,
+                codepoints: binaryCodepoints,
+                format: 'woff2',
+                preserveAllFeatures: face.preserveAllFeatures,
+                extraFeatures: face.extraFeatures,
+                wrapError: (err) => wrapFaceError(face.spec, face.absSrc, err),
+              });
+              planEntries.push({
+                kind: 'emit',
+                faceIndex: face.faceIndex,
+                spec: face.spec,
+                absSrc: face.absSrc,
+                role: chunk.role,
+                chunkId: chunk.id,
+                cssUnicodeRange,
+                jobIndex,
+              });
+            }
+          }
+
+          const results = await executor.runBatch(jobs);
+
           const builtFaces: BuiltFace[] = [];
           const emittedInOutputSet = new Set<string>();
           const cssHostPlaceholder = assetsDir
             ? path.posix.join(assetsDir, 'fonts.css')
             : 'fonts.css';
 
-          type FacePlanEntry =
-            | { readonly kind: 'skipped'; readonly warning: string }
-            | {
-                readonly kind: 'active';
-                readonly spec: glyfo.FontFace;
-                readonly absSrc: string;
-                readonly rangeInfo: ResolvedFaceRange;
-                readonly jobIndex: number;
-              };
-
-          const planEntries: FacePlanEntry[] = [];
-          const jobs: SubsetJob[] = [];
-
-          for (const spec of options.fonts) {
-            Css.validateDescriptors(spec);
-            const absSrc = path.resolve(activeConfig.root, spec.src);
-            const rangeInfo = resolveFaceUnicodeRange(spec.unicodeRange);
-            if (rangeInfo.kind === 'empty') {
-              planEntries.push({
-                kind: 'skipped',
-                warning: `[glyfo] ${spec.family}: Empty unicodeRange; skipping font face.`,
-              });
-              continue;
-            }
-
-            const preserveAllFeatures =
-              spec.preserveAllFeatures ?? options.preserveAllFeatures ?? false;
-            const extraFeatures = mergeFeatures(options.extraFeatures, spec.extraFeatures);
-            const jobIndex = jobs.length;
-            jobs.push({
-              absPath: absSrc,
-              codepoints: extraction.codepoints,
-              ...(spec.unicodeRange !== undefined ? { faceUnicodeRange: spec.unicodeRange } : {}),
-              format: 'woff2',
-              preserveAllFeatures,
-              extraFeatures,
-              wrapError: (err) => {
-                const message = err instanceof Error ? err.message : String(err);
-                return new Error(
-                  `[glyfo] Failed to process font "${spec.family}" (${absSrc}): ${message}`,
-                  { cause: err },
-                );
-              },
-            });
-            planEntries.push({
-              kind: 'active',
-              spec,
-              absSrc,
-              rangeInfo,
-              jobIndex,
-            });
-          }
-
-          const executor = getOrCreateScopeExecutor(scope, effectiveCache);
-          const results = await executor.runBatch(jobs);
-
           for (const entry of planEntries) {
-            if (entry.kind === 'skipped') {
-              this.warn(entry.warning);
+            if (entry.kind === 'warning') {
+              this.warn(entry.message);
               continue;
             }
 
@@ -602,12 +773,15 @@ export function glyfo(options: glyfo.Options): Plugin {
               dirState.emittedWoff2Files.push(woff2FileName);
             }
 
-            const preload = entry.spec.preload ?? options.preload ?? false;
+            const wantsPreload = entry.spec.preload ?? options.preload ?? false;
             builtFaces.push({
               spec: entry.spec,
-              rangeInfo: entry.rangeInfo,
+              ...(entry.cssUnicodeRange !== undefined
+                ? { cssUnicodeRange: entry.cssUnicodeRange }
+                : {}),
               woff2FileName,
-              preload,
+              role: entry.role,
+              preload: wantsPreload && entry.role !== 'lazy',
             });
           }
 
@@ -668,7 +842,7 @@ export function glyfo(options: glyfo.Options): Plugin {
                 face.spec.weight ?? null,
                 face.spec.style ?? null,
                 face.spec.display ?? null,
-                face.rangeInfo.kind === 'active' ? face.rangeInfo.css : null,
+                face.cssUnicodeRange ?? null,
                 face.woff2FileName,
               ]);
               if (!dirState.deferredFallbackFaceKeys.has(key)) {
@@ -738,7 +912,7 @@ export function glyfo(options: glyfo.Options): Plugin {
                   face.spec,
                   urlByFileName.get(face.woff2FileName) as string,
                   'woff2',
-                  face.rangeInfo,
+                  face.cssUnicodeRange,
                 ),
               );
               const updatedHtml = Html.injectHead(asUtf8(htmlAsset.source), {
@@ -949,6 +1123,15 @@ export function glyfo(options: glyfo.Options): Plugin {
 }
 
 export declare namespace glyfo {
+  export type SplitOptions =
+    | false
+    | Chunking.BuiltinProfile
+    | {
+        readonly profile: Chunking.ProfileInput;
+        /** Extract a bundle-derived critical subset. Defaults to true. */
+        readonly critical?: boolean;
+      };
+
   export interface FontFace {
     readonly family: string;
     readonly src: string;
@@ -959,6 +1142,7 @@ export declare namespace glyfo {
     readonly preserveAllFeatures?: boolean;
     readonly extraFeatures?: readonly string[];
     readonly preload?: boolean;
+    readonly split?: SplitOptions;
   }
 
   export interface Options {
@@ -971,5 +1155,6 @@ export declare namespace glyfo {
     readonly inlineCss?: boolean;
     readonly cache?: boolean | Font.CacheOptions;
     readonly manifest?: boolean;
+    readonly split?: SplitOptions;
   }
 }

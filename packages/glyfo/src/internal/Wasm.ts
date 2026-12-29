@@ -15,6 +15,7 @@ interface RawSubsetOutput {
 export interface RawSession {
   input_format(): string;
   mapped_codepoints(): Uint32Array;
+  variation_mappings(): Uint32Array;
   metadata_json(): string;
   glyph_advances_json(codepoints: Uint32Array): string;
   subset(codepoints: Uint32Array, options_json?: string | null): RawSubsetOutput;

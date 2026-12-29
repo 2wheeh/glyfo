@@ -65,6 +65,17 @@ impl FontSession {
         self.inner.mapped_codepoints()
     }
 
+    /// Lists all valid `(base, variation_selector)` mappings flattened as `[base0, sel0, ...]`.
+    pub fn variation_mappings(&self) -> Result<Vec<u32>, JsError> {
+        let pairs = self.inner.variation_mappings()?;
+        let mut flat = Vec::with_capacity(pairs.len() * 2);
+        for (base, selector) in pairs {
+            flat.push(base);
+            flat.push(selector);
+        }
+        Ok(flat)
+    }
+
     /// Extracts minimal OpenType metadata as JSON.
     pub fn metadata_json(&self) -> Result<String, JsError> {
         let metadata = self.inner.metadata()?;

@@ -2,6 +2,15 @@ export function isSurrogate(cp: number): boolean {
   return cp >= 0xd800 && cp <= 0xdfff;
 }
 
+export function isVariationSelector(cp: number): boolean {
+  return (
+    (cp >= 0xfe00 && cp <= 0xfe0f) ||
+    (cp >= 0xe0100 && cp <= 0xe01ef) ||
+    (cp >= 0x180b && cp <= 0x180d) ||
+    cp === 0x180f
+  );
+}
+
 export function isRenderable(cp: number): boolean {
   if (!Number.isInteger(cp)) {
     return false;

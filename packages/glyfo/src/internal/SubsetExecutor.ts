@@ -5,9 +5,16 @@ import * as Font from '../core/Font.ts';
 import type * as UnicodeRange from '../core/UnicodeRange.ts';
 import * as Cache from './Cache.ts';
 import * as Policy from './Policy.ts';
+import * as Scalar from './Scalar.ts';
 import * as SessionAccess from './SessionAccess.ts';
 
 export const DEFAULT_CONCURRENCY = Math.max(1, Math.min(4, availableParallelism()));
+
+export interface FontCoverage {
+  readonly mappedCodepoints: Uint32Array;
+  readonly variationMappings: Uint32Array;
+  readonly selectorsByBase: ReadonlyMap<number, readonly number[]>;
+}
 
 export interface SubsetJob {
   readonly absPath: string;
@@ -26,12 +33,15 @@ export interface ExecutorOptions {
   readonly concurrency?: number;
   readonly readFontBytes?: (absPath: string) => Promise<Uint8Array>;
   readonly openSession?: (fontBytes: Uint8Array, absPath: string) => Promise<Font.Session>;
+  readonly readVariationMappings?: (session: Font.Session) => Uint32Array;
 }
 
 export interface ExecutorStats {
   readonly sessionsOpened: number;
   readonly cacheHits: number;
   readonly cacheMisses: number;
+  readonly coverageCacheHits: number;
+  readonly coverageCacheMisses: number;
   readonly deduplicatedRequests: number;
 }
 
@@ -39,6 +49,7 @@ interface SourceState {
   bytesPromise?: Promise<Uint8Array>;
   digestPromise?: Promise<string>;
   sessionPromise?: Promise<Font.Session>;
+  coveragePromise?: Promise<FontCoverage>;
 }
 
 interface PhysicalTask {
@@ -61,6 +72,59 @@ interface PreparedJob {
   readonly excludedByFaceRangeCount: number;
 }
 
+function buildSelectorsByBase(variationMappings: Uint32Array): Map<number, number[]> {
+  const map = new Map<number, number[]>();
+  for (let i = 0; i + 1 < variationMappings.length; i += 2) {
+    const base = variationMappings[i] as number;
+    const selector = variationMappings[i + 1] as number;
+    if (!Scalar.isVariationSelector(selector)) {
+      continue;
+    }
+    let list = map.get(base);
+    if (list === undefined) {
+      list = [selector];
+      map.set(base, list);
+    } else if (!list.includes(selector)) {
+      list.push(selector);
+    }
+  }
+  return map;
+}
+
+function buildCoverage(data: Cache.CoverageData): FontCoverage {
+  return {
+    mappedCodepoints: data.mappedCodepoints,
+    variationMappings: data.variationMappings,
+    selectorsByBase: buildSelectorsByBase(data.variationMappings),
+  };
+}
+
+/**
+ * Appends all valid variation selectors applicable to `baseCodepoints` so binary subsets preserve
+ * `cmap` format 14/15 mappings for every base they own, without advertising selectors in CSS.
+ */
+export function attachApplicableVariationSelectors(
+  coverage: FontCoverage,
+  baseCodepoints: readonly number[],
+): readonly number[] {
+  if (coverage.selectorsByBase.size === 0 || baseCodepoints.length === 0) {
+    return baseCodepoints;
+  }
+  const selectors = new Set<number>();
+  for (const base of baseCodepoints) {
+    const applicable = coverage.selectorsByBase.get(base);
+    if (applicable !== undefined) {
+      for (const sel of applicable) {
+        selectors.add(sel);
+      }
+    }
+  }
+  if (selectors.size === 0) {
+    return baseCodepoints;
+  }
+  return [...baseCodepoints, ...Array.from(selectors).sort((a, b) => a - b)];
+}
+
 function buildPhysicalKey(
   absPath: string,
   effectiveCodepoints: readonly number[],
@@ -72,12 +136,17 @@ function buildPhysicalKey(
   return JSON.stringify([absPath, cpSegment, format, preserveAllFeatures, extraFeatures]);
 }
 
+function defaultReadVariationMappings(session: Font.Session): Uint32Array {
+  return SessionAccess.getRawSession(session).variation_mappings();
+}
+
 export class SubsetExecutor {
   readonly #cacheDir: string | null;
   readonly #cacheVersion: string | undefined;
   readonly #concurrency: number;
   readonly #readFontBytes: (absPath: string) => Promise<Uint8Array>;
   readonly #openSession: (fontBytes: Uint8Array, absPath: string) => Promise<Font.Session>;
+  readonly #readVariationMappings: (session: Font.Session) => Uint32Array;
   readonly #sources = new Map<string, SourceState>();
   readonly #completedPhysical = new Map<string, Font.subset.Result>();
   readonly #activeOperations = new Set<Promise<unknown>>();
@@ -86,6 +155,8 @@ export class SubsetExecutor {
   #sessionsOpened = 0;
   #cacheHits = 0;
   #cacheMisses = 0;
+  #coverageCacheHits = 0;
+  #coverageCacheMisses = 0;
   #deduplicatedRequests = 0;
 
   constructor(options: ExecutorOptions = {}) {
@@ -107,6 +178,7 @@ export class SubsetExecutor {
     this.#readFontBytes =
       options.readFontBytes ?? (async (absPath) => new Uint8Array(await readFile(absPath)));
     this.#openSession = options.openSession ?? ((bytes) => Font.open(bytes));
+    this.#readVariationMappings = options.readVariationMappings ?? defaultReadVariationMappings;
   }
 
   get stats(): ExecutorStats {
@@ -114,6 +186,8 @@ export class SubsetExecutor {
       sessionsOpened: this.#sessionsOpened,
       cacheHits: this.#cacheHits,
       cacheMisses: this.#cacheMisses,
+      coverageCacheHits: this.#coverageCacheHits,
+      coverageCacheMisses: this.#coverageCacheMisses,
       deduplicatedRequests: this.#deduplicatedRequests,
     };
   }
@@ -186,6 +260,44 @@ export class SubsetExecutor {
       });
     }
     return state.sessionPromise;
+  }
+
+  getCoverage(absPath: string): Promise<FontCoverage> {
+    this.#assertAlive();
+    const state = this.#getSource(absPath);
+    if (state.coveragePromise === undefined) {
+      state.coveragePromise = this.#trackOperation(this.#loadCoverage(absPath));
+    }
+    return state.coveragePromise;
+  }
+
+  async #loadCoverage(absPath: string): Promise<FontCoverage> {
+    let coverageKey: string | null = null;
+    if (this.#cacheDir !== null) {
+      const fontDigest = await this.getDigest(absPath);
+      this.#assertAlive();
+      coverageKey = Cache.computeCoverageKey(fontDigest, this.#cacheVersion);
+      const cached = await Cache.readCoverage(this.#cacheDir, coverageKey);
+      if (cached.status === 'hit') {
+        this.#coverageCacheHits += 1;
+        return buildCoverage(cached.coverage);
+      }
+      this.#assertAlive();
+    }
+
+    this.#coverageCacheMisses += 1;
+    const session = await this.openSession(absPath);
+    this.#assertAlive();
+    const data: Cache.CoverageData = {
+      mappedCodepoints: session.mappedCodepoints(),
+      variationMappings: this.#readVariationMappings(session),
+    };
+
+    if (this.#cacheDir !== null && coverageKey !== null) {
+      await Cache.writeCoverage(this.#cacheDir, coverageKey, data);
+    }
+
+    return buildCoverage(data);
   }
 
   runBatch(jobs: readonly SubsetJob[]): Promise<Font.subset.Result[]> {

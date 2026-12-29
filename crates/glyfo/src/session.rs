@@ -6,7 +6,10 @@ use read_fonts::{
 use skrifa::MetadataProvider;
 
 use crate::{
-    cmap::{CmapCoverage, is_valid_variation_mapping, validate_and_extract_cmap},
+    cmap::{
+        CmapCoverage, extract_variation_mappings, is_valid_variation_mapping,
+        validate_and_extract_cmap,
+    },
     decode::{InputFormat, normalize_to_sfnt},
     error::{GlyfoError, Result},
     metadata::{FontMetadata, GlyphAdvance, extract_metadata, measure_glyph_advances},
@@ -135,6 +138,12 @@ impl FontSession {
     /// Lists all nominally mapped Unicode codepoints in ascending order.
     pub fn mapped_codepoints(&self) -> Vec<u32> {
         self.coverage.mapped.iter().collect()
+    }
+
+    /// Lists all valid `(base_codepoint, variation_selector)` mappings in ascending order.
+    pub fn variation_mappings(&self) -> Result<Vec<(u32, u32)>> {
+        let font = self.font_ref()?;
+        extract_variation_mappings(&font, self.font_num_glyphs, &self.coverage)
     }
 
     /// Extracts minimal OpenType metadata for this font face.

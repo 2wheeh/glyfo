@@ -5,7 +5,8 @@ mod common;
 
 use common::{
     SYNTHETIC_WOFF2, synthetic_ttf, synthetic_ttf_with_corrupt_preferred_name,
-    synthetic_ttf_with_custom_names, synthetic_ttf_with_duplicate_corrupt_name_key_fvar,
+    synthetic_ttf_with_custom_names, synthetic_ttf_with_custom_uvs_selector,
+    synthetic_ttf_with_duplicate_corrupt_name_key_fvar,
     synthetic_ttf_with_duplicate_name_keys_fvar, synthetic_ttf_with_duplicate_uvs_subtables,
     synthetic_ttf_with_format1_and_opaque_mac_japanese,
     synthetic_ttf_with_format1_ko_and_windows_ucs4_ko, synthetic_ttf_with_format1_lang_tag_names,
@@ -352,6 +353,11 @@ fn preserves_unicode_variation_sequences_and_flags_inapplicable_selectors() {
     assert_eq!(result.diagnostics.missing_count, 0);
     assert!(result.diagnostics.warning.is_none());
 
+    assert_eq!(
+        session.variation_mappings().unwrap(),
+        vec![(0x0041_u32, 0x0000_FE00_u32)]
+    );
+
     let out_font = FontRef::new(result.sfnt_bytes.as_deref().unwrap()).unwrap();
     let out_cmap = out_font.cmap().unwrap();
     let (_, uvs) = out_cmap.uvs_subtable().expect("expected cmap format 14");
@@ -381,6 +387,7 @@ fn preserves_unicode_variation_sequences_and_flags_inapplicable_selectors() {
     // with reopening the emitted subset.
     let oob_uvs_bytes = synthetic_ttf_with_oob_uvs_gid();
     let oob_uvs_session = FontSession::new(&oob_uvs_bytes).unwrap();
+    assert_eq!(oob_uvs_session.variation_mappings().unwrap(), Vec::new());
     let oob_res = oob_uvs_session
         .subset(&[0x0041, 0x0000_FE00], &opts)
         .unwrap();
@@ -400,10 +407,12 @@ fn preserves_unicode_variation_sequences_and_flags_inapplicable_selectors() {
 
     // Format 15 (24-bit non-default UVS) roundtrip parity.
     let fmt15_bytes = synthetic_ttf_with_format15_uvs();
-    let fmt15_res = FontSession::new(&fmt15_bytes)
-        .unwrap()
-        .subset(&[0x0041, 0x0000_FE00], &opts)
-        .unwrap();
+    let fmt15_session = FontSession::new(&fmt15_bytes).unwrap();
+    assert_eq!(
+        fmt15_session.variation_mappings().unwrap(),
+        vec![(0x0041_u32, 0x0000_FE00_u32)]
+    );
+    let fmt15_res = fmt15_session.subset(&[0x0041, 0x0000_FE00], &opts).unwrap();
     assert_eq!(fmt15_res.diagnostics.matched_count, 2);
     assert_eq!(fmt15_res.diagnostics.missing_count, 0);
     let fmt15_out = FontRef::new(fmt15_res.sfnt_bytes.as_deref().unwrap()).unwrap();
@@ -413,6 +422,21 @@ fn preserves_unicode_variation_sequences_and_flags_inapplicable_selectors() {
     assert_eq!(
         fmt15_uvs.map_variant(0x0041_u32, 0x0000_FE00_u32),
         Some(MapVariant::Variant(GlyphId::new(2)))
+    );
+
+    // Malformed non-variation-selector values in format 14 records must be ignored,
+    // while valid supplementary Ideographic Variation Selectors (U+E0100..U+E01EF) are extracted.
+    for invalid_selector in [0x0011_0000_u32, 0x0000_0042_u32, 0x0000_D800_u32] {
+        let malformed = synthetic_ttf_with_custom_uvs_selector(invalid_selector);
+        let malformed_session = FontSession::new(&malformed).unwrap();
+        assert_eq!(malformed_session.variation_mappings().unwrap(), Vec::new());
+    }
+
+    let ivs = synthetic_ttf_with_custom_uvs_selector(0x000E_0100_u32);
+    let ivs_session = FontSession::new(&ivs).unwrap();
+    assert_eq!(
+        ivs_session.variation_mappings().unwrap(),
+        vec![(0x0041_u32, 0x000E_0100_u32)]
     );
 }
 

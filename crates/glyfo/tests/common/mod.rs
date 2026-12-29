@@ -1131,6 +1131,22 @@ fn build_format1_name_table(
     with_replaced_table(*b"name", name)
 }
 
+pub(crate) fn synthetic_ttf_with_custom_uvs_selector(selector: u32) -> Vec<u8> {
+    let mut cmap = build_cmap_table(true);
+    let needle = [0x00_u8, 0xFE, 0x00];
+    let replacement = [
+        u8::try_from((selector >> 16) & 0xFF).expect("byte fits u8"),
+        u8::try_from((selector >> 8) & 0xFF).expect("byte fits u8"),
+        u8::try_from(selector & 0xFF).expect("byte fits u8"),
+    ];
+    let pos = cmap
+        .windows(3)
+        .position(|win| win == needle)
+        .expect("format 14 selector bytes present");
+    cmap[pos..pos + 3].copy_from_slice(&replacement);
+    with_replaced_table(*b"cmap", cmap)
+}
+
 pub(crate) fn synthetic_ttf_with_format1_lang_tag_names(
     include_english: bool,
     lang_tag: &str,

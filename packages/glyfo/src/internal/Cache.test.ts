@@ -1,4 +1,4 @@
-import { readdir, writeFile } from 'node:fs/promises';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vite-plus/test';
@@ -185,6 +185,54 @@ describe('Cache', () => {
     expect(await Cache.read(dir, 'bad-font')).toEqual({ status: 'corrupted' });
 
     // Corrupt file should have been unlinked.
+    expect(await readdir(dir)).toEqual([]);
+  });
+
+  it('roundtrips coverage cache entries and self-heals corrupted coverage files', async () => {
+    const dir = await makeTempDir();
+    const key = Cache.computeCoverageKey(Cache.hashBytes(new Uint8Array([1, 2, 3])), 'v1');
+    expect(await Cache.readCoverage(dir, key)).toEqual({ status: 'miss' });
+
+    const coverage: Cache.CoverageData = {
+      mappedCodepoints: new Uint32Array([0x0041, 0x4e00, 0xac00, 0x1f600]),
+      variationMappings: new Uint32Array([0x0041, 0xfe0f, 0x4e00, 0xe0100]),
+    };
+    await Cache.writeCoverage(dir, key, coverage);
+
+    const hit = await Cache.readCoverage(dir, key);
+    expect(hit).toEqual({ status: 'hit', coverage });
+
+    // Single-byte payload tampering must fail checksum verification and self-heal.
+    const covPath = path.join(dir, `${key}.glycov`);
+    const validRaw = await readFile(covPath);
+    const tampered = Buffer.from(validRaw);
+    tampered[tampered.length - 1] = (tampered[tampered.length - 1] ?? 0) ^ 0x01;
+    await writeFile(covPath, tampered);
+    expect(await Cache.readCoverage(dir, key)).toEqual({ status: 'corrupted' });
+    expect(await readdir(dir)).toEqual([]);
+
+    // Non-strictly-increasing nominal mappings, unmapped bases, and invalid selectors must be rejected.
+    await Cache.writeCoverage(dir, key, {
+      mappedCodepoints: new Uint32Array([0x0041, 0x0041]),
+      variationMappings: new Uint32Array([]),
+    });
+    expect(await Cache.readCoverage(dir, key)).toEqual({ status: 'corrupted' });
+
+    await Cache.writeCoverage(dir, key, {
+      mappedCodepoints: new Uint32Array([0x0041]),
+      variationMappings: new Uint32Array([0x4e00, 0xe0100]),
+    });
+    expect(await Cache.readCoverage(dir, key)).toEqual({ status: 'corrupted' });
+
+    await Cache.writeCoverage(dir, key, {
+      mappedCodepoints: new Uint32Array([0x0041]),
+      variationMappings: new Uint32Array([0x0041, 0x0042]),
+    });
+    expect(await Cache.readCoverage(dir, key)).toEqual({ status: 'corrupted' });
+
+    // Corrupt file length / magic must self-heal.
+    await writeFile(covPath, Buffer.from('BAD!'));
+    expect(await Cache.readCoverage(dir, key)).toEqual({ status: 'corrupted' });
     expect(await readdir(dir)).toEqual([]);
   });
 });
