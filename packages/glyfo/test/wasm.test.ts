@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vite-plus/test';
 
 import { Font, UnicodeRange } from '../src/index.ts';
 import * as Wasm from '../src/internal/Wasm.ts';
+import * as Woff2 from '../src/internal/Woff2.ts';
 import {
   ALL_CODEPOINTS,
   createTempDirTracker,
@@ -44,6 +45,72 @@ function buildTruncatedMaxpSfnt(): Uint8Array {
     offset += data.length + pad;
   });
   return new Uint8Array(Buffer.concat(chunks));
+}
+
+interface SfntGlyfInspection {
+  readonly indexToLocFormat: number;
+  readonly headFlagsBit11: boolean;
+  readonly glyfLen: number;
+  readonly firstFlagOffsets: readonly number[];
+  readonly overlapSimpleCount: number;
+}
+
+function inspectSfntGlyf(sfnt: Uint8Array): SfntGlyfInspection {
+  const view = new DataView(sfnt.buffer, sfnt.byteOffset, sfnt.byteLength);
+  const numTables = view.getUint16(4, false);
+  const tables = new Map<string, { readonly offset: number; readonly length: number }>();
+  for (let i = 0; i < numTables; i += 1) {
+    const off = 12 + i * 16;
+    const tag = String.fromCharCode(
+      sfnt[off] ?? 0,
+      sfnt[off + 1] ?? 0,
+      sfnt[off + 2] ?? 0,
+      sfnt[off + 3] ?? 0,
+    );
+    tables.set(tag, {
+      offset: view.getUint32(off + 8, false),
+      length: view.getUint32(off + 12, false),
+    });
+  }
+
+  const head = tables.get('head');
+  const glyf = tables.get('glyf');
+  const loca = tables.get('loca');
+  const maxp = tables.get('maxp');
+  if (!head || !glyf || !loca || !maxp) {
+    throw new Error('SFNT is missing required head/glyf/loca/maxp tables');
+  }
+
+  const indexToLocFormat = view.getInt16(head.offset + 50, false);
+  const headFlags = view.getUint16(head.offset + 16, false);
+  const numGlyphs = view.getUint16(maxp.offset + 4, false);
+  const readLocaOffset = (gid: number): number =>
+    indexToLocFormat === 0
+      ? view.getUint16(loca.offset + gid * 2, false) * 2
+      : view.getUint32(loca.offset + gid * 4, false);
+
+  const firstFlagOffsets: number[] = [];
+  for (let gid = 0; gid < numGlyphs; gid += 1) {
+    const start = readLocaOffset(gid);
+    const end = readLocaOffset(gid + 1);
+    if (end <= start) {
+      continue;
+    }
+    const nContours = view.getInt16(glyf.offset + start, false);
+    if (nContours > 0) {
+      const instrLenOff = glyf.offset + start + 10 + nContours * 2;
+      const instrLen = view.getUint16(instrLenOff, false);
+      firstFlagOffsets.push(instrLenOff + 2 + instrLen);
+    }
+  }
+
+  return {
+    indexToLocFormat,
+    headFlagsBit11: (headFlags & (1 << 11)) !== 0,
+    glyfLen: glyf.length,
+    firstFlagOffsets,
+    overlapSimpleCount: firstFlagOffsets.filter((off) => ((sfnt[off] ?? 0) & 0x40) !== 0).length,
+  };
 }
 
 const { makeTempDir, cleanup } = createTempDirTracker('glyfo-wasm-test-');
@@ -336,6 +403,61 @@ describe('WASM integration', () => {
     }
   });
 
+  it('prepares WOFF2 tables, patches header lengths with zero padding, and preserves OVERLAP_SIMPLE', async () => {
+    const sfnt = (
+      await Font.subset(SYNTHETIC_WOFF2, { codepoints: ALL_CODEPOINTS, format: 'sfnt' })
+    ).bytes;
+
+    const prepared = await Woff2.prepareWoff2(sfnt);
+    expect(Woff2.isWoff2(prepared.headerAndDir)).toBe(true);
+    expect(prepared.headerAndDir.byteLength).toBeGreaterThanOrEqual(48);
+    expect(prepared.transformedTables.byteLength).toBeGreaterThan(0);
+
+    const prepView = new DataView(
+      prepared.headerAndDir.buffer,
+      prepared.headerAndDir.byteOffset,
+      prepared.headerAndDir.byteLength,
+    );
+    expect(prepView.getUint32(8, false)).toBe(0); // length placeholder
+    expect(prepView.getUint32(16, false)).toBeGreaterThan(0); // totalSfntSize
+    expect(prepView.getUint32(20, false)).toBe(0); // totalCompressedSize placeholder
+
+    const encoded = await Woff2.encode(sfnt);
+    expect(encoded.byteLength % 4).toBe(0);
+    const encView = new DataView(encoded.buffer, encoded.byteOffset, encoded.byteLength);
+    expect(encView.getUint32(8, false)).toBe(encoded.byteLength);
+    const compressedLen = encView.getUint32(20, false);
+    const unpaddedEnd = prepared.headerAndDir.byteLength + compressedLen;
+    const padding = encoded.byteLength - unpaddedEnd;
+    expect(padding).toBeGreaterThanOrEqual(0);
+    expect(padding).toBeLessThan(4);
+    for (let i = unpaddedEnd; i < encoded.byteLength; i += 1) {
+      expect(encoded[i]).toBe(0);
+    }
+
+    // Reject TTC collections cleanly without trapping WASM.
+    await expect(
+      Woff2.prepareWoff2(Buffer.from('ttcf\x00\x01\x00\x00\x00\x00\x00\x01')),
+    ).rejects.toThrow(/Failed to prepare WOFF2/);
+
+    // Preserve OVERLAP_SIMPLE (simple-glyph flag bit 6) across WOFF2 encode/decode.
+    const withOverlap = new Uint8Array(sfnt);
+    const flagOffsets = inspectSfntGlyf(withOverlap).firstFlagOffsets;
+    expect(flagOffsets.length).toBeGreaterThan(0);
+    for (const flagOff of flagOffsets) {
+      withOverlap[flagOff] = (withOverlap[flagOff] ?? 0) | 0x40;
+    }
+
+    const overlapWoff2 = await Woff2.encode(withOverlap);
+    const overlapRoundtrip = await Font.subset(overlapWoff2, {
+      codepoints: ALL_CODEPOINTS,
+      format: 'sfnt',
+    });
+    const afterOverlap = inspectSfntGlyf(overlapRoundtrip.bytes);
+    expect(afterOverlap.headFlagsBit11).toBe(true);
+    expect(afterOverlap.overlapSimpleCount).toBe(flagOffsets.length);
+  });
+
   it.skipIf(!existsSync(pretendardPath))(
     'covers all UnicodeRange presets on PretendardVariable.ttf without missing-glyph warnings',
     async () => {
@@ -360,6 +482,48 @@ describe('WASM integration', () => {
         expect(result.diagnostics.missingCount).toBe(0);
         expect(result.diagnostics.matchedCount).toBe(191 + 11_223);
         expect(result.diagnostics.warning).toBeNull();
+      } finally {
+        session.free();
+      }
+    },
+  );
+
+  it.skipIf(!existsSync(pretendardPath))(
+    'handles PretendardVariable 679-glyph short-loca overflow and preserves OVERLAP_SIMPLE on 2,000 Hangul glyphs',
+    async () => {
+      const fontBytes = await readFile(pretendardPath);
+      const session = await Font.open(fontBytes);
+      try {
+        // 679 consecutive Hangul glyphs trigger short->long loca promotion during WOFF2 normalization.
+        const cps679 = Array.from({ length: 679 }, (_, i) => 0xac00 + i);
+        const sfnt679 = await session.subset({ codepoints: cps679, format: 'sfnt' });
+        const sfnt679Info = inspectSfntGlyf(sfnt679.bytes);
+        expect(sfnt679Info.indexToLocFormat).toBe(0);
+        expect(sfnt679Info.glyfLen).toBeLessThan(131_070);
+
+        const woff2_679 = await session.subset({ codepoints: cps679, format: 'woff2' });
+        expect(hasWoff2Magic(woff2_679.bytes)).toBe(true);
+        const reopened679 = await Font.open(woff2_679.bytes);
+        try {
+          expect(reopened679.mappedCodepoints()).toHaveLength(679);
+        } finally {
+          reopened679.free();
+        }
+
+        // 2,000 consecutive Hangul glyphs must preserve OVERLAP_SIMPLE across WOFF2 encode/decode.
+        const cps2000 = Array.from({ length: 2000 }, (_, i) => 0xac00 + i);
+        const sfnt2000 = await session.subset({ codepoints: cps2000, format: 'sfnt' });
+        const sfnt2000Info = inspectSfntGlyf(sfnt2000.bytes);
+        expect(sfnt2000Info.overlapSimpleCount).toBe(2000);
+
+        const woff2_2000 = await session.subset({ codepoints: cps2000, format: 'woff2' });
+        const roundtrip2000 = await Font.subset(woff2_2000.bytes, {
+          codepoints: cps2000,
+          format: 'sfnt',
+        });
+        const roundtrip2000Info = inspectSfntGlyf(roundtrip2000.bytes);
+        expect(roundtrip2000Info.headFlagsBit11).toBe(true);
+        expect(roundtrip2000Info.overlapSimpleCount).toBe(2000);
       } finally {
         session.free();
       }

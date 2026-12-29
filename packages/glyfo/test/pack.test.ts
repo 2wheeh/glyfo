@@ -1,7 +1,6 @@
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, readdir, readFile, stat, symlink, writeFile } from 'node:fs/promises';
-import { createRequire } from 'node:module';
+import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -16,7 +15,13 @@ const testDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(testDir, '../../..');
 const pkgDir = path.join(repoRoot, 'packages', 'glyfo');
 const distEntry = path.join(pkgDir, 'dist', 'index.js');
-const REQUIRED_WASM_FILES = ['glyfo_wasm.js', 'glyfo_wasm.d.ts', 'glyfo_wasm_bg.wasm'] as const;
+const REQUIRED_WASM_FILES = [
+  'glyfo_wasm.js',
+  'glyfo_wasm.d.ts',
+  'glyfo_wasm_bg.wasm',
+  'woff2_prep.wasm',
+  'LICENSE',
+] as const;
 
 const SMOKE_SCRIPT = `
 import assert from 'node:assert/strict';
@@ -86,12 +91,18 @@ describe('packed tarball smoke test', () => {
       '--strip-components=1',
     ]);
 
-    // Ensure the monorepo WASM build directory cannot be reached from the unpacked package.
+    // Ensure the monorepo WASM build directories cannot be reached from the unpacked package.
     expect(existsSync(path.resolve(installedGlyfoDir, 'dist/../../../crates/glyfo-wasm/pkg'))).toBe(
       false,
     );
     expect(
       existsSync(path.resolve(installedGlyfoDir, 'dist/../../../../crates/glyfo-wasm/pkg')),
+    ).toBe(false);
+    expect(existsSync(path.resolve(installedGlyfoDir, 'dist/../../../native/woff2-prep/pkg'))).toBe(
+      false,
+    );
+    expect(
+      existsSync(path.resolve(installedGlyfoDir, 'dist/../../../../native/woff2-prep/pkg')),
     ).toBe(false);
 
     for (const file of REQUIRED_WASM_FILES) {
@@ -102,20 +113,12 @@ describe('packed tarball smoke test', () => {
     const packedPkgJson = JSON.parse(
       await readFile(path.join(installedGlyfoDir, 'package.json'), 'utf8'),
     ) as { dependencies?: Record<string, string> };
-    const wawoff2Spec = packedPkgJson.dependencies?.['wawoff2'];
-    expect(typeof wawoff2Spec).toBe('string');
-    expect(wawoff2Spec?.startsWith('catalog:')).toBe(false);
+    expect(packedPkgJson.dependencies).toBeUndefined();
 
-    const workspaceRequire = createRequire(path.join(pkgDir, 'package.json'));
-    const wawoff2Dir = path.dirname(workspaceRequire.resolve('wawoff2/package.json'));
-
-    await Promise.all([
-      writeFile(
-        path.join(consumerDir, 'package.json'),
-        JSON.stringify({ name: 'glyfo-pack-smoke', private: true, type: 'module' }, null, 2),
-      ),
-      symlink(wawoff2Dir, path.join(nodeModulesDir, 'wawoff2')),
-    ]);
+    await writeFile(
+      path.join(consumerDir, 'package.json'),
+      JSON.stringify({ name: 'glyfo-pack-smoke', private: true, type: 'module' }, null, 2),
+    );
 
     const smokePath = path.join(consumerDir, 'smoke.mjs');
     await writeFile(smokePath, SMOKE_SCRIPT);

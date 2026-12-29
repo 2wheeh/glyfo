@@ -30,9 +30,6 @@ catalogs:
     vite-plus:
       specifier: 1.12.0
       version: 1.12.0
-    wawoff2:
-      specifier: ^2.0.1
-      version: 2.0.1
 
 overrides:
   vite@*: npm:@voidzero-dev/vite-plus-core@8.4.5000
@@ -75,9 +72,6 @@ importers:
       vite:
         specifier: npm:@voidzero-dev/vite-plus-core@8.4.5000
         version: '@voidzero-dev/vite-plus-core@8.4.5000(@arethetypeswrong/core@0.18.5)(@types/node@24.19.5)(esbuild@0.28.2)(publint@0.3.25)(typescript@7.1.2)(yaml@2.9.1)'
-      wawoff2:
-        specifier: 'catalog:'
-        version: 2.0.1
     devDependencies:
       '@arethetypeswrong/core':
         specifier: 'catalog:'
@@ -1440,9 +1434,6 @@ packages:
     resolution: {integrity: sha512-Cxwpt2SfTzTtXcfOlzGEee8O+c+MmUgGrNiBcXnuWxuFJHe6a5Hz7qwhwe5OgaSYI0IJvkLqWX1ASG+cJOkEiA==}
     engines: {node: '>=10'}
 
-  argparse@2.0.1:
-    resolution: {integrity: sha512-8+9WqebbFzpX9OR+Wa6O29asIogeRMzcGtAINdpMHHyAg10f05aSFVBbcEqGf/PXw1EjAZ+q2/bEBg3DvurK3Q==}
-
   aria-query@5.3.0:
     resolution: {integrity: sha512-b0P0sZPKtyu8HkeRAfCq0IfURZK+SuwMjY1UXGBU27wpAiTwQAIlq56IbIO+ytk/JjS1fMR14ee5WBBfKi5J6A==}
 
@@ -1984,10 +1975,6 @@ packages:
         optional: true
       jsdom:
         optional: true
-
-  wawoff2@2.0.1:
-    resolution: {integrity: sha512-r0CEmvpH63r4T15ebFqeOjGqU4+EgTx4I510NtK35EMciSdcTxCw3Byy3JnBonz7iyIFZ0AbVo0bbFpEVuhCYA==}
-    hasBin: true
 
   why-is-node-running@3.2.1:
     resolution: {integrity: sha512-Tb2FUhB4vUsGQlfSquQLYkApkuPAFQXGFzxWKHHumVz2dK+X1RUm/HnID4+TfIGYJ1kTcwOaCk/buYCEJr6YjQ==}
@@ -2874,8 +2861,6 @@ snapshots:
 
   ansi-styles@5.2.0: {}
 
-  argparse@2.0.1: {}
-
   aria-query@5.3.0:
     dependencies:
       dequal: 2.0.3
@@ -3405,10 +3390,6 @@ snapshots:
       '@vitest/ui': 5.1.2(vitest@5.1.2)
     transitivePeerDependencies:
       - msw
-
-  wawoff2@2.0.1:
-    dependencies:
-      argparse: 2.0.1
 
   why-is-node-running@3.2.1: {}
 

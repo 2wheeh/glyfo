@@ -94,8 +94,13 @@ jobs:
             | tar -xz -C "${RUNNER_TEMP}"
           echo "${RUNNER_TEMP}/binaryen-${BINARYEN_TAG}/bin" >> "${GITHUB_PATH}"
 
+      - name: Set up Emscripten (for woff2-prep WASM)
+        uses: mymindstorm/setup-emsdk@v14
+        with:
+          version: '4.0.9'
+
       - name: Build and optimize WASM
-        run: node scripts/build-wasm.mjs
+        run: node scripts/build-wasm.mts
 
       - name: Build packages
         run: vp run -r build

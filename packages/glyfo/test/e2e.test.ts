@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium, type Browser } from 'playwright-core';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vite-plus/test';
 
-import { Font } from '../src/index.ts';
+import { Font, UnicodeRange } from '../src/index.ts';
 import { glyfo } from '../src/vite/index.ts';
 import { createTempDirTracker, hasWoff2Magic, SYNTHETIC_WOFF2 } from './fixtures.ts';
 
@@ -63,6 +63,7 @@ interface VerifyInChromeOptions {
   readonly cdnDistDir?: string;
   readonly cdnPrefix?: string;
   readonly expectCompatMode?: string;
+  readonly sampleText?: string;
 }
 
 interface ManifestEntry {
@@ -451,22 +452,25 @@ async function verifyInChrome(
       });
     }
     const check = await page.evaluate(
-      async (query): Promise<{ statuses: string[]; compatMode: string }> => {
+      async ({ query, sampleText }): Promise<{ statuses: string[]; compatMode: string }> => {
         const doc = (
           globalThis as unknown as {
             document: {
               compatMode: string;
-              fonts: { load(q: string): Promise<Array<{ status: string }>> };
+              fonts: { load(q: string, text?: string): Promise<Array<{ status: string }>> };
             };
           }
         ).document;
-        const faces = await doc.fonts.load(query);
+        const faces =
+          sampleText === undefined
+            ? await doc.fonts.load(query)
+            : await doc.fonts.load(query, sampleText);
         return {
           statuses: faces.map((face) => face.status),
           compatMode: doc.compatMode,
         };
       },
-      fontQuery,
+      { query: fontQuery, sampleText: options.sampleText },
     );
 
     expect(check.statuses.length).toBeGreaterThan(0);
@@ -973,63 +977,101 @@ describe('glyfo/vite E2E', () => {
   });
 
   it.skipIf(!existsSync(pretendardPath))(
-    'subsets local PretendardVariable.ttf and passes Chrome OTS',
+    'subsets PretendardVariable (small, 679-glyph short-loca overflow, and 2,000-glyph) and passes Chrome OTS',
     async () => {
       const vite = await loadVite('vite8', '8');
-      const rootDir = await makeTempDir();
-      const distDir = path.join(rootDir, 'dist');
+      const pretendardBytes = await readFile(pretendardPath);
+      const makeHangul = (count: number): string =>
+        Array.from({ length: count }, (_, i) => String.fromCodePoint(0xac00 + i)).join('');
 
-      await Promise.all([
-        mkdir(path.join(rootDir, 'src'), { recursive: true }),
-        mkdir(path.join(rootDir, 'fonts'), { recursive: true }),
-      ]);
-      await Promise.all([
-        writeFile(
-          path.join(rootDir, 'fonts', 'PretendardVariable.ttf'),
-          await readFile(pretendardPath),
-        ),
-        writeFile(
-          path.join(rootDir, 'index.html'),
-          `<!doctype html>
-<html lang="ko">
-  <head><meta charset="UTF-8" /><title>Pretendard</title></head>
-  <body><h1 class="title">안녕하세요 글리포</h1><script type="module" src="/src/main.ts"></script></body>
-</html>
-`,
-        ),
-        writeFile(
-          path.join(rootDir, 'src', 'styles.css'),
-          `.title { font-family: 'Pretendard', sans-serif; font-weight: 700; font-size: 28px; }\n`,
-        ),
-        writeFile(path.join(rootDir, 'src', 'main.ts'), `import './styles.css';\n`),
-      ]);
-
-      await buildSpa(vite, rootDir, distDir, {
-        fonts: [
-          {
-            family: 'Pretendard',
-            src: 'fonts/PretendardVariable.ttf',
-            weight: '100 900',
+      const cases: readonly {
+        readonly name: string;
+        readonly body: string;
+        readonly unicodeRange?: string;
+        readonly sampleText?: string;
+        readonly maxBytes: number;
+        readonly verifyMapped: (mapped: Uint32Array) => boolean;
+      }[] = [
+        {
+          name: 'small',
+          body: '안녕하세요 글리포',
+          maxBytes: 50_000,
+          verifyMapped: (mapped) => {
+            const set = new Set(mapped);
+            return Array.from('안녕하세요글리포').every((ch) =>
+              set.has(ch.codePointAt(0) as number),
+            );
           },
-        ],
-      });
+        },
+        {
+          name: 'loca-679',
+          body: makeHangul(679),
+          unicodeRange: UnicodeRange.hangul,
+          sampleText: '가',
+          maxBytes: 150_000,
+          verifyMapped: (mapped) => mapped.length === 679,
+        },
+        {
+          name: 'large-2000',
+          body: makeHangul(2000),
+          unicodeRange: UnicodeRange.hangul,
+          sampleText: '가',
+          maxBytes: 400_000,
+          verifyMapped: (mapped) => mapped.length === 2000,
+        },
+      ];
 
-      const { woff2: woff2File } = await readFontAssets(distDir);
-      const woff2Bytes = await readFile(path.join(distDir, woff2File as string));
-      expect(hasWoff2Magic(woff2Bytes)).toBe(true);
-      expect(woff2Bytes.byteLength).toBeLessThan(50_000);
+      for (const tc of cases) {
+        const rootDir = await makeTempDir();
+        const distDir = path.join(rootDir, `dist-${tc.name}`);
 
-      const session = await Font.open(woff2Bytes);
-      try {
-        const mapped = new Set(session.mappedCodepoints());
-        for (const ch of '안녕하세요글리포') {
-          expect(mapped.has(ch.codePointAt(0) as number)).toBe(true);
+        await Promise.all([
+          mkdir(path.join(rootDir, 'src'), { recursive: true }),
+          mkdir(path.join(rootDir, 'fonts'), { recursive: true }),
+        ]);
+        await Promise.all([
+          writeFile(path.join(rootDir, 'fonts', 'PretendardVariable.ttf'), pretendardBytes),
+          writeFile(
+            path.join(rootDir, 'index.html'),
+            `<!doctype html><html lang="ko"><head><meta charset="UTF-8" /><title>Pretendard</title></head><body><h1 class="title">${tc.body}</h1><script type="module" src="/src/main.ts"></script></body></html>`,
+          ),
+          writeFile(
+            path.join(rootDir, 'src', 'styles.css'),
+            `.title { font-family: 'Pretendard', sans-serif; font-weight: 700; font-size: 28px; }\n`,
+          ),
+          writeFile(path.join(rootDir, 'src', 'main.ts'), `import './styles.css';\n`),
+        ]);
+
+        await buildSpa(vite, rootDir, distDir, {
+          fonts: [
+            {
+              family: 'Pretendard',
+              src: 'fonts/PretendardVariable.ttf',
+              weight: '100 900',
+              ...(tc.unicodeRange !== undefined ? { unicodeRange: tc.unicodeRange } : {}),
+            },
+          ],
+          cache: false,
+        });
+
+        const { woff2: woff2File } = await readFontAssets(distDir);
+        const woff2Bytes = await readFile(path.join(distDir, woff2File as string));
+        expect(hasWoff2Magic(woff2Bytes)).toBe(true);
+        expect(woff2Bytes.byteLength).toBeLessThan(tc.maxBytes);
+
+        const session = await Font.open(woff2Bytes);
+        try {
+          expect(tc.verifyMapped(session.mappedCodepoints())).toBe(true);
+        } finally {
+          session.free();
         }
-      } finally {
-        session.free();
-      }
 
-      await verifyDistInChrome(distDir, '700 28px "Pretendard"');
+        await verifyDistInChrome(
+          distDir,
+          '700 28px "Pretendard"',
+          tc.sampleText !== undefined ? { sampleText: tc.sampleText } : {},
+        );
+      }
     },
   );
 });

@@ -6,7 +6,16 @@ import { defineConfig } from 'vite-plus';
 
 const pkgDir = path.dirname(fileURLToPath(import.meta.url));
 const wasmPkgDir = path.resolve(pkgDir, '../../crates/glyfo-wasm/pkg');
-const wasmArtifacts = ['glyfo_wasm.js', 'glyfo_wasm.d.ts', 'glyfo_wasm_bg.wasm'] as const;
+const woff2PrepDir = path.resolve(pkgDir, '../../native/woff2-prep');
+const woff2PrepPkgDir = path.join(woff2PrepDir, 'pkg');
+
+const bundledArtifacts = [
+  path.join(wasmPkgDir, 'glyfo_wasm.js'),
+  path.join(wasmPkgDir, 'glyfo_wasm.d.ts'),
+  path.join(wasmPkgDir, 'glyfo_wasm_bg.wasm'),
+  path.join(woff2PrepPkgDir, 'woff2_prep.wasm'),
+  path.join(woff2PrepDir, 'LICENSE'),
+];
 
 export default defineConfig({
   pack: {
@@ -20,11 +29,11 @@ export default defineConfig({
     clean: true,
     fixedExtension: false,
     deps: {
-      neverBundle: ['vite', 'wawoff2'],
+      neverBundle: ['vite'],
     },
     copy: [
       {
-        from: wasmArtifacts.map((file) => path.join(wasmPkgDir, file)),
+        from: bundledArtifacts,
         to: 'dist/wasm',
         flatten: true,
       },
@@ -38,10 +47,10 @@ export default defineConfig({
     },
     hooks: {
       'build:prepare'() {
-        const missing = wasmArtifacts.filter((file) => !existsSync(path.join(wasmPkgDir, file)));
+        const missing = bundledArtifacts.filter((filePath) => !existsSync(filePath));
         if (missing.length > 0) {
           throw new Error(
-            `Missing compiled WASM artifacts in ${wasmPkgDir}: ${missing.join(', ')}. Run "pnpm build:wasm" first.`,
+            `Missing compiled WASM artifacts: ${missing.join(', ')}. Run "pnpm build:wasm" first.`,
           );
         }
       },
