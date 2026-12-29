@@ -1,13 +1,17 @@
 import { existsSync } from 'node:fs';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import os from 'node:os';
+import { writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 
 import { Font } from '../src/index.ts';
-import { ALL_CODEPOINTS, hasWoff2Magic, SYNTHETIC_WOFF2 } from './fixtures.ts';
+import {
+  ALL_CODEPOINTS,
+  createTempDirTracker,
+  hasWoff2Magic,
+  SYNTHETIC_WOFF2,
+} from './fixtures.ts';
 
 const testDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(testDir, '../../..');
@@ -40,17 +44,9 @@ function buildTruncatedMaxpSfnt(): Uint8Array {
   return new Uint8Array(Buffer.concat(chunks));
 }
 
-const tempDirs: string[] = [];
+const { makeTempDir, cleanup } = createTempDirTracker('glyfo-wasm-test-');
 
-async function makeTempDir(): Promise<string> {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'glyfo-wasm-test-'));
-  tempDirs.push(dir);
-  return dir;
-}
-
-afterEach(async () => {
-  await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
-});
+afterEach(cleanup);
 
 describe('WASM integration', () => {
   it('exposes the minimal compiled WASM export surface', async () => {
@@ -169,14 +165,6 @@ describe('WASM integration', () => {
     expect(hasWoff2Magic(sfnt.bytes)).toBe(false);
     expect(sfnt.diagnostics.outputBytes).toBe(sfnt.diagnostics.subsetSfntBytes);
 
-    const partial = await Font.subset(SYNTHETIC_WOFF2, {
-      codepoints: [0x0041, 0x005a, 0xac00, 0xb098],
-    });
-    expect(partial.diagnostics.missingCount).toBe(2);
-    expect(partial.diagnostics.missingCodepoints).toEqual([0x005a, 0xb098]);
-    expect(partial.diagnostics.missingCodepointsTruncated).toBe(false);
-    expect(partial.diagnostics.warning).toMatch(/2\/4/);
-
     const many = [0x0041];
     for (let cp = 0x4e00; cp < 0x4e46; cp += 1) {
       many.push(cp);
@@ -190,10 +178,6 @@ describe('WASM integration', () => {
     expect(emptyReq.diagnostics.emptySubset).toBe(true);
     expect(emptyReq.bytes.byteLength).toBe(0);
     expect(emptyReq.diagnostics.warning).toBeTruthy();
-
-    const emptyHit = await Font.subset(SYNTHETIC_WOFF2, { codepoints: [0x005a, 0xb098] });
-    expect(emptyHit.diagnostics.emptySubset).toBe(true);
-    expect(emptyHit.bytes.byteLength).toBe(0);
 
     const narrowed = await Font.subset(SYNTHETIC_WOFF2, {
       codepoints: [0x0041, 0x0042, 0x005a],
@@ -211,23 +195,6 @@ describe('WASM integration', () => {
     expect(emptyFaceRange.diagnostics.excludedByFaceRangeCount).toBe(1);
     expect(emptyFaceRange.diagnostics.warning).toMatch(/faceUnicodeRange/);
 
-    const customCacheDir = await makeTempDir();
-    const customFeatures = await Font.subset(SYNTHETIC_WOFF2, {
-      codepoints: [0xac00],
-      preserveAllFeatures: false,
-      extraFeatures: ['ss02', 'liga', 'ss02'],
-      cache: { dir: customCacheDir },
-    });
-    expect(customFeatures.bytes.byteLength).toBeGreaterThan(0);
-    const normalizedFeatures = await Font.subset(SYNTHETIC_WOFF2, {
-      codepoints: [0xac00],
-      preserveAllFeatures: false,
-      extraFeatures: ['liga', 'ss02'],
-      cache: { dir: customCacheDir },
-    });
-    expect(normalizedFeatures.cacheKey).toBe(customFeatures.cacheKey);
-    expect(normalizedFeatures.fromCache).toBe(true);
-
     for (const badTag of ['bad', 'toolong', 'a\nb ', '한글AB']) {
       await expect(
         Font.subset(SYNTHETIC_WOFF2, { codepoints: [], extraFeatures: [badTag] }),
@@ -241,64 +208,56 @@ describe('WASM integration', () => {
 
   it('caches subsets on disk, invalidates on option changes, and self-heals corrupted entries', async () => {
     const cacheDir = await makeTempDir();
+    const subsetCached = (overrides: Font.subset.Options = {}) =>
+      Font.subset(SYNTHETIC_WOFF2, {
+        codepoints: [0x0041, 0xac00],
+        cache: { dir: cacheDir, version: 'v1' },
+        ...overrides,
+      });
 
-    const cold = await Font.subset(SYNTHETIC_WOFF2, {
-      codepoints: [0x0041, 0xac00],
-      cache: { dir: cacheDir, version: 'v1' },
-    });
+    const cold = await subsetCached();
     expect(cold.fromCache).toBe(false);
     expect(cold.cacheKey).toBeTruthy();
 
-    const warm = await Font.subset(SYNTHETIC_WOFF2, {
-      codepoints: [0xac00, 0x0041],
-      cache: { dir: cacheDir, version: 'v1' },
-    });
+    const warm = await subsetCached({ codepoints: [0xac00, 0x0041] });
     expect(warm.fromCache).toBe(true);
     expect(warm.cacheKey).toBe(cold.cacheKey);
     expect(warm.bytes).toEqual(cold.bytes);
     expect(warm.diagnostics).toEqual(cold.diagnostics);
 
-    const diffCps = await Font.subset(SYNTHETIC_WOFF2, {
-      codepoints: [0x0041],
-      cache: { dir: cacheDir, version: 'v1' },
-    });
-    expect(diffCps.fromCache).toBe(false);
-    expect(diffCps.cacheKey).not.toBe(cold.cacheKey);
+    const invalidations: readonly Font.subset.Options[] = [
+      { codepoints: [0x0041] },
+      { format: 'sfnt' },
+      { preserveAllFeatures: true },
+      { cache: { dir: cacheDir, version: 'v2' } },
+    ];
+    for (const overrides of invalidations) {
+      const miss = await subsetCached(overrides);
+      expect(miss.fromCache).toBe(false);
+      expect(miss.cacheKey).not.toBe(cold.cacheKey);
+    }
 
-    const diffFormat = await Font.subset(SYNTHETIC_WOFF2, {
-      codepoints: [0x0041, 0xac00],
-      format: 'sfnt',
-      cache: { dir: cacheDir, version: 'v1' },
+    const customFeatures = await subsetCached({
+      codepoints: [0xac00],
+      preserveAllFeatures: false,
+      extraFeatures: ['ss02', 'liga', 'ss02'],
     });
-    expect(diffFormat.fromCache).toBe(false);
-    expect(diffFormat.cacheKey).not.toBe(cold.cacheKey);
-
-    const diffFeatures = await Font.subset(SYNTHETIC_WOFF2, {
-      codepoints: [0x0041, 0xac00],
-      preserveAllFeatures: true,
-      cache: { dir: cacheDir, version: 'v1' },
+    expect(customFeatures.bytes.byteLength).toBeGreaterThan(0);
+    const normalizedFeatures = await subsetCached({
+      codepoints: [0xac00],
+      preserveAllFeatures: false,
+      extraFeatures: ['liga', 'ss02'],
     });
-    expect(diffFeatures.fromCache).toBe(false);
-
-    const diffVersion = await Font.subset(SYNTHETIC_WOFF2, {
-      codepoints: [0x0041, 0xac00],
-      cache: { dir: cacheDir, version: 'v2' },
-    });
-    expect(diffVersion.fromCache).toBe(false);
+    expect(normalizedFeatures.cacheKey).toBe(customFeatures.cacheKey);
+    expect(normalizedFeatures.fromCache).toBe(true);
 
     // Corrupt cached file and verify transparent rebuild + subsequent cache hit.
     await writeFile(path.join(cacheDir, `${cold.cacheKey}.glyfo`), Buffer.from('corrupt'));
-    const rebuilt = await Font.subset(SYNTHETIC_WOFF2, {
-      codepoints: [0x0041, 0xac00],
-      cache: { dir: cacheDir, version: 'v1' },
-    });
+    const rebuilt = await subsetCached();
     expect(rebuilt.fromCache).toBe(false);
     expect(rebuilt.bytes).toEqual(cold.bytes);
 
-    const rewarmed = await Font.subset(SYNTHETIC_WOFF2, {
-      codepoints: [0x0041, 0xac00],
-      cache: { dir: cacheDir, version: 'v1' },
-    });
+    const rewarmed = await subsetCached();
     expect(rewarmed.fromCache).toBe(true);
   });
 

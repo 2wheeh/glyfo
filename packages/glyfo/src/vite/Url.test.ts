@@ -33,95 +33,34 @@ describe('Vite URL helpers', () => {
   });
 
   it('resolves built URLs via renderBuiltUrl with fallback to base', () => {
-    expect(
-      resolveBuiltAssetUrl(
-        {
-          base: '/subpath/',
-          experimental: {
-            renderBuiltUrl: (fileName) => `https://cdn.example.com/${fileName}`,
-          },
-        },
-        'assets/font.woff2',
-        { hostId: 'assets/fonts.css', hostType: 'css' },
-      ),
-    ).toBe('https://cdn.example.com/assets/font.woff2');
+    const cssHost = { hostId: 'assets/fonts.css', hostType: 'css' as const };
+    const htmlHost = { hostId: 'index.html', hostType: 'html' as const };
+    const nestedHtmlHost = { hostId: 'nested/page.html', hostType: 'html' as const };
+    type RenderBuiltUrl = NonNullable<
+      Parameters<typeof resolveBuiltAssetUrl>[0]['experimental']
+    >['renderBuiltUrl'];
+    const resolve = (
+      base: string,
+      renderBuiltUrl: NonNullable<RenderBuiltUrl>,
+      host: { hostId: string; hostType: 'css' | 'html' },
+      fileName = 'assets/font.woff2',
+    ) => resolveBuiltAssetUrl({ base, experimental: { renderBuiltUrl } }, fileName, host);
 
-    expect(
-      resolveBuiltAssetUrl(
-        {
-          base: '/subpath/',
-          experimental: {
-            renderBuiltUrl: () => ({ relative: true }),
-          },
-        },
-        'assets/font.woff2',
-        { hostId: 'assets/fonts.css', hostType: 'css' },
-      ),
-    ).toBe('./font.woff2');
-
-    expect(
-      resolveBuiltAssetUrl(
-        {
-          base: '/subpath/',
-          experimental: {
-            renderBuiltUrl: () => undefined,
-          },
-        },
-        '/assets/font.woff2',
-        { hostId: 'index.html', hostType: 'html' },
-      ),
-    ).toBe('/subpath/assets/font.woff2');
-
-    expect(() =>
-      resolveBuiltAssetUrl(
-        {
-          base: '/',
-          experimental: {
-            renderBuiltUrl: () => ({ runtime: 'window.__cdn' }),
-          },
-        },
-        'assets/font.woff2',
-        { hostId: 'assets/fonts.css', hostType: 'css' },
-      ),
-    ).toThrow(/runtime expression/i);
+    expect(resolve('/subpath/', (fileName) => `https://cdn.example.com/${fileName}`, cssHost)).toBe(
+      'https://cdn.example.com/assets/font.woff2',
+    );
+    expect(resolve('/subpath/', () => ({ relative: true }), cssHost)).toBe('./font.woff2');
+    expect(resolve('/subpath/', () => undefined, htmlHost, '/assets/font.woff2')).toBe(
+      '/subpath/assets/font.woff2',
+    );
+    expect(() => resolve('/', () => ({ runtime: 'window.__cdn' }), cssHost)).toThrow(
+      /runtime expression/i,
+    );
 
     // Explicit relative: false honors base directly instead of host-relative paths.
-    expect(
-      resolveBuiltAssetUrl(
-        {
-          base: './',
-          experimental: {
-            renderBuiltUrl: () => ({ relative: false }),
-          },
-        },
-        'assets/font.woff2',
-        { hostId: 'nested/page.html', hostType: 'html' },
-      ),
-    ).toBe('./assets/font.woff2');
-    expect(
-      resolveBuiltAssetUrl(
-        {
-          base: './',
-          experimental: {
-            renderBuiltUrl: () => ({ relative: false }),
-          },
-        },
-        'assets/font.woff2',
-        { hostId: 'assets/fonts.css', hostType: 'css' },
-      ),
-    ).toBe('./assets/font.woff2');
-    expect(
-      resolveBuiltAssetUrl(
-        {
-          base: '',
-          experimental: {
-            renderBuiltUrl: () => ({ relative: false }),
-          },
-        },
-        'assets/font.woff2',
-        { hostId: 'nested/page.html', hostType: 'html' },
-      ),
-    ).toBe('assets/font.woff2');
+    expect(resolve('./', () => ({ relative: false }), nestedHtmlHost)).toBe('./assets/font.woff2');
+    expect(resolve('./', () => ({ relative: false }), cssHost)).toBe('./assets/font.woff2');
+    expect(resolve('', () => ({ relative: false }), nestedHtmlHost)).toBe('assets/font.woff2');
   });
 
   it('encodes unsafe asset filename characters in fallback URLs', () => {

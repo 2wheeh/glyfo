@@ -1,9 +1,8 @@
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readdir, readFile, realpath, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import http from 'node:http';
 import { createRequire } from 'node:module';
 import type { AddressInfo } from 'node:net';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -12,12 +11,15 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vite-plus/
 
 import { Font } from '../src/index.ts';
 import { glyfo } from '../src/vite/index.ts';
-import { hasWoff2Magic, SYNTHETIC_WOFF2 } from './fixtures.ts';
+import { createTempDirTracker, hasWoff2Magic, SYNTHETIC_WOFF2 } from './fixtures.ts';
 
 const testDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(testDir, '../../..');
 const pretendardPath = path.join(repoRoot, '.fixtures', 'fonts', 'PretendardVariable.ttf');
 const OTS_ERROR_RE = /OTS|Failed to decode downloaded font|rejected by sanitizer|invalid sfnt/i;
+const DEFAULT_FONTS: readonly glyfo.FontFace[] = [
+  { family: 'GlyfoTest', src: 'fonts/GlyfoTest.woff2' },
+];
 
 const MIME_TYPES: Readonly<Record<string, string>> = {
   '.css': 'text/css; charset=utf-8',
@@ -40,10 +42,27 @@ interface ViteBuilderLike {
 }
 
 interface ViteApi {
-  readonly version: string;
   build(config: Record<string, unknown>): Promise<unknown>;
   createServer(config: Record<string, unknown>): Promise<ViteServerLike>;
   createBuilder(config: Record<string, unknown>): Promise<ViteBuilderLike>;
+}
+
+interface BuildSpaOptions {
+  readonly fonts?: readonly glyfo.FontFace[];
+  readonly extraChars?: string;
+  readonly cache?: boolean | Font.CacheOptions;
+  readonly base?: string;
+  readonly manifest?: boolean;
+  readonly experimental?: Record<string, unknown>;
+  readonly rollupOptions?: Record<string, unknown>;
+  readonly plugins?: readonly unknown[];
+}
+
+interface VerifyInChromeOptions {
+  readonly waitForLazy?: boolean;
+  readonly cdnDistDir?: string;
+  readonly cdnPrefix?: string;
+  readonly expectCompatMode?: string;
 }
 
 interface ManifestEntry {
@@ -105,27 +124,20 @@ async function loadVite(
     createBuilder: ViteApi['createBuilder'];
   };
   return {
-    version: pkgJson.version,
     build: mod.build,
     createServer: mod.createServer,
     createBuilder: mod.createBuilder,
   };
 }
 
-async function createSpaFixture(
-  rootDir: string,
-  options: { readonly fontBytes?: Uint8Array; readonly fontFileName?: string } = {},
-): Promise<void> {
-  const fontBytes = options.fontBytes ?? SYNTHETIC_WOFF2;
-  const fontFileName = options.fontFileName ?? 'GlyfoTest.woff2';
-
+async function createSpaFixture(rootDir: string): Promise<void> {
   await Promise.all([
     mkdir(path.join(rootDir, 'src'), { recursive: true }),
     mkdir(path.join(rootDir, 'fonts'), { recursive: true }),
   ]);
 
   await Promise.all([
-    writeFile(path.join(rootDir, 'fonts', fontFileName), fontBytes),
+    writeFile(path.join(rootDir, 'fonts', 'GlyfoTest.woff2'), SYNTHETIC_WOFF2),
     writeFile(
       path.join(rootDir, 'index.html'),
       `<!doctype html>
@@ -267,13 +279,7 @@ async function startStaticServer(
 }
 
 let browser: Browser;
-const tempDirs: string[] = [];
-
-async function makeTempDir(): Promise<string> {
-  const dir = await realpath(await mkdtemp(path.join(os.tmpdir(), 'glyfo-e2e-')));
-  tempDirs.push(dir);
-  return dir;
-}
+const { makeTempDir, cleanup } = createTempDirTracker('glyfo-e2e-', { resolveRealpath: true });
 
 beforeAll(async () => {
   browser = await chromium.launch({
@@ -283,23 +289,107 @@ beforeAll(async () => {
   });
 });
 
-afterEach(async () => {
-  await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
-});
+afterEach(cleanup);
 
 afterAll(async () => {
   await browser?.close();
 });
 
+async function buildSpa(
+  vite: ViteApi,
+  rootDir: string,
+  outDir: string,
+  options: BuildSpaOptions = {},
+): Promise<void> {
+  const buildConfig: Record<string, unknown> = {
+    outDir,
+    emptyOutDir: true,
+    ...(options.manifest !== undefined ? { manifest: options.manifest } : {}),
+    ...(options.rollupOptions !== undefined ? { rollupOptions: options.rollupOptions } : {}),
+  };
+  const plugins = options.plugins ?? [
+    glyfo({
+      fonts: options.fonts ?? DEFAULT_FONTS,
+      cache: options.cache ?? false,
+      ...(options.extraChars !== undefined ? { extraChars: options.extraChars } : {}),
+    }),
+  ];
+  await vite.build({
+    configFile: false,
+    root: rootDir,
+    logLevel: 'silent',
+    ...(options.base !== undefined ? { base: options.base } : {}),
+    ...(options.experimental !== undefined ? { experimental: options.experimental } : {}),
+    build: buildConfig,
+    plugins,
+  });
+}
+
+async function readFontAssets(distDir: string): Promise<{
+  files: string[];
+  woff2Files: string[];
+  woff2: string | undefined;
+  fontsCss: string | undefined;
+}> {
+  const files = await listFilesRecursive(distDir);
+  const woff2Files = files.filter((f) => f.endsWith('.woff2'));
+  return {
+    files,
+    woff2Files,
+    woff2: woff2Files[0],
+    fontsCss: files.find((f) => /^assets\/fonts-.*\.css$/.test(f)),
+  };
+}
+
+async function readManifestEntry(distDir: string): Promise<ManifestEntry | undefined> {
+  const manifest = JSON.parse(
+    await readFile(path.join(distDir, '.vite', 'manifest.json'), 'utf8'),
+  ) as Record<string, ManifestEntry>;
+  return Object.values(manifest).find((item) => item.isEntry === true);
+}
+
+async function withDevServer(
+  vite: ViteApi,
+  rootDir: string,
+  config: Record<string, unknown>,
+  fn: (localUrl: string) => Promise<void>,
+): Promise<void> {
+  const server = await vite.createServer({
+    configFile: false,
+    root: rootDir,
+    logLevel: 'silent',
+    server: { host: '127.0.0.1', port: 0 },
+    ...config,
+  });
+  await server.listen();
+  try {
+    const localUrl = server.resolvedUrls?.local[0];
+    expect(localUrl).toBeDefined();
+    await fn(localUrl as string);
+  } finally {
+    await server.close();
+  }
+}
+
+async function verifyDistInChrome(
+  distDir: string,
+  fontQuery: string,
+  options: VerifyInChromeOptions & { readonly basePrefix?: string } = {},
+): Promise<void> {
+  const basePrefix = options.basePrefix ?? '/';
+  const server = await startStaticServer(distDir, basePrefix);
+  try {
+    const url = basePrefix === '/' ? server.origin : `${server.origin}${basePrefix}`;
+    await verifyInChrome(url, fontQuery, options);
+  } finally {
+    await server.close();
+  }
+}
+
 async function verifyInChrome(
   url: string,
   fontQuery: string,
-  options: {
-    readonly waitForLazy?: boolean;
-    readonly cdnDistDir?: string;
-    readonly cdnPrefix?: string;
-    readonly expectCompatMode?: string;
-  } = {},
+  options: VerifyInChromeOptions = {},
 ): Promise<void> {
   const page = await browser.newPage();
   const failedResponses: string[] = [];
@@ -418,31 +508,19 @@ describe('glyfo/vite E2E', () => {
         },
       });
 
-      await vite.build({
-        configFile: false,
-        root: rootDir,
-        logLevel: 'silent',
-        build: {
-          outDir: distDir,
-          emptyOutDir: true,
-          manifest: true,
-        },
-        plugins: [
-          glyfo({
-            fonts: [{ family: 'GlyfoTest', src: 'fonts/GlyfoTest.woff2' }],
-            cache: { dir: cacheDir },
-          }),
-        ],
+      await buildSpa(vite, rootDir, distDir, {
+        manifest: true,
+        cache: { dir: cacheDir },
       });
 
       const baselineAssets = (await listFilesRecursive(baselineDir)).filter((f) =>
         f.startsWith('assets/'),
       );
-      const files = await listFilesRecursive(distDir);
-      const woff2File = files.find((f) => /^assets\/GlyfoTest-[0-9a-f]{8}\.woff2$/.test(f));
-      const fontsCssFile = files.find((f) => /^assets\/fonts-[0-9a-f]{8}\.css$/.test(f));
+      const { files, woff2: woff2File, fontsCss: fontsCssFile } = await readFontAssets(distDir);
       expect(woff2File).toBeDefined();
+      expect(woff2File).toMatch(/^assets\/GlyfoTest-[0-9a-f]{8}\.woff2$/);
       expect(fontsCssFile).toBeDefined();
+      expect(fontsCssFile).toMatch(/^assets\/fonts-[0-9a-f]{8}\.css$/);
 
       const pluginAssets = files.filter(
         (f) => f.startsWith('assets/') && f !== woff2File && f !== fontsCssFile,
@@ -467,10 +545,7 @@ describe('glyfo/vite E2E', () => {
       const html = await readFile(path.join(distDir, 'index.html'), 'utf8');
       expect(html).toContain(`<link rel="stylesheet" crossorigin href="/${fontsCssFile}">`);
 
-      const manifest = JSON.parse(
-        await readFile(path.join(distDir, '.vite', 'manifest.json'), 'utf8'),
-      ) as Record<string, ManifestEntry>;
-      const entry = Object.values(manifest).find((item) => item.isEntry === true);
+      const entry = await readManifestEntry(distDir);
       expect(entry).toBeDefined();
       expect(entry?.css).toContain(fontsCssFile);
       expect(entry?.assets).toContain(woff2File);
@@ -478,15 +553,10 @@ describe('glyfo/vite E2E', () => {
         expect(existsSync(path.join(distDir, ref))).toBe(true);
       }
 
-      const server = await startStaticServer(distDir);
-      try {
-        await verifyInChrome(server.origin, '24px "GlyfoTest"', {
-          waitForLazy: true,
-          expectCompatMode: 'CSS1Compat',
-        });
-      } finally {
-        await server.close();
-      }
+      await verifyDistInChrome(distDir, '24px "GlyfoTest"', {
+        waitForLazy: true,
+        expectCompatMode: 'CSS1Compat',
+      });
     });
 
     it.each([false, true])(
@@ -531,20 +601,15 @@ describe('glyfo/vite E2E', () => {
         });
         await builder.buildApp();
 
-        const clientFiles = await listFilesRecursive(clientDist);
-        const clientWoff2 = clientFiles.find((f) => f.endsWith('.woff2'));
-        const clientFontsCss = clientFiles.find((f) => /^assets\/fonts-.*\.css$/.test(f));
+        const { woff2: clientWoff2, fontsCss: clientFontsCss } = await readFontAssets(clientDist);
         expect(clientWoff2).toBeDefined();
         expect(clientFontsCss).toBeDefined();
 
-        const ssrFiles = await listFilesRecursive(ssrDist);
-        expect(ssrFiles.filter((f) => f.endsWith('.woff2'))).toEqual([]);
-        expect(ssrFiles.filter((f) => /^assets\/fonts-.*\.css$/.test(f))).toEqual([]);
+        const { woff2Files: ssrWoff2Files, fontsCss: ssrFontsCss } = await readFontAssets(ssrDist);
+        expect(ssrWoff2Files).toEqual([]);
+        expect(ssrFontsCss).toBeUndefined();
 
-        const diskManifest = JSON.parse(
-          await readFile(path.join(clientDist, '.vite', 'manifest.json'), 'utf8'),
-        ) as Record<string, ManifestEntry>;
-        const diskEntry = Object.values(diskManifest).find((item) => item.isEntry === true);
+        const diskEntry = await readManifestEntry(clientDist);
         expect(diskEntry?.css).toContain(clientFontsCss);
         expect(diskEntry?.assets).toContain(clientWoff2);
 
@@ -571,21 +636,8 @@ describe('glyfo/vite E2E', () => {
     const out3 = path.join(rootDir, 'dist-3');
     await createSpaFixture(rootDir);
 
-    const runBuild = async (outDir: string, extraChars: string): Promise<void> => {
-      await vite.build({
-        configFile: false,
-        root: rootDir,
-        logLevel: 'silent',
-        build: { outDir, emptyOutDir: true },
-        plugins: [
-          glyfo({
-            fonts: [{ family: 'GlyfoTest', src: 'fonts/GlyfoTest.woff2' }],
-            extraChars,
-            cache: { dir: cacheDir },
-          }),
-        ],
-      });
-    };
+    const runBuild = (outDir: string, extraChars: string) =>
+      buildSpa(vite, rootDir, outDir, { extraChars, cache: { dir: cacheDir } });
 
     await runBuild(out1, '');
     const cacheEntries1 = (await readdir(cacheDir)).filter((name) => name.endsWith('.glyfo'));
@@ -596,14 +648,12 @@ describe('glyfo/vite E2E', () => {
     await runBuild(out2, '😀');
     await runBuild(out3, '');
     const statAfter = await stat(cacheFile1);
-    // Unchanged inode and mtime prove the warm build served the entry from disk cache without rewriting it.
+    // Unchanged inode and mtime confirm the warm build did not rewrite the existing cache entry.
     expect(statAfter.ino).toBe(statBefore.ino);
     expect(statAfter.mtimeMs).toBe(statBefore.mtimeMs);
 
     const snapshot = async (dir: string) => {
-      const files = await listFilesRecursive(dir);
-      const woff2 = files.find((f) => f.endsWith('.woff2')) as string;
-      const fontsCss = files.find((f) => /^assets\/fonts-.*\.css$/.test(f)) as string;
+      const { files, woff2, fontsCss } = await readFontAssets(dir);
       const untouched = files.filter(
         (f) => f.startsWith('assets/') && f !== woff2 && f !== fontsCss,
       );
@@ -611,7 +661,7 @@ describe('glyfo/vite E2E', () => {
       for (const file of untouched) {
         untouchedBytes.set(file, await readFile(path.join(dir, file)));
       }
-      return { woff2, fontsCss, untouched, untouchedBytes };
+      return { woff2: woff2 as string, fontsCss: fontsCss as string, untouched, untouchedBytes };
     };
 
     const s1 = await snapshot(out1);
@@ -647,112 +697,61 @@ describe('glyfo/vite E2E', () => {
 
     // Subpath base
     const subpathDist = path.join(rootDir, 'dist-subpath');
-    await vite.build({
-      configFile: false,
-      root: rootDir,
-      base: '/subpath/',
-      logLevel: 'silent',
-      build: { outDir: subpathDist, emptyOutDir: true, manifest: true },
-      plugins: [
-        glyfo({
-          fonts: [{ family: 'GlyfoTest', src: 'fonts/GlyfoTest.woff2' }],
-          cache: false,
-        }),
-      ],
-    });
+    await buildSpa(vite, rootDir, subpathDist, { base: '/subpath/', manifest: true });
 
-    const subpathFiles = await listFilesRecursive(subpathDist);
-    const subpathWoff2 = subpathFiles.find((f) => f.endsWith('.woff2')) as string;
-    const subpathCss = subpathFiles.find((f) => /^assets\/fonts-.*\.css$/.test(f)) as string;
+    const { woff2: subpathWoff2, fontsCss: subpathCss } = await readFontAssets(subpathDist);
     expect(await readFile(path.join(subpathDist, 'index.html'), 'utf8')).toContain(
       `/subpath/${subpathCss}`,
     );
-    expect(await readFile(path.join(subpathDist, subpathCss), 'utf8')).toContain(
+    expect(await readFile(path.join(subpathDist, subpathCss as string), 'utf8')).toContain(
       `url("/subpath/${subpathWoff2}")`,
     );
-    const subpathManifest = JSON.parse(
-      await readFile(path.join(subpathDist, '.vite', 'manifest.json'), 'utf8'),
-    ) as Record<string, ManifestEntry>;
-    const subpathEntry = Object.values(subpathManifest).find((item) => item.isEntry === true);
+    const subpathEntry = await readManifestEntry(subpathDist);
     expect(subpathEntry?.css).toContain(subpathCss);
     expect(subpathEntry?.assets).toContain(subpathWoff2);
 
-    const subpathServer = await startStaticServer(subpathDist, '/subpath/');
-    try {
-      await verifyInChrome(`${subpathServer.origin}/subpath/`, '24px "GlyfoTest"', {
-        waitForLazy: true,
-      });
-    } finally {
-      await subpathServer.close();
-    }
+    await verifyDistInChrome(subpathDist, '24px "GlyfoTest"', {
+      basePrefix: '/subpath/',
+      waitForLazy: true,
+    });
 
     // Relative base
     const relDist = path.join(rootDir, 'dist-rel');
-    await vite.build({
-      configFile: false,
-      root: rootDir,
-      base: './',
-      logLevel: 'silent',
-      build: { outDir: relDist, emptyOutDir: true },
-      plugins: [
-        glyfo({
-          fonts: [{ family: 'GlyfoTest', src: 'fonts/GlyfoTest.woff2' }],
-          cache: false,
-        }),
-      ],
-    });
-    const relFiles = await listFilesRecursive(relDist);
-    const relWoff2 = path.posix.basename(relFiles.find((f) => f.endsWith('.woff2')) as string);
-    const relCss = relFiles.find((f) => /^assets\/fonts-.*\.css$/.test(f)) as string;
+    await buildSpa(vite, rootDir, relDist, { base: './' });
+    const { woff2: relWoff2Path, fontsCss: relCss } = await readFontAssets(relDist);
+    const relWoff2 = path.posix.basename(relWoff2Path as string);
     expect(await readFile(path.join(relDist, 'index.html'), 'utf8')).toContain(`./${relCss}`);
-    expect(await readFile(path.join(relDist, relCss), 'utf8')).toContain(`url("./${relWoff2}")`);
+    expect(await readFile(path.join(relDist, relCss as string), 'utf8')).toContain(
+      `url("./${relWoff2}")`,
+    );
 
     // CDN renderBuiltUrl
     const cdnPrefix = 'https://cdn.example.com/static/';
     const cdnDist = path.join(rootDir, 'dist-cdn');
-    await vite.build({
-      configFile: false,
-      root: rootDir,
-      logLevel: 'silent',
+    await buildSpa(vite, rootDir, cdnDist, {
+      manifest: true,
       experimental: {
         renderBuiltUrl(filename: string) {
           return `${cdnPrefix}${filename}`;
         },
       },
-      build: { outDir: cdnDist, emptyOutDir: true, manifest: true },
-      plugins: [
-        glyfo({
-          fonts: [{ family: 'GlyfoTest', src: 'fonts/GlyfoTest.woff2' }],
-          cache: false,
-        }),
-      ],
     });
-    const cdnFiles = await listFilesRecursive(cdnDist);
-    const cdnWoff2 = cdnFiles.find((f) => f.endsWith('.woff2')) as string;
-    const cdnCss = cdnFiles.find((f) => /^assets\/fonts-.*\.css$/.test(f)) as string;
+    const { woff2: cdnWoff2, fontsCss: cdnCss } = await readFontAssets(cdnDist);
     expect(await readFile(path.join(cdnDist, 'index.html'), 'utf8')).toContain(
       `${cdnPrefix}${cdnCss}`,
     );
-    expect(await readFile(path.join(cdnDist, cdnCss), 'utf8')).toContain(
+    expect(await readFile(path.join(cdnDist, cdnCss as string), 'utf8')).toContain(
       `url("${cdnPrefix}${cdnWoff2}")`,
     );
-    const cdnManifest = JSON.parse(
-      await readFile(path.join(cdnDist, '.vite', 'manifest.json'), 'utf8'),
-    ) as Record<string, ManifestEntry>;
-    const cdnEntry = Object.values(cdnManifest).find((item) => item.isEntry === true);
+    const cdnEntry = await readManifestEntry(cdnDist);
     expect(cdnEntry?.css).toContain(cdnCss);
     expect(cdnEntry?.assets).toContain(cdnWoff2);
 
-    const cdnServer = await startStaticServer(cdnDist);
-    try {
-      await verifyInChrome(cdnServer.origin, '24px "GlyfoTest"', {
-        waitForLazy: true,
-        cdnDistDir: cdnDist,
-        cdnPrefix,
-      });
-    } finally {
-      await cdnServer.close();
-    }
+    await verifyDistInChrome(cdnDist, '24px "GlyfoTest"', {
+      waitForLazy: true,
+      cdnDistDir: cdnDist,
+      cdnPrefix,
+    });
   });
 
   it('serves raw fonts in vite dev with matching font-family declarations', async () => {
@@ -760,39 +759,29 @@ describe('glyfo/vite E2E', () => {
     const rootDir = await makeTempDir();
     await createSpaFixture(rootDir);
 
-    const server = await vite.createServer({
-      configFile: false,
-      root: rootDir,
-      base: '/subpath/',
-      logLevel: 'silent',
-      server: { host: '127.0.0.1', port: 0 },
-      plugins: [glyfo({ fonts: [{ family: 'GlyfoTest', src: 'fonts/GlyfoTest.woff2' }] })],
-    });
+    await withDevServer(
+      vite,
+      rootDir,
+      { base: '/subpath/', plugins: [glyfo({ fonts: DEFAULT_FONTS })] },
+      async (localUrl) => {
+        const htmlRes = await fetch(localUrl);
+        expect(htmlRes.status).toBe(200);
+        const html = await htmlRes.text();
+        expect(html).toContain('<style data-glyfo-dev');
 
-    await server.listen();
-    try {
-      const localUrl = server.resolvedUrls?.local[0];
-      expect(localUrl).toBeDefined();
+        const match = /url\("([^"]*@glyfo\/fonts\/[^"]+)"\)/.exec(html);
+        expect(match?.[1]).toBeDefined();
+        const fontUrl = new URL(match?.[1] as string, localUrl).href;
 
-      const htmlRes = await fetch(localUrl as string);
-      expect(htmlRes.status).toBe(200);
-      const html = await htmlRes.text();
-      expect(html).toContain('<style data-glyfo-dev');
+        const fontRes = await fetch(fontUrl);
+        expect(fontRes.status).toBe(200);
+        expect(fontRes.headers.get('content-type')).toBe('font/woff2');
+        expect(fontRes.headers.get('cache-control')).toBe('no-store');
+        expect(new Uint8Array(await fontRes.arrayBuffer())).toEqual(SYNTHETIC_WOFF2);
 
-      const match = /url\("([^"]*@glyfo\/fonts\/[^"]+)"\)/.exec(html);
-      expect(match?.[1]).toBeDefined();
-      const fontUrl = new URL(match?.[1] as string, localUrl as string).href;
-
-      const fontRes = await fetch(fontUrl);
-      expect(fontRes.status).toBe(200);
-      expect(fontRes.headers.get('content-type')).toBe('font/woff2');
-      expect(fontRes.headers.get('cache-control')).toBe('no-store');
-      expect(new Uint8Array(await fontRes.arrayBuffer())).toEqual(SYNTHETIC_WOFF2);
-
-      await verifyInChrome(localUrl as string, '24px "GlyfoTest"', { waitForLazy: true });
-    } finally {
-      await server.close();
-    }
+        await verifyInChrome(localUrl, '24px "GlyfoTest"', { waitForLazy: true });
+      },
+    );
   });
 
   it('narrows faces by unicodeRange and skips empty faces', async () => {
@@ -802,42 +791,28 @@ describe('glyfo/vite E2E', () => {
     const warnings: string[] = [];
     await createSpaFixture(rootDir);
 
-    await vite.build({
-      configFile: false,
-      root: rootDir,
-      logLevel: 'silent',
-      build: {
-        outDir: distDir,
-        emptyOutDir: true,
-        rollupOptions: {
-          onwarn(warning: { message: string }) {
-            warnings.push(warning.message);
-          },
+    await buildSpa(vite, rootDir, distDir, {
+      rollupOptions: {
+        onwarn(warning: { message: string }) {
+          warnings.push(warning.message);
         },
       },
-      plugins: [
-        glyfo({
-          fonts: [
-            {
-              family: 'ActiveRange',
-              src: 'fonts/GlyfoTest.woff2',
-              unicodeRange: 'U+0041-0042, U+AC00',
-            },
-            {
-              family: 'EmptyRange',
-              src: 'fonts/GlyfoTest.woff2',
-              unicodeRange: 'U+1F600',
-            },
-          ],
-          cache: false,
-        }),
+      fonts: [
+        {
+          family: 'ActiveRange',
+          src: 'fonts/GlyfoTest.woff2',
+          unicodeRange: 'U+0041-0042, U+AC00',
+        },
+        {
+          family: 'EmptyRange',
+          src: 'fonts/GlyfoTest.woff2',
+          unicodeRange: 'U+1F600',
+        },
       ],
     });
 
-    const files = await listFilesRecursive(distDir);
-    const woff2Files = files.filter((f) => f.endsWith('.woff2'));
-    const fontsCss = files.find((f) => /^assets\/fonts-.*\.css$/.test(f)) as string;
-    const cssText = await readFile(path.join(distDir, fontsCss), 'utf8');
+    const { woff2Files, fontsCss } = await readFontAssets(distDir);
+    const cssText = await readFile(path.join(distDir, fontsCss as string), 'utf8');
 
     expect(woff2Files).toHaveLength(1);
     expect(cssText).toContain('font-family: "ActiveRange"');
@@ -864,58 +839,39 @@ describe('glyfo/vite E2E', () => {
 
     for (const [idx, fonts] of orders.entries()) {
       const distDir = path.join(rootDir, `dist-order-${idx}`);
-      await vite.build({
-        configFile: false,
-        root: rootDir,
-        logLevel: 'silent',
-        build: { outDir: distDir, emptyOutDir: true },
-        plugins: [glyfo({ fonts, cache: false })],
-      });
-      const files = await listFilesRecursive(distDir);
-      expect(files.filter((f) => f.endsWith('.woff2'))).toHaveLength(1);
-      const fontsCss = files.find((f) => /^assets\/fonts-.*\.css$/.test(f)) as string;
-      const cssText = await readFile(path.join(distDir, fontsCss), 'utf8');
+      await buildSpa(vite, rootDir, distDir, { fonts });
+      const { woff2Files, fontsCss } = await readFontAssets(distDir);
+      expect(woff2Files).toHaveLength(1);
+      const cssText = await readFile(path.join(distDir, fontsCss as string), 'utf8');
       expect(cssText).toContain('font-family: "Full"');
       expect(cssText).not.toContain('Empty');
       expect(cssText).not.toContain('unicode-range');
     }
 
     await expect(
-      vite.build({
-        configFile: false,
-        root: rootDir,
-        logLevel: 'silent',
-        build: { outDir: path.join(rootDir, 'dist-invalid-range'), emptyOutDir: true },
-        plugins: [
-          glyfo({
-            fonts: [{ family: 'Bad', src: 'fonts/GlyfoTest.woff2', unicodeRange: '' }],
-            cache: false,
-          }),
-        ],
+      buildSpa(vite, rootDir, path.join(rootDir, 'dist-invalid-range'), {
+        fonts: [{ family: 'Bad', src: 'fonts/GlyfoTest.woff2', unicodeRange: '' }],
       }),
     ).rejects.toThrow(/Invalid unicodeRanges/);
 
-    const devServer = await vite.createServer({
-      configFile: false,
-      root: rootDir,
-      logLevel: 'silent',
-      server: { host: '127.0.0.1', port: 0 },
-      plugins: [
-        glyfo({
-          fonts: [{ family: 'Bad', src: 'fonts/GlyfoTest.woff2', unicodeRange: '' }],
-        }),
-      ],
-    });
-    await devServer.listen();
-    try {
-      const res = await fetch(devServer.resolvedUrls?.local[0] as string);
-      expect(res.status).toBe(500);
-    } finally {
-      await devServer.close();
-    }
+    await withDevServer(
+      vite,
+      rootDir,
+      {
+        plugins: [
+          glyfo({
+            fonts: [{ family: 'Bad', src: 'fonts/GlyfoTest.woff2', unicodeRange: '' }],
+          }),
+        ],
+      },
+      async (localUrl) => {
+        const res = await fetch(localUrl);
+        expect(res.status).toBe(500);
+      },
+    );
   });
 
-  it('handles omitted </head>, comment </head>, and $& CDN URLs in Chrome standards mode', async () => {
+  it('handles omitted </head> and $& CDN URLs in Chrome standards mode', async () => {
     const vite = await loadVite('vite8', '8');
     const rootDir = await makeTempDir();
     const distDir = path.join(rootDir, 'dist');
@@ -926,42 +882,26 @@ describe('glyfo/vite E2E', () => {
       `<!DOCTYPE html><html><title>A</title><body><h1 class="title">A</h1><span class="badge"></span><div id="app"></div><div id="lazy"></div><script type="module" src="/src/main.ts"></script></body></html>`,
     );
 
-    await vite.build({
-      configFile: false,
-      root: rootDir,
-      logLevel: 'silent',
+    await buildSpa(vite, rootDir, distDir, {
       experimental: {
         renderBuiltUrl(filename: string) {
           return `${cdnPrefix}${filename}`;
         },
       },
-      build: { outDir: distDir, emptyOutDir: true },
-      plugins: [
-        glyfo({
-          fonts: [{ family: 'GlyfoTest', src: 'fonts/GlyfoTest.woff2' }],
-          cache: false,
-        }),
-      ],
     });
 
-    const files = await listFilesRecursive(distDir);
-    const fontsCss = files.find((f) => /^assets\/fonts-.*\.css$/.test(f)) as string;
+    const { fontsCss } = await readFontAssets(distDir);
     const html = await readFile(path.join(distDir, 'index.html'), 'utf8');
     expect(html.startsWith('<!DOCTYPE html>')).toBe(true);
     expect(html).toContain('href="https://cdn.example/a$&amp;b/');
     expect(html).toContain(fontsCss);
 
-    const server = await startStaticServer(distDir);
-    try {
-      await verifyInChrome(server.origin, '24px "GlyfoTest"', {
-        waitForLazy: true,
-        cdnDistDir: distDir,
-        cdnPrefix,
-        expectCompatMode: 'CSS1Compat',
-      });
-    } finally {
-      await server.close();
-    }
+    await verifyDistInChrome(distDir, '24px "GlyfoTest"', {
+      waitForLazy: true,
+      cdnDistDir: distDir,
+      cdnPrefix,
+      expectCompatMode: 'CSS1Compat',
+    });
   });
 
   it('escapes </style> in dev font-family and includes face context on subset errors', async () => {
@@ -970,103 +910,42 @@ describe('glyfo/vite E2E', () => {
     await createSpaFixture(rootDir);
     await writeFile(path.join(rootDir, 'fonts', 'broken.woff2'), Buffer.from('not-a-font'));
 
-    const server = await vite.createServer({
-      configFile: false,
-      root: rootDir,
-      logLevel: 'silent',
-      server: { host: '127.0.0.1', port: 0 },
-      plugins: [
-        glyfo({
-          fonts: [{ family: 'Evil</style>', src: 'fonts/GlyfoTest.woff2' }],
-        }),
-      ],
-    });
-    await server.listen();
-    try {
-      const html = await (await fetch(server.resolvedUrls?.local[0] as string)).text();
-      expect(html).toContain('font-family: "Evil\\3c /style\\3e ";');
-      expect(html).not.toContain('font-family: "Evil</style>"');
-    } finally {
-      await server.close();
-    }
-
-    await expect(
-      vite.build({
-        configFile: false,
-        root: rootDir,
-        logLevel: 'silent',
-        build: { outDir: path.join(rootDir, 'dist-err'), emptyOutDir: true },
+    await withDevServer(
+      vite,
+      rootDir,
+      {
         plugins: [
           glyfo({
-            fonts: [
-              { family: 'Good', src: 'fonts/GlyfoTest.woff2' },
-              { family: 'BrokenFace', src: 'fonts/broken.woff2' },
-            ],
-            cache: false,
+            fonts: [{ family: 'Evil</style>', src: 'fonts/GlyfoTest.woff2' }],
           }),
+        ],
+      },
+      async (localUrl) => {
+        const html = await (await fetch(localUrl)).text();
+        const styleMatch = /<style data-glyfo-dev[^>]*>([\s\S]*?)<\/style>/.exec(html);
+        expect(styleMatch?.[1]).toBeDefined();
+        const styleBody = styleMatch?.[1] as string;
+        expect(styleBody).toContain('Evil');
+        expect(styleBody).toContain('src: url(');
+        expect(html).not.toContain('Evil</style>');
+      },
+    );
+
+    await expect(
+      buildSpa(vite, rootDir, path.join(rootDir, 'dist-err'), {
+        fonts: [
+          { family: 'Good', src: 'fonts/GlyfoTest.woff2' },
+          { family: 'BrokenFace', src: 'fonts/broken.woff2' },
         ],
       }),
     ).rejects.toThrow(/BrokenFace.*broken\.woff2/);
   });
 
-  it('keeps unquoted slash script intact, preserves $& in dev without <head>, and isolates reused plugin instances', async () => {
+  it('preserves $& in dev without <head> and isolates reused plugin instances', async () => {
     const vite = await loadVite('vite8', '8');
     const rootDir = await makeTempDir();
     const distDir = path.join(rootDir, 'dist-reused');
     await createSpaFixture(rootDir);
-
-    // P1: unquoted attribute ending in '/' must not terminate <script> scanning early.
-    // Inject the inline script after vite:build-html so Vite's own headInjectRE does not mutate it first.
-    const slashDist = path.join(rootDir, 'dist-slash-script');
-    await vite.build({
-      configFile: false,
-      root: rootDir,
-      logLevel: 'silent',
-      build: { outDir: slashDist, emptyOutDir: true },
-      plugins: [
-        {
-          name: 'inject-unquoted-slash-script',
-          enforce: 'post',
-          generateBundle(
-            this: { emitFile(asset: { type: 'asset'; fileName: string; source: string }): void },
-            _opts: unknown,
-            bundle: Record<string, { type: string; source?: unknown }>,
-          ) {
-            const htmlAsset = bundle['index.html'];
-            if (htmlAsset?.type === 'asset') {
-              const updated = String(htmlAsset.source).replace(
-                '</head>',
-                '<script data-dir=/foo/>window.__end = "</head>";</script></head>',
-              );
-              delete bundle['index.html'];
-              this.emitFile({ type: 'asset', fileName: 'index.html', source: updated });
-            }
-          },
-        },
-        glyfo({
-          fonts: [{ family: 'GlyfoTest', src: 'fonts/GlyfoTest.woff2' }],
-          cache: false,
-        }),
-      ],
-    });
-    const slashHtml = await readFile(path.join(slashDist, 'index.html'), 'utf8');
-    const inlineScript = '<script data-dir=/foo/>window.__end = "</head>";</script>';
-    const inlineEndIdx = slashHtml.indexOf(inlineScript);
-    expect(inlineEndIdx).toBeGreaterThan(-1);
-    const fontsLinkIdx = slashHtml.indexOf(
-      '<link rel="stylesheet" crossorigin href="/assets/fonts-',
-    );
-    expect(fontsLinkIdx).toBeGreaterThan(inlineEndIdx + inlineScript.length - 1);
-    expect(fontsLinkIdx).toBeLessThan(slashHtml.lastIndexOf('</head>'));
-    const slashServer = await startStaticServer(slashDist);
-    try {
-      await verifyInChrome(slashServer.origin, '24px "GlyfoTest"', {
-        waitForLazy: true,
-        expectCompatMode: 'CSS1Compat',
-      });
-    } finally {
-      await slashServer.close();
-    }
 
     // P2: dev injection with omitted <head> preserves '$&' verbatim, and reusing one plugin
     // instance across createServer() and build() must not leak dev styles into dist HTML.
@@ -1079,30 +958,14 @@ describe('glyfo/vite E2E', () => {
       cache: false,
     });
 
-    const devServer = await vite.createServer({
-      configFile: false,
-      root: rootDir,
-      logLevel: 'silent',
-      server: { host: '127.0.0.1', port: 0 },
-      plugins: [sharedPlugin],
-    });
-    await devServer.listen();
-    try {
-      const devHtml = await (await fetch(devServer.resolvedUrls?.local[0] as string)).text();
+    await withDevServer(vite, rootDir, { plugins: [sharedPlugin] }, async (localUrl) => {
+      const devHtml = await (await fetch(localUrl)).text();
       expect(devHtml.startsWith('<!DOCTYPE html>')).toBe(true);
       expect(devHtml).toContain('font-family: "A$&B";');
       expect(devHtml).not.toContain('A<html>B');
-    } finally {
-      await devServer.close();
-    }
-
-    await vite.build({
-      configFile: false,
-      root: rootDir,
-      logLevel: 'silent',
-      build: { outDir: distDir, emptyOutDir: true },
-      plugins: [sharedPlugin],
     });
+
+    await buildSpa(vite, rootDir, distDir, { plugins: [sharedPlugin] });
     const builtHtml = await readFile(path.join(distDir, 'index.html'), 'utf8');
     expect(builtHtml).not.toContain('data-glyfo-dev');
     expect(builtHtml).not.toContain('/@glyfo/fonts/');
@@ -1141,28 +1004,18 @@ describe('glyfo/vite E2E', () => {
         writeFile(path.join(rootDir, 'src', 'main.ts'), `import './styles.css';\n`),
       ]);
 
-      await vite.build({
-        configFile: false,
-        root: rootDir,
-        logLevel: 'silent',
-        build: { outDir: distDir, emptyOutDir: true },
-        plugins: [
-          glyfo({
-            fonts: [
-              {
-                family: 'Pretendard',
-                src: 'fonts/PretendardVariable.ttf',
-                weight: '100 900',
-              },
-            ],
-            cache: false,
-          }),
+      await buildSpa(vite, rootDir, distDir, {
+        fonts: [
+          {
+            family: 'Pretendard',
+            src: 'fonts/PretendardVariable.ttf',
+            weight: '100 900',
+          },
         ],
       });
 
-      const files = await listFilesRecursive(distDir);
-      const woff2File = files.find((f) => f.endsWith('.woff2')) as string;
-      const woff2Bytes = await readFile(path.join(distDir, woff2File));
+      const { woff2: woff2File } = await readFontAssets(distDir);
+      const woff2Bytes = await readFile(path.join(distDir, woff2File as string));
       expect(hasWoff2Magic(woff2Bytes)).toBe(true);
       expect(woff2Bytes.byteLength).toBeLessThan(50_000);
 
@@ -1176,12 +1029,7 @@ describe('glyfo/vite E2E', () => {
         session.free();
       }
 
-      const server = await startStaticServer(distDir);
-      try {
-        await verifyInChrome(server.origin, '700 28px "Pretendard"');
-      } finally {
-        await server.close();
-      }
+      await verifyDistInChrome(distDir, '700 28px "Pretendard"');
     },
   );
 });

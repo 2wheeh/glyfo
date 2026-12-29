@@ -28,6 +28,30 @@ use read_fonts::{
 
 const ALL_CODEPOINTS: &[u32] = &[0x0041, 0x0042, 0xAC00, 0x1_F600];
 
+fn subset_default(font_bytes: &[u8], codepoints: &[u32]) -> Vec<u8> {
+    FontSession::new(font_bytes)
+        .unwrap()
+        .subset(codepoints, &SubsetOptions::default())
+        .unwrap()
+        .sfnt_bytes
+}
+
+fn metadata_of(font_bytes: &[u8]) -> glyfo::FontMetadata {
+    FontSession::new(font_bytes).unwrap().metadata().unwrap()
+}
+
+fn has_name_record(font_bytes: &[u8], name_id: u16, expected: &str) -> bool {
+    let font = FontRef::new(font_bytes).unwrap();
+    let name = font.name().unwrap();
+    name.name_record()
+        .iter()
+        .filter(|rec| rec.name_id() == NameId::new(name_id))
+        .any(|rec| {
+            rec.string(name.string_data())
+                .is_ok_and(|decoded| decoded.to_string() == expected)
+        })
+}
+
 fn gsub_feature_tags(font_bytes: &[u8]) -> Vec<String> {
     let font = FontRef::new(font_bytes).unwrap();
     let Ok(gsub) = font.gsub() else {
@@ -428,14 +452,7 @@ fn retains_neutral_mixed_locale_and_legacy_names() {
         (0, 3, 0x0000, 4, "Unicode Family Regular"),
         (0, 3, 0x0000, 6, "UnicodeFamily-Regular"),
     ]);
-    let neutral_sub = FontSession::new(&neutral_bytes)
-        .unwrap()
-        .subset(&[0x0041], &SubsetOptions::default())
-        .unwrap();
-    let neutral_meta = FontSession::new(&neutral_sub.sfnt_bytes)
-        .unwrap()
-        .metadata()
-        .unwrap();
+    let neutral_meta = metadata_of(&subset_default(&neutral_bytes, &[0x0041]));
     assert_eq!(neutral_meta.names.family.as_deref(), Some("Unicode Family"));
 
     let mixed_bytes = synthetic_ttf_with_custom_names(&[
@@ -444,29 +461,17 @@ fn retains_neutral_mixed_locale_and_legacy_names() {
         (3, 1, 0x0411, 4, "混在フォント Regular"),
         (3, 1, 0x0409, 6, "MixedFont-Regular"),
     ]);
-    let mixed_sub = FontSession::new(&mixed_bytes)
-        .unwrap()
-        .subset(&[0x0041], &SubsetOptions::default())
-        .unwrap();
-    let mixed_meta = FontSession::new(&mixed_sub.sfnt_bytes)
-        .unwrap()
-        .metadata()
-        .unwrap();
+    let mixed_meta = metadata_of(&subset_default(&mixed_bytes, &[0x0041]));
     assert_eq!(mixed_meta.names.family.as_deref(), Some("混在フォント"));
     assert_eq!(
         mixed_meta.names.postscript_name.as_deref(),
         Some("MixedFont-Regular")
     );
 
-    let mac_roman_bytes = synthetic_ttf_with_mac_roman_names();
-    let mac_sub = FontSession::new(&mac_roman_bytes)
-        .unwrap()
-        .subset(&[0x0041], &SubsetOptions::default())
-        .unwrap();
-    let mac_meta = FontSession::new(&mac_sub.sfnt_bytes)
-        .unwrap()
-        .metadata()
-        .unwrap();
+    let mac_meta = metadata_of(&subset_default(
+        &synthetic_ttf_with_mac_roman_names(),
+        &[0x0041],
+    ));
     assert_eq!(mac_meta.names.family.as_deref(), Some("Mac Roman"));
     assert_eq!(
         mac_meta.names.postscript_name.as_deref(),
@@ -483,11 +488,8 @@ fn retains_table_referenced_names_and_ignores_empty_preferred_records() {
         (3, 1, 0x0409, 6, "VarFamily-Regular"),
         (3, 1, 0x0411, 256, "ウェイト"),
     ]);
-    let fvar_sub = FontSession::new(&fvar_bytes)
-        .unwrap()
-        .subset(&[0x0041], &SubsetOptions::default())
-        .unwrap();
-    let out_font = FontRef::new(&fvar_sub.sfnt_bytes).unwrap();
+    let fvar_sub = subset_default(&fvar_bytes, &[0x0041]);
+    let out_font = FontRef::new(&fvar_sub).unwrap();
     let axis_name_id = out_font
         .fvar()
         .unwrap()
@@ -496,16 +498,7 @@ fn retains_table_referenced_names_and_ignores_empty_preferred_records() {
         .axes()[0]
         .axis_name_id();
     assert_eq!(axis_name_id, NameId::new(256));
-    let out_name = out_font.name().unwrap();
-    let axis_label = out_name
-        .name_record()
-        .iter()
-        .find(|rec| rec.name_id() == NameId::new(256))
-        .expect("fvar axis name ID 256 must be retained")
-        .string(out_name.string_data())
-        .unwrap()
-        .to_string();
-    assert_eq!(axis_label, "ウェイト");
+    assert!(has_name_record(&fvar_sub, 256, "ウェイト"));
 
     // Empty preferred English record must not suppress usable Japanese fallback.
     let empty_pref_bytes = synthetic_ttf_with_fvar_and_custom_names(&[
@@ -516,46 +509,20 @@ fn retains_table_referenced_names_and_ignores_empty_preferred_records() {
         (3, 1, 0x0409, 256, ""),
         (3, 1, 0x0411, 256, "ウェイト"),
     ]);
-    let empty_pref_sub = FontSession::new(&empty_pref_bytes)
-        .unwrap()
-        .subset(&[0x0041], &SubsetOptions::default())
-        .unwrap();
-    let empty_pref_font = FontRef::new(&empty_pref_sub.sfnt_bytes).unwrap();
-    let empty_pref_name = empty_pref_font.name().unwrap();
-    assert!(
-        empty_pref_name
-            .name_record()
-            .iter()
-            .filter(|rec| rec.name_id() == NameId::new(256))
-            .any(|rec| rec
-                .string(empty_pref_name.string_data())
-                .is_ok_and(|decoded| decoded.to_string() == "ウェイト"))
-    );
+    assert!(has_name_record(
+        &subset_default(&empty_pref_bytes, &[0x0041]),
+        256,
+        "ウェイト"
+    ));
 
     // Corrupt preferred English ID 256 must be excluded without dropping the `name` table.
-    let corrupt_pref_bytes = synthetic_ttf_with_corrupt_preferred_name();
-    let corrupt_pref_sub = FontSession::new(&corrupt_pref_bytes)
-        .unwrap()
-        .subset(&[0x0041], &SubsetOptions::default())
-        .unwrap();
-    let corrupt_pref_session = FontSession::new(&corrupt_pref_sub.sfnt_bytes).unwrap();
-    let corrupt_pref_meta = corrupt_pref_session.metadata().unwrap();
+    let corrupt_pref_sub = subset_default(&synthetic_ttf_with_corrupt_preferred_name(), &[0x0041]);
     assert_eq!(
-        corrupt_pref_meta.names.family.as_deref(),
+        metadata_of(&corrupt_pref_sub).names.family.as_deref(),
         Some("Var Family")
     );
-    let corrupt_pref_font = FontRef::new(&corrupt_pref_sub.sfnt_bytes).unwrap();
-    assert!(corrupt_pref_font.fvar().is_ok());
-    let corrupt_pref_name = corrupt_pref_font.name().unwrap();
-    assert!(
-        corrupt_pref_name
-            .name_record()
-            .iter()
-            .filter(|rec| rec.name_id() == NameId::new(256))
-            .any(|rec| rec
-                .string(corrupt_pref_name.string_data())
-                .is_ok_and(|decoded| decoded.to_string() == "ウェイト"))
-    );
+    assert!(FontRef::new(&corrupt_pref_sub).unwrap().fvar().is_ok());
+    assert!(has_name_record(&corrupt_pref_sub, 256, "ウェイト"));
 }
 
 #[test]
@@ -571,27 +538,17 @@ fn retains_stat_and_gsub_feature_params_with_distinct_locales() {
         (3, 1, 0x040C, 259, "Repli"),
         (3, 1, 0x0410, 260, "Stile 1"),
     ]);
-    let closure_sub = FontSession::new(&closure_bytes)
-        .unwrap()
-        .subset(&[0x0041], &SubsetOptions::default())
-        .unwrap();
-    let closure_font = FontRef::new(&closure_sub.sfnt_bytes).unwrap();
-    let closure_name = closure_font.name().unwrap();
+    let closure_sub = subset_default(&closure_bytes, &[0x0041]);
     for (id, expected) in [
         (257_u16, "軸名"),
         (258, "Normal"),
         (259, "Repli"),
         (260, "Stile 1"),
     ] {
-        let actual = closure_name
-            .name_record()
-            .iter()
-            .find(|rec| rec.name_id() == NameId::new(id))
-            .unwrap_or_else(|| panic!("name ID {id} must be retained"))
-            .string(closure_name.string_data())
-            .unwrap()
-            .to_string();
-        assert_eq!(actual, expected);
+        assert!(
+            has_name_record(&closure_sub, id, expected),
+            "name ID {id} must retain {expected:?}"
+        );
     }
 }
 
@@ -606,7 +563,7 @@ fn metadata_ignores_empty_whitespace_and_nul_preferred_names() {
         (3, 1, 0x0411, 4, "日本語フル"),
         (3, 1, 0x0409, 6, "  \0  "),
     ]);
-    let meta = FontSession::new(&bytes).unwrap().metadata().unwrap();
+    let meta = metadata_of(&bytes);
     assert_eq!(meta.names.family.as_deref(), Some("日本語ファミリー"));
     assert_eq!(meta.names.subfamily.as_deref(), Some("標準"));
     assert_eq!(meta.names.full_name.as_deref(), Some("日本語フル"));
@@ -615,31 +572,16 @@ fn metadata_ignores_empty_whitespace_and_nul_preferred_names() {
 
 #[test]
 fn resolves_duplicate_name_keys_without_dropping_valid_values() {
-    let opts = SubsetOptions::default();
-
     for font_bytes in [
         synthetic_ttf_with_duplicate_name_keys_fvar(),
         synthetic_ttf_with_duplicate_corrupt_name_key_fvar(),
     ] {
-        let sub = FontSession::new(&font_bytes)
-            .unwrap()
-            .subset(&[0x0041], &opts)
-            .unwrap();
-        let reopened = FontSession::new(&sub.sfnt_bytes).unwrap();
-        let meta = reopened.metadata().unwrap();
-        assert_eq!(meta.names.family.as_deref(), Some("Dup Family"));
-
-        let out_font = FontRef::new(&sub.sfnt_bytes).unwrap();
-        let out_name = out_font.name().unwrap();
-        assert!(
-            out_name
-                .name_record()
-                .iter()
-                .filter(|rec| rec.name_id() == NameId::new(256))
-                .any(|rec| rec
-                    .string(out_name.string_data())
-                    .is_ok_and(|decoded| decoded.to_string() == "Weight"))
+        let sub = subset_default(&font_bytes, &[0x0041]);
+        assert_eq!(
+            metadata_of(&sub).names.family.as_deref(),
+            Some("Dup Family")
         );
+        assert!(has_name_record(&sub, 256, "Weight"));
     }
 }
 
@@ -648,21 +590,17 @@ fn normalizes_format1_language_tagged_korean_names_and_rejects_unmapped_only_fam
     let opts = SubsetOptions::default();
 
     // Format 1 ko-KR with English family preserves both family and family_ko.
-    let with_en = synthetic_ttf_with_format1_lang_tag_names(true, "ko-KR");
-    let with_en_sub = FontSession::new(&with_en)
-        .unwrap()
-        .subset(&[0x0041], &opts)
-        .unwrap();
-    let with_en_meta = FontSession::new(&with_en_sub.sfnt_bytes)
-        .unwrap()
-        .metadata()
-        .unwrap();
+    let with_en_sub = subset_default(
+        &synthetic_ttf_with_format1_lang_tag_names(true, "ko-KR"),
+        &[0x0041],
+    );
+    let with_en_meta = metadata_of(&with_en_sub);
     assert_eq!(with_en_meta.names.family.as_deref(), Some("Glyfo Test"));
     assert_eq!(
         with_en_meta.names.family_ko.as_deref(),
         Some("글리포 테스트")
     );
-    let with_en_font = FontRef::new(&with_en_sub.sfnt_bytes).unwrap();
+    let with_en_font = FontRef::new(&with_en_sub).unwrap();
     let with_en_name = with_en_font.name().unwrap();
     assert_eq!(with_en_name.version(), 0);
     assert!(
@@ -673,21 +611,17 @@ fn normalizes_format1_language_tagged_korean_names_and_rejects_unmapped_only_fam
     );
 
     // Format 1 ko-KR without English family preserves Korean name with normalized LCID.
-    let ko_only = synthetic_ttf_with_format1_lang_tag_names(false, "ko-KR");
-    let ko_only_sub = FontSession::new(&ko_only)
-        .unwrap()
-        .subset(&[0x0041], &opts)
-        .unwrap();
-    let ko_only_meta = FontSession::new(&ko_only_sub.sfnt_bytes)
-        .unwrap()
-        .metadata()
-        .unwrap();
+    let ko_only_sub = subset_default(
+        &synthetic_ttf_with_format1_lang_tag_names(false, "ko-KR"),
+        &[0x0041],
+    );
+    let ko_only_meta = metadata_of(&ko_only_sub);
     assert_eq!(ko_only_meta.names.family.as_deref(), Some("글리포 테스트"));
     assert_eq!(
         ko_only_meta.names.family_ko.as_deref(),
         Some("글리포 테스트")
     );
-    let ko_only_font = FontRef::new(&ko_only_sub.sfnt_bytes).unwrap();
+    let ko_only_font = FontRef::new(&ko_only_sub).unwrap();
     assert!(
         ko_only_font
             .name()
@@ -712,47 +646,34 @@ fn normalizes_format1_language_tagged_korean_names_and_rejects_unmapped_only_fam
     assert!(matches!(opaque_err, Err(GlyfoError::SubsetFailed(_))));
 
     // Format 1 en-GB normalizes to Windows LCID 0x0809 and keeps readable family.
-    let opaque_en_gb = synthetic_ttf_with_format1_and_opaque_mac_japanese("en-GB");
-    let en_gb_sub = FontSession::new(&opaque_en_gb)
-        .unwrap()
-        .subset(&[0x0041], &opts)
-        .unwrap();
-    let en_gb_meta = FontSession::new(&en_gb_sub.sfnt_bytes)
-        .unwrap()
-        .metadata()
-        .unwrap();
-    assert_eq!(en_gb_meta.names.family.as_deref(), Some("Example"));
+    let en_gb_sub = subset_default(
+        &synthetic_ttf_with_format1_and_opaque_mac_japanese("en-GB"),
+        &[0x0041],
+    );
+    assert_eq!(
+        metadata_of(&en_gb_sub).names.family.as_deref(),
+        Some("Example")
+    );
 
     // Existing Windows UCS-4 (3, 10, 0x0412) Korean family takes precedence over Format 1 ko-KR.
-    let ucs4_ko = synthetic_ttf_with_format1_ko_and_windows_ucs4_ko();
-    let ucs4_ko_sub = FontSession::new(&ucs4_ko)
-        .unwrap()
-        .subset(&[0x0041], &opts)
-        .unwrap();
-    let ucs4_ko_meta = FontSession::new(&ucs4_ko_sub.sfnt_bytes)
-        .unwrap()
-        .metadata()
-        .unwrap();
+    let ucs4_ko_meta = metadata_of(&subset_default(
+        &synthetic_ttf_with_format1_ko_and_windows_ucs4_ko(),
+        &[0x0041],
+    ));
     assert_eq!(ucs4_ko_meta.names.family.as_deref(), Some("Glyfo Test"));
     assert_eq!(ucs4_ko_meta.names.family_ko.as_deref(), Some("기본"));
 }
 
 #[test]
 fn matches_format1_korean_id16_case_insensitively() {
-    let opts = SubsetOptions::default();
     for tag in ["ko-KR", "ko-kr", "KO-KR"] {
         let font_bytes = synthetic_ttf_with_mixed_case_format1_ko_id16(tag);
-        let session = FontSession::new(&font_bytes).unwrap();
         assert_eq!(
-            session.metadata().unwrap().names.family_ko.as_deref(),
+            metadata_of(&font_bytes).names.family_ko.as_deref(),
             Some("기본")
         );
-        let sub = session.subset(&[0x0041], &opts).unwrap();
-        let out_meta = FontSession::new(&sub.sfnt_bytes)
-            .unwrap()
-            .metadata()
-            .unwrap();
-        assert_eq!(out_meta.names.family_ko.as_deref(), Some("기본"));
+        let sub = subset_default(&font_bytes, &[0x0041]);
+        assert_eq!(metadata_of(&sub).names.family_ko.as_deref(), Some("기본"));
     }
 }
 
