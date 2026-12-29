@@ -15,6 +15,78 @@ export interface FontFaceInput {
 }
 
 const RAW_TEXT_ELEMENTS = new Set(['script', 'style', 'title', 'textarea']);
+const VALID_FONT_DISPLAY = new Set(['auto', 'block', 'swap', 'fallback', 'optional']);
+const UNSAFE_CSS_DESCRIPTOR_RE = /[;{}<>"'\\\0]|\/\*|\*\//;
+const CLOSING_STYLE_TAG_RE = /<\/style(?=[\s/>]|$)/i;
+
+export interface FontFaceDescriptorsInput {
+  readonly family: string;
+  readonly weight?: string | number;
+  readonly style?: string;
+  readonly display?: string;
+}
+
+export interface StyleBlockOptions {
+  readonly dev?: boolean;
+  readonly cspNonce?: string;
+}
+
+function hasBalancedCssDelimiters(value: string): boolean {
+  const stack: string[] = [];
+  for (let i = 0; i < value.length; i += 1) {
+    const ch = value.charAt(i);
+    if (ch === '(') {
+      stack.push(')');
+    } else if (ch === '[') {
+      stack.push(']');
+    } else if (ch === ')' || ch === ']') {
+      if (stack.pop() !== ch) {
+        return false;
+      }
+    }
+  }
+  return stack.length === 0;
+}
+
+function isSafeCssDescriptorValue(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.trim().length > 0 &&
+    !UNSAFE_CSS_DESCRIPTOR_RE.test(value) &&
+    hasBalancedCssDelimiters(value)
+  );
+}
+
+export function validateFontFaceDescriptors(input: FontFaceDescriptorsInput): void {
+  if (input.weight !== undefined) {
+    if (typeof input.weight === 'number') {
+      if (!Number.isFinite(input.weight)) {
+        throw new Error(
+          `[glyfo] Invalid font-weight descriptor for "${input.family}": expected a finite number.`,
+        );
+      }
+    } else if (!isSafeCssDescriptorValue(input.weight)) {
+      throw new Error(
+        `[glyfo] Invalid font-weight descriptor for "${input.family}": "${String(input.weight)}".`,
+      );
+    }
+  }
+
+  if (input.style !== undefined && !isSafeCssDescriptorValue(input.style)) {
+    throw new Error(
+      `[glyfo] Invalid font-style descriptor for "${input.family}": "${String(input.style)}".`,
+    );
+  }
+
+  if (
+    input.display !== undefined &&
+    (typeof input.display !== 'string' || !VALID_FONT_DISPLAY.has(input.display))
+  ) {
+    throw new Error(
+      `[glyfo] Invalid font-display descriptor for "${input.family}": "${String(input.display)}".`,
+    );
+  }
+}
 
 export function escapeCssString(value: string): string {
   return value
@@ -41,6 +113,7 @@ export function formatUnicodeRange(range: UnicodeRange.Input): string {
 }
 
 export function renderFontFace(input: FontFaceInput): string {
+  validateFontFaceDescriptors(input);
   const lines = [
     '@font-face {',
     `  font-family: "${escapeCssString(input.family)}";`,
@@ -93,7 +166,7 @@ function findRawTextEnd(html: string, start: number, tagName: string): number {
   }
 }
 
-function findStylesheetInsertIndex(html: string): number {
+function findHeadInsertIndex(html: string): number {
   const n = html.length;
   let i = 0;
   let bodyStart = -1;
@@ -189,16 +262,43 @@ function findStylesheetInsertIndex(html: string): number {
   return 0;
 }
 
-export function injectStylesheetLink(html: string, href: string): string {
-  const linkTag = `    <link rel="stylesheet" crossorigin href="${escapeHtmlAttr(href)}">\n`;
-  const pos = findStylesheetInsertIndex(html);
-  return `${html.slice(0, pos)}${linkTag}${html.slice(pos)}`;
+function formatNonceAttr(cspNonce: string | undefined): string {
+  return cspNonce !== undefined && cspNonce.length > 0
+    ? ` nonce="${escapeHtmlAttr(cspNonce)}"`
+    : '';
 }
 
-export function injectStyleBlock(html: string, css: string): string {
-  const styleTag = `    <style data-glyfo-dev>\n${css}</style>\n`;
-  const pos = findStylesheetInsertIndex(html);
-  return `${html.slice(0, pos)}${styleTag}${html.slice(pos)}`;
+export function renderPreloadLink(href: string): string {
+  return `    <link rel="preload" as="font" type="font/woff2" crossorigin href="${escapeHtmlAttr(href)}">\n`;
+}
+
+export function renderStylesheetLink(href: string, cspNonce?: string): string {
+  return `    <link rel="stylesheet" crossorigin${formatNonceAttr(cspNonce)} href="${escapeHtmlAttr(href)}">\n`;
+}
+
+export function renderStyleBlock(css: string, options: StyleBlockOptions = {}): string {
+  if (CLOSING_STYLE_TAG_RE.test(css)) {
+    throw new Error('[glyfo] Generated inline CSS contains an unsafe </style> closing sequence.');
+  }
+  const marker = options.dev === true ? 'data-glyfo-dev' : 'data-glyfo';
+  return `    <style ${marker}${formatNonceAttr(options.cspNonce)}>\n${css}</style>\n`;
+}
+
+export function injectHeadMarkup(html: string, markup: string): string {
+  const pos = findHeadInsertIndex(html);
+  return `${html.slice(0, pos)}${markup}${html.slice(pos)}`;
+}
+
+export function injectStylesheetLink(html: string, href: string, cspNonce?: string): string {
+  return injectHeadMarkup(html, renderStylesheetLink(href, cspNonce));
+}
+
+export function injectStyleBlock(
+  html: string,
+  css: string,
+  options: StyleBlockOptions = { dev: true },
+): string {
+  return injectHeadMarkup(html, renderStyleBlock(css, options));
 }
 
 export function fontMimeAndFormat(filePath: string): {

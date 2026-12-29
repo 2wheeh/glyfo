@@ -26,10 +26,12 @@ export default defineConfig({
           family: 'Pretendard',
           src: 'src/assets/PretendardVariable.ttf',
           weight: '100 900',
+          preload: true,
         },
       ],
       extraChars: '0123456789',
       unicodeRanges: [UnicodeRange.ascii],
+      inlineCss: true,
       cache: true,
       manifest: true,
     }),
@@ -39,8 +41,8 @@ export default defineConfig({
 
 ### How It Works
 
-- **Build (`generateBundle` `order: 'post'`):** Extracts codepoints from the final tree-shaken HTML, JS, and CSS bundle, subsets each declared face (`.ttf`, `.otf`, or `.woff2`) into a hashed `.woff2`, and emits a standalone `assets/fonts-<hash>.css` injected into HTML assets via `<link rel="stylesheet" crossorigin href="...">`. Existing JS and CSS chunks are never mutated or rehashed.
-- **Manifest & URLs:** Respects `base` (`'/'`, `'/subpath/'`, `'./'`) and `experimental.renderBuiltUrl` for CSS font URLs and HTML stylesheet links. When `build.manifest` is enabled, `.vite/manifest.json` entry `css` and `assets` arrays are patched while remaining bundle-relative.
+- **Build (`generateBundle` `order: 'post'`):** Extracts codepoints from the final tree-shaken HTML, JS, and CSS bundle, subsets each declared face (`.ttf`, `.otf`, or `.woff2`) into a hashed `.woff2`, and emits a standalone `assets/fonts-<hash>.css` injected into HTML assets via `<link rel="stylesheet" crossorigin href="...">`. Opt-in `preload` (plugin-level or per-face) injects `<link rel="preload" as="font" type="font/woff2" crossorigin href="...">`, and `inlineCss: true` embeds `@font-face` rules directly in `<style data-glyfo>` per HTML asset instead of emitting an external stylesheet. Existing JS and CSS chunks are never mutated or rehashed.
+- **Manifest, CSP & URLs:** Respects `base` (`'/'`, `'/subpath/'`, `'./'`), `experimental.renderBuiltUrl`, and `html.cspNonce` for CSS font URLs, preload links, and inline/external style tags. When `build.manifest` is enabled, `.vite/manifest.json` entry `css` (when external CSS is emitted) and `assets` arrays are patched while remaining bundle-relative.
 - **Dev Server (`vite dev`):** Serves raw font files from `/@glyfo/fonts/...` (`Cache-Control: no-store`) and injects matching `@font-face` declarations via `<style data-glyfo-dev>` so `font-family` names stay consistent between dev and production builds.
 - **Scope:** Automatic extraction targets HTML-based SPA/SSG client builds. For SSR-generated or dynamically rendered content, provide characters explicitly with `extraChars` or `unicodeRanges` in the client build; SSR/server-only builds are skipped automatically.
 
