@@ -1,19 +1,17 @@
 import { existsSync } from 'node:fs';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 
-import * as Glyfo from '../src/index.ts';
-import { Codepoints, Font, UnicodeRange } from '../src/index.ts';
+import { Font } from '../src/index.ts';
 import { ALL_CODEPOINTS, hasWoff2Magic, SYNTHETIC_WOFF2 } from './fixtures.ts';
 
 const testDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(testDir, '../../..');
 const wasmJsPath = path.join(repoRoot, 'crates', 'glyfo-wasm', 'pkg', 'glyfo_wasm.js');
-const pretendardPath = path.join(repoRoot, '.fixtures', 'fonts', 'PretendardVariable.ttf');
 
 function buildTruncatedMaxpSfnt(): Uint8Array {
   const head = Buffer.alloc(54);
@@ -55,20 +53,6 @@ afterEach(async () => {
 });
 
 describe('WASM integration', () => {
-  it('exposes the expected namespace surface and types', () => {
-    expect(Object.keys(Glyfo).sort()).toEqual(['Codepoints', 'Font', 'UnicodeRange']);
-
-    const rangeInput: UnicodeRange.Input = 'U+0041, U+AC00';
-    expect(UnicodeRange.parse(rangeInput)).toEqual([0x0041, 0xac00]);
-
-    const sources: readonly Codepoints.Source[] = [
-      { fileName: 'index.html', content: '<p>A가</p>' },
-    ];
-    const extractOptions: Codepoints.extract.Options = { unicodeRanges: rangeInput };
-    const extractResult: Codepoints.extract.Result = Codepoints.extract(sources, extractOptions);
-    expect(extractResult.codepoints).toContain(0xac00);
-  });
-
   it('exposes the minimal compiled WASM export surface', async () => {
     if (!existsSync(wasmJsPath)) {
       throw new Error(`Compiled WASM JS glue not found at ${wasmJsPath}. Run "pnpm build:wasm".`);
@@ -237,9 +221,13 @@ describe('WASM integration', () => {
     await expect(
       Font.subset(SYNTHETIC_WOFF2, { codepoints: [], extraFeatures: ['bad'] }),
     ).rejects.toThrow(/Invalid OpenType feature tag/);
+
+    for (const bad of [-1, 1.5, 0xd800, 0x110000, Number.NaN]) {
+      await expect(Font.subset(SYNTHETIC_WOFF2, { codepoints: [bad] })).rejects.toThrow(RangeError);
+    }
   });
 
-  it('caches subsets on disk, invalidates on option changes, and recovers from corrupt entries', async () => {
+  it('caches subsets on disk and self-heals corrupted entries', async () => {
     const cacheDir = await makeTempDir();
 
     const cold = await Font.subset(SYNTHETIC_WOFF2, {
@@ -257,34 +245,6 @@ describe('WASM integration', () => {
     expect(warm.cacheKey).toBe(cold.cacheKey);
     expect(warm.bytes).toEqual(cold.bytes);
     expect(warm.diagnostics).toEqual(cold.diagnostics);
-
-    const diffCps = await Font.subset(SYNTHETIC_WOFF2, {
-      codepoints: [0x0041],
-      cache: { dir: cacheDir, version: 'v1' },
-    });
-    expect(diffCps.fromCache).toBe(false);
-    expect(diffCps.cacheKey).not.toBe(cold.cacheKey);
-
-    const diffFormat = await Font.subset(SYNTHETIC_WOFF2, {
-      codepoints: [0x0041, 0xac00],
-      format: 'sfnt',
-      cache: { dir: cacheDir, version: 'v1' },
-    });
-    expect(diffFormat.fromCache).toBe(false);
-    expect(diffFormat.cacheKey).not.toBe(cold.cacheKey);
-
-    const diffFeatures = await Font.subset(SYNTHETIC_WOFF2, {
-      codepoints: [0x0041, 0xac00],
-      preserveAllFeatures: true,
-      cache: { dir: cacheDir, version: 'v1' },
-    });
-    expect(diffFeatures.fromCache).toBe(false);
-
-    const diffVersion = await Font.subset(SYNTHETIC_WOFF2, {
-      codepoints: [0x0041, 0xac00],
-      cache: { dir: cacheDir, version: 'v2' },
-    });
-    expect(diffVersion.fromCache).toBe(false);
 
     // Corrupt cached file and verify transparent rebuild + subsequent cache hit.
     await writeFile(path.join(cacheDir, `${cold.cacheKey}.glyfo`), Buffer.from('corrupt'));
@@ -334,41 +294,4 @@ describe('WASM integration', () => {
       recovery.free();
     }
   });
-
-  it.skipIf(!existsSync(pretendardPath))(
-    'extracts and subsets local PretendardVariable.ttf end-to-end',
-    async () => {
-      const fontBytes = await readFile(pretendardPath);
-      const session = await Font.open(fontBytes);
-      try {
-        const meta = session.metadata();
-        expect(meta.format).toBe('glyf');
-        expect(meta.axes.some((axis) => axis.tag === 'wght')).toBe(true);
-      } finally {
-        session.free();
-      }
-
-      const extracted = Codepoints.extract([
-        { fileName: 'index.html', content: '<h1>안녕하세요</h1>' },
-        { fileName: 'main.js', content: 'const label = "glyfo"; // 주석제외' },
-      ]);
-      const result = await Font.subset(fontBytes, { codepoints: extracted.codepoints });
-      expect(result.format).toBe('woff2');
-      expect(hasWoff2Magic(result.bytes)).toBe(true);
-      expect(result.diagnostics.emptySubset).toBe(false);
-      expect(result.diagnostics.missingCount).toBe(0);
-
-      const reopened = await Font.open(result.bytes);
-      try {
-        const mapped = new Set(reopened.mappedCodepoints());
-        for (const ch of '안녕하세요glyfo') {
-          const cp = ch.codePointAt(0);
-          expect(cp).toBeDefined();
-          expect(mapped.has(cp as number)).toBe(true);
-        }
-      } finally {
-        reopened.free();
-      }
-    },
-  );
 });

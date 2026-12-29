@@ -14,6 +14,7 @@
     "lint": "vp lint",
     "release": "pnpm build && changeset publish",
     "test": "vp test --project unit --project wasm",
+    "test:e2e": "vp test --project e2e",
     "test:pack": "vp test --project pack",
     "test:unit": "vp test --project unit",
     "test:wasm": "vp test --project wasm",
@@ -22,8 +23,12 @@
   "devDependencies": {
     "@changesets/cli": "catalog:",
     "@types/node": "catalog:",
+    "playwright-core": "catalog:",
     "typescript": "catalog:",
-    "vite-plus": "catalog:"
+    "vite-plus": "catalog:",
+    "vite6": "npm:vite@^6.4.6",
+    "vite7": "npm:vite@^7.3.8",
+    "vite8": "npm:vite@^8.4.6"
   },
   "engines": {
     "node": "^22.18.0 || ^24.11.0 || >=26.0.0"
