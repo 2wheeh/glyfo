@@ -1,6 +1,6 @@
 {
   "name": "glyfo",
-  "version": "0.1.0",
+  "version": "0.0.0",
   "description": "Fast, Fontations-powered web font optimizer and Vite plugin",
   "homepage": "https://github.com/2wheeh/glyfo#readme",
   "bugs": {

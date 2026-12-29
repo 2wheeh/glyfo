@@ -12,7 +12,7 @@
     "fmt": "vp fmt",
     "fmt:check": "vp fmt --check",
     "lint": "vp lint",
-    "release": "pnpm build && changeset publish",
+    "release": "pnpm build:wasm && pnpm build && changeset publish",
     "test": "vp test --project unit --project wasm",
     "test:e2e": "vp test --project e2e",
     "test:pack": "vp test --project pack",
@@ -21,6 +21,7 @@
     "version-packages": "changeset version"
   },
   "devDependencies": {
+    "@changesets/changelog-github": "catalog:",
     "@changesets/cli": "catalog:",
     "@types/node": "catalog:",
     "playwright-core": "catalog:",
