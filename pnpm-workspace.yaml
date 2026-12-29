@@ -5,6 +5,7 @@ catalog:
   '@arethetypeswrong/core': ^0.18.5
   '@changesets/cli': ^3.2.0
   '@types/node': ^24.19.5
+  playwright-core: ^1.66.1
   publint: ^0.3.25
   typescript: ~7.1.2
   vite-plus: 1.12.0

@@ -1,0 +1,90 @@
+# glyfo
+
+Fast, Fontations-powered web font subsetter and Vite plugin (`skera` + `wuff` + `read-fonts`/`skrifa` compiled to a single WebAssembly module, paired with `wawoff2` compression).
+
+## Installation
+
+```bash
+pnpm add -D glyfo
+```
+
+For Vite plugin usage, Vite `6`, `7`, or `8` is supported as an optional peer dependency.
+
+## Vite Plugin (`glyfo/vite`)
+
+```ts
+// vite.config.ts
+import { defineConfig } from 'vite';
+import { glyfo } from 'glyfo/vite';
+
+export default defineConfig({
+  plugins: [
+    glyfo({
+      fonts: [
+        {
+          family: 'Pretendard',
+          src: 'src/assets/PretendardVariable.ttf',
+          weight: '100 900',
+        },
+      ],
+      extraChars: '0123456789',
+      unicodeRanges: ['U+0020-007E'],
+      cache: true,
+      manifest: true,
+    }),
+  ],
+});
+```
+
+### How It Works
+
+- **Build (`generateBundle` `order: 'post'`):** Extracts codepoints from the final tree-shaken HTML, JS, and CSS bundle, subsets each declared face (`.ttf`, `.otf`, or `.woff2`) into a hashed `.woff2`, and emits a standalone `assets/fonts-<hash>.css` injected into HTML assets via `<link rel="stylesheet" crossorigin href="...">`. Existing JS and CSS chunks are never mutated or rehashed.
+- **Manifest & URLs:** Respects `base` (`'/'`, `'/subpath/'`, `'./'`) and `experimental.renderBuiltUrl` for CSS font URLs and HTML stylesheet links. When `build.manifest` is enabled, `.vite/manifest.json` entry `css` and `assets` arrays are patched while remaining bundle-relative.
+- **Dev Server (`vite dev`):** Serves raw font files from `/@glyfo/fonts/...` (`Cache-Control: no-store`) and injects matching `@font-face` declarations via `<style data-glyfo-dev>` so `font-family` names stay consistent between dev and production builds.
+- **Scope:** Automatic extraction targets HTML-based SPA/SSG client builds. For SSR-generated or dynamically rendered content, provide characters explicitly with `extraChars` or `unicodeRanges` in the client build; SSR/server-only builds are skipped automatically.
+
+## Programmatic API (`glyfo`)
+
+```ts
+import { Codepoints, Font, UnicodeRange } from 'glyfo';
+
+const { codepoints } = Codepoints.extract(
+  [{ fileName: 'index.html', content: '<p>안녕하세요</p>' }],
+  {
+    extraChars: '!',
+    unicodeRanges: 'U+0020-007E',
+  },
+);
+
+const result = await Font.subset(fontBytes, {
+  codepoints,
+  faceUnicodeRange: 'U+0020-007E, U+AC00-D7A3',
+  format: 'woff2',
+  cache: true,
+});
+
+const session = await Font.open(result.bytes);
+try {
+  const metadata = session.metadata();
+  const advances = session.glyphAdvances(UnicodeRange.parse('U+0041, U+AC00'));
+} finally {
+  session.free();
+}
+```
+
+## Monorepo Structure
+
+- `crates/glyfo/` — Pure Rust font decoding, validation, metadata, and `skera` subsetting core.
+- `crates/glyfo-wasm/` — Thin `wasm-bindgen` wrapper compiled into a single `.wasm` bundle.
+- `packages/glyfo/` — Published `glyfo` npm package (`glyfo` core API + `glyfo/vite` plugin, embedding `dist/wasm/`).
+
+## Workspace Commands
+
+```bash
+pnpm build:wasm   # Build and wasm-opt optimize crates/glyfo-wasm/pkg
+pnpm check        # Format check, lint, and typecheck via Vite+
+pnpm test         # Run unit and WASM integration Vitest projects
+pnpm build        # Bundle packages/glyfo and run publint + attw
+pnpm test:pack    # Smoke test the packed .tgz tarball in isolation
+pnpm test:e2e     # Run Vite 6/7/8 + Headless Chrome OTS E2E tests
+```

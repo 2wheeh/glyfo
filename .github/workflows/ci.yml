@@ -50,6 +50,9 @@ jobs:
       - name: Run packed tarball smoke tests
         run: vp test --project pack
 
+      - name: Run Vite 6/7/8 and Chrome OTS E2E tests
+        run: vp test --project e2e
+
   rust:
     name: Rust & WASM
     runs-on: ubuntu-latest

@@ -45,7 +45,7 @@ try {
   session.free();
 }
 
-assert.equal(glyfo().name, 'glyfo');
+assert.equal(glyfo({ fonts: [] }).name, 'glyfo');
 `;
 
 const tempDirs: string[] = [];

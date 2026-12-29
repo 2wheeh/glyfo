@@ -42,13 +42,21 @@ export default defineConfig({
         test: {
           name: 'wasm',
           include: ['packages/*/test/**/*.test.ts'],
-          exclude: ['packages/*/test/pack.test.ts'],
+          exclude: ['packages/*/test/pack.test.ts', 'packages/*/test/e2e.test.ts'],
         },
       },
       {
         test: {
           name: 'pack',
           include: ['packages/*/test/pack.test.ts'],
+        },
+      },
+      {
+        test: {
+          name: 'e2e',
+          include: ['packages/*/test/e2e.test.ts'],
+          testTimeout: 30_000,
+          hookTimeout: 30_000,
         },
       },
     ],
