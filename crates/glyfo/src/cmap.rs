@@ -22,6 +22,12 @@ pub(crate) struct CmapCoverage {
     pub(crate) variation_selectors: IntSet<u32>,
 }
 
+/// Returns `true` when `cp` is a standard Unicode Variation Selector
+/// (Mongolian Free Variation Selectors, BMP VS1–VS16, or Ideographic VS17–VS256).
+pub(crate) const fn is_variation_selector(cp: u32) -> bool {
+    matches!(cp, 0x180B..=0x180D | 0x180F | 0xFE00..=0xFE0F | 0xE0100..=0xE01EF)
+}
+
 /// Checks whether a UVS variation mapping resolves to the default glyph or a valid in-range glyph.
 pub(crate) const fn is_valid_variation_mapping(
     variant: Option<MapVariant>,
@@ -612,7 +618,7 @@ pub(crate) fn validate_and_extract_cmap(
                 ),
             ));
         }
-        if codepoint <= UNICODE_MAX && gid != 0 {
+        if codepoint <= UNICODE_MAX && !(0xD800..=0xDFFF).contains(&codepoint) && gid != 0 {
             mapped.insert(codepoint);
         }
     }
@@ -626,7 +632,8 @@ pub(crate) fn validate_and_extract_cmap(
             subtable
                 .var_selector()
                 .iter()
-                .map(|record| record.var_selector().to_u32()),
+                .map(|record| record.var_selector().to_u32())
+                .filter(|&sel| is_variation_selector(sel)),
         );
     }
 
@@ -634,4 +641,171 @@ pub(crate) fn validate_and_extract_cmap(
         mapped,
         variation_selectors,
     })
+}
+
+fn record_valid_variation(
+    charmap: &skrifa::charmap::Charmap<'_>,
+    font_num_glyphs: u32,
+    coverage: &CmapCoverage,
+    base: u32,
+    selector: u32,
+    pairs: &mut BTreeSet<(u32, u32)>,
+) {
+    if is_variation_selector(selector)
+        && coverage.mapped.contains(base)
+        && is_valid_variation_mapping(charmap.map_variant(base, selector), font_num_glyphs)
+    {
+        pairs.insert((base, selector));
+    }
+}
+
+fn collect_default_uvs(
+    charmap: &skrifa::charmap::Charmap<'_>,
+    font_num_glyphs: u32,
+    coverage: &CmapCoverage,
+    selector: u32,
+    default_uvs: Option<std::result::Result<DefaultUvs<'_>, ReadError>>,
+    pairs: &mut BTreeSet<(u32, u32)>,
+) {
+    if !is_variation_selector(selector) {
+        return;
+    }
+    let Some(Ok(table)) = default_uvs else {
+        return;
+    };
+    for range in table.ranges() {
+        let start = range.start_unicode_value().to_u32();
+        let end = start.saturating_add(u32::from(range.additional_count()));
+        for base in start..=end {
+            record_valid_variation(charmap, font_num_glyphs, coverage, base, selector, pairs);
+        }
+    }
+}
+
+fn collect_uvs_entries<'a, R, I>(
+    charmap: &skrifa::charmap::Charmap<'_>,
+    font_num_glyphs: u32,
+    coverage: &CmapCoverage,
+    records: &'a [R],
+    extract: impl Fn(
+        &'a R,
+    ) -> (
+        u32,
+        Option<std::result::Result<DefaultUvs<'a>, ReadError>>,
+        Option<I>,
+    ),
+    pairs: &mut BTreeSet<(u32, u32)>,
+) where
+    I: IntoIterator<Item = u32>,
+{
+    for record in records {
+        let (selector, default_uvs, non_default_bases) = extract(record);
+        if !is_variation_selector(selector) {
+            continue;
+        }
+        collect_default_uvs(
+            charmap,
+            font_num_glyphs,
+            coverage,
+            selector,
+            default_uvs,
+            pairs,
+        );
+        if let Some(bases) = non_default_bases {
+            for base in bases {
+                record_valid_variation(charmap, font_num_glyphs, coverage, base, selector, pairs);
+            }
+        }
+    }
+}
+
+/// Extracts all valid `(base_codepoint, variation_selector)` pairs supported by `cmap`/`DMAP`
+/// in ascending `(base, selector)` order.
+pub(crate) fn extract_variation_mappings(
+    font: &FontRef<'_>,
+    font_num_glyphs: u32,
+    coverage: &CmapCoverage,
+) -> Result<Vec<(u32, u32)>> {
+    if coverage.variation_selectors.is_empty() || coverage.mapped.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    let cmap = font
+        .cmap()
+        .map_err(|err| cmap_err("cmap", err.to_string()))?;
+    let dmap_cmap = if font.table_data(DMAP_TAG).is_some() {
+        let dmap = font
+            .dmap()
+            .map_err(|err| cmap_err("DMAP", err.to_string()))?;
+        Some(dmap.as_cmap())
+    } else {
+        None
+    };
+
+    let charmap = font.charmap();
+    let mut pairs = BTreeSet::new();
+
+    for table in [Some(cmap), dmap_cmap].into_iter().flatten() {
+        let table_data = table.offset_data();
+        let mut seen_offsets = BTreeSet::new();
+        for rec in table.encoding_records() {
+            if !seen_offsets.insert(rec.subtable_offset().to_u32()) {
+                continue;
+            }
+            let Ok(subtable) = rec.subtable(table_data) else {
+                continue;
+            };
+            match subtable {
+                CmapSubtable::Format14(uvs) => {
+                    let offset_data = uvs.offset_data();
+                    collect_uvs_entries(
+                        &charmap,
+                        font_num_glyphs,
+                        coverage,
+                        uvs.var_selector(),
+                        |record| {
+                            let non_default = record
+                                .non_default_uvs(offset_data)
+                                .and_then(std::result::Result::ok)
+                                .map(|nd| {
+                                    nd.uvs_mapping().iter().map(|m| m.unicode_value().to_u32())
+                                });
+                            (
+                                record.var_selector().to_u32(),
+                                record.default_uvs(offset_data),
+                                non_default,
+                            )
+                        },
+                        &mut pairs,
+                    );
+                }
+                CmapSubtable::Format15(uvs) => {
+                    let offset_data = uvs.offset_data();
+                    collect_uvs_entries(
+                        &charmap,
+                        font_num_glyphs,
+                        coverage,
+                        uvs.var_selector(),
+                        |record| {
+                            let non_default = record
+                                .non_default_uvs(offset_data)
+                                .and_then(std::result::Result::ok)
+                                .map(|nd| {
+                                    nd.uvs_mapping().iter().map(|m| m.unicode_value().to_u32())
+                                });
+                            (
+                                record.var_selector().to_u32(),
+                                record.default_uvs(offset_data),
+                                non_default,
+                            )
+                        },
+                        &mut pairs,
+                    );
+                }
+                _ => {}
+            }
+        }
+    }
+
+    Ok(pairs.into_iter().collect())
 }

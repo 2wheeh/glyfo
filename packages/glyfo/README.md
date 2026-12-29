@@ -17,12 +17,12 @@ pnpm add -D glyfo
 
 ```ts
 import { defineConfig } from 'vite';
-import { UnicodeRange } from 'glyfo';
 import { glyfo } from 'glyfo/vite';
 
 export default defineConfig({
   plugins: [
     glyfo({
+      split: 'ko', // or { profile: 'ko', critical: false } for large multi-route SPAs
       fonts: [
         {
           family: 'Pretendard',
@@ -32,8 +32,6 @@ export default defineConfig({
           preload: true,
         },
       ],
-      extraChars: '0123456789',
-      unicodeRanges: [UnicodeRange.ascii],
       inlineCss: true,
     }),
   ],
@@ -42,34 +40,42 @@ export default defineConfig({
 
 ### Options
 
-| Option                | Type                                            | Default     | Description                                                                                                                                       |
-| --------------------- | ----------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fonts`               | `FontFace[]`                                    | required    | Font faces (`family`, `src`, optional `weight`, `style`, `display`, `unicodeRange`, `preserveAllFeatures`, `extraFeatures`, `preload`).           |
-| `extraChars`          | `string`                                        | `undefined` | Extra characters always included alongside extracted bundle text.                                                                                 |
-| `unicodeRanges`       | `string \| string[]`                            | `undefined` | CSS-style `U+...` ranges always included (also available as `UnicodeRange` presets: `ascii`, `latin`, `hangulSyllables`, `hangulJamo`, `hangul`). |
-| `preserveAllFeatures` | `boolean`                                       | `false`     | Retain all OpenType layout features instead of the default web subset.                                                                            |
-| `extraFeatures`       | `string[]`                                      | `[]`        | Additional 4-byte OpenType feature tags to keep (e.g. `['ss02']`).                                                                                |
-| `preload`             | `boolean`                                       | `false`     | Inject `<link rel="preload" as="font" type="font/woff2" crossorigin>` for emitted fonts in production HTML (overridable per `FontFace`).          |
-| `inlineCss`           | `boolean`                                       | `false`     | Embed generated `@font-face` rules in `<style data-glyfo>` per production HTML asset instead of emitting `assets/fonts-<hash>.css`.               |
-| `cache`               | `boolean \| { dir?: string; version?: string }` | `true`      | Content-addressed disk cache under `node_modules/.cache/glyfo`.                                                                                   |
-| `manifest`            | `boolean`                                       | `true`      | Patch `.vite/manifest.json` entry `css`/`assets` when `build.manifest` is enabled.                                                                |
+| Option                | Type                                                   | Default     | Description                                                                                                                                      |
+| --------------------- | ------------------------------------------------------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `fonts`               | `FontFace[]`                                           | required    | Font faces (`family`, `src`, optional `weight`, `style`, `display`, `unicodeRange`, `preserveAllFeatures`, `extraFeatures`, `preload`, `split`). |
+| `split`               | `false \| 'ko' \| 'unicode' \| { profile, critical? }` | `undefined` | Opt-in `unicode-range` chunk splitting (`critical` defaults to `true`; set `critical: false` for fixed chunks only). Overridable per face.       |
+| `extraChars`          | `string`                                               | `undefined` | Extra characters added to bundle extraction.                                                                                                     |
+| `unicodeRanges`       | `string \| string[]`                                   | `undefined` | CSS `U+...` ranges added to bundle extraction (`UnicodeRange` presets). For `split`, use `font.unicodeRange` to cap coverage instead.            |
+| `preserveAllFeatures` | `boolean`                                              | `false`     | Retain all OpenType layout features instead of the default web subset.                                                                           |
+| `extraFeatures`       | `string[]`                                             | `[]`        | Additional 4-byte OpenType feature tags to keep (e.g. `['ss02']`).                                                                               |
+| `preload`             | `boolean`                                              | `false`     | Preload single and `critical` `.woff2` files in production HTML (lazy split chunks excluded; overridable per face).                              |
+| `inlineCss`           | `boolean`                                              | `false`     | Inline `@font-face` rules in `<style data-glyfo>` per production HTML asset instead of `assets/fonts-<hash>.css`.                                |
+| `cache`               | `boolean \| { dir?: string; version?: string }`        | `true`      | Content-addressed disk cache under `node_modules/.cache/glyfo`.                                                                                  |
+| `manifest`            | `boolean`                                              | `true`      | Patch `.vite/manifest.json` entry `css`/`assets` when `build.manifest` is enabled.                                                               |
 
-Production builds emit hashed `.woff2` files and (by default) a standalone `assets/fonts-<hash>.css` linked from HTML assets without mutating existing JS or CSS chunks, respecting `base`, `experimental.renderBuiltUrl`, and `html.cspNonce`. Set `preload: true` (globally or per face) to start downloading critical `.woff2` files during HTML parsing, and/or `inlineCss: true` to embed `@font-face` blocks directly in `<head>` (falling back to external CSS with a warning when a client build contains no HTML assets). Note that strict CSP deployments using `inlineCss: true` require `html.cspNonce` or matching style hashes, and external CSS preload reconciliation assumes `experimental.renderBuiltUrl` resolves HTML and CSS hosts to the same deployed asset (without an HTML `<base href>` or stylesheet redirect altering resolution at runtime). Dev mode serves original fonts with `Cache-Control: no-store` and matching `@font-face` rules.
+- Production builds emit hashed `.woff2` files and `assets/fonts-<hash>.css` (or inline `<style data-glyfo>` when `inlineCss: true`), respecting `base`, `experimental.renderBuiltUrl`, and `html.cspNonce`. Dev mode serves original fonts with `Cache-Control: no-store`.
+- With `split`, `critical` extracts from the **entire client bundle** (not per-route/above-the-fold)—use `{ profile: 'ko', critical: false }` for large multi-route SPAs, and cap coverage with per-face `font.unicodeRange` rather than `unicodeRanges` (which pulls characters into `critical`).
 
 ## Programmatic API (`glyfo`)
 
 ```ts
-import { Codepoints, Font, UnicodeRange } from 'glyfo';
+import { Chunking, Codepoints, Font, UnicodeRange } from 'glyfo';
 
 const { codepoints } = Codepoints.extract([
   { fileName: 'app.js', content: 'const text = "안녕하세요";' },
 ]);
 const result = await Font.subset(fontBytes, { codepoints, format: 'woff2', cache: true });
 
-const session = await Font.open(result.bytes);
+const session = await Font.open(fontBytes);
 try {
   console.log(session.metadata());
   console.log(session.glyphAdvances(UnicodeRange.parse('U+AC00')));
+  const plan = Chunking.plan({
+    mappedCodepoints: session.mappedCodepoints(),
+    profile: 'ko',
+    criticalCodepoints: codepoints,
+  });
+  console.log(plan.chunks.map((c) => [c.id, UnicodeRange.format(c.cssCodepoints)]));
 } finally {
   session.free();
 }

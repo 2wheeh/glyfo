@@ -26,13 +26,21 @@ const REQUIRED_WASM_FILES = [
 const SMOKE_SCRIPT = `
 import assert from 'node:assert/strict';
 import * as Glyfo from 'glyfo';
-import { Codepoints, Font, UnicodeRange } from 'glyfo';
+import { Chunking, Codepoints, Font, UnicodeRange } from 'glyfo';
 import { glyfo } from 'glyfo/vite';
 
-assert.deepEqual(Object.keys(Glyfo).sort(), ['Codepoints', 'Font', 'UnicodeRange']);
+assert.deepEqual(Object.keys(Glyfo).sort(), ['Chunking', 'Codepoints', 'Font', 'UnicodeRange']);
 assert.equal(UnicodeRange.ascii, 'U+0020-007E');
 assert.equal(UnicodeRange.hangul, 'U+AC00-D7A3, U+3131-3163');
 assert.deepEqual(UnicodeRange.parse('U+0041, U+AC00'), [0x0041, 0xac00]);
+assert.equal(UnicodeRange.format([0xac00, 0x0041, 0x0042]), 'U+41-42,U+AC00');
+
+const splitPlan = Chunking.plan({
+  mappedCodepoints: [0x0041, 0x0042, 0xac00],
+  profile: 'ko',
+  criticalCodepoints: [0x0041],
+});
+assert.equal(splitPlan.chunks.at(-1)?.role, 'critical');
 
 const extracted = Codepoints.extract([{ fileName: 'index.html', content: '<p>A가</p>' }]);
 assert.ok(extracted.codepoints.includes(0x0041));

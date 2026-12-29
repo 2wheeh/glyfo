@@ -14,6 +14,12 @@ describe('UnicodeRange.parse', () => {
 
     const crossingSurrogates = UnicodeRange.parse(['U+D7FF-E000']);
     expect(crossingSurrogates).toEqual([0xd7ff, 0xe000]);
+
+    // Wholly-surrogate wildcard ranges must expand to empty rather than leaking surrogate code points.
+    expect(UnicodeRange.parse('U+D8??')).toEqual([]);
+    expect(UnicodeRange.parse('U+DF??')).toEqual([]);
+    expect(UnicodeRange.format(UnicodeRange.parse('U+D8??'))).toBe('');
+    expect(UnicodeRange.parse('U+D7FF, U+D8??, U+E000')).toEqual([0xd7ff, 0xe000]);
   });
 
   it('rejects malformed or invalid unicode ranges', () => {
@@ -89,5 +95,23 @@ describe('UnicodeRange presets', () => {
     for (const name of ['ascii', 'latin', 'hangul']) {
       expect(() => UnicodeRange.parse(name)).toThrow(/Invalid unicodeRanges/);
     }
+  });
+});
+
+describe('UnicodeRange.format', () => {
+  it('collapses consecutive scalars without bridging gaps and roundtrips with parse', () => {
+    expect(UnicodeRange.format([])).toBe('');
+    expect(UnicodeRange.format([0x0041])).toBe('U+41');
+    expect(UnicodeRange.format([0xac02, 0xac00, 0xac01, 0xac00, 0xac05, 0xac06])).toBe(
+      'U+AC00-AC02,U+AC05-AC06',
+    );
+
+    const scattered = [0x0020, 0x0021, 0x0041, 0xac00, 0xac01, 0xac03, 0x1f600];
+    const formatted = UnicodeRange.format(scattered);
+    expect(formatted).toBe('U+20-21,U+41,U+AC00-AC01,U+AC03,U+1F600');
+    expect(UnicodeRange.parse(formatted)).toEqual(scattered);
+
+    expect(() => UnicodeRange.format([0xd800])).toThrow(RangeError);
+    expect(() => UnicodeRange.format([-1])).toThrow(RangeError);
   });
 });

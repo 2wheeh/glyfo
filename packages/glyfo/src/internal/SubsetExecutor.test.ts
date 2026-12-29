@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vite-plus/test';
 
 import { createTempDirTracker } from '../../test/fixtures.ts';
 import type * as Font from '../core/Font.ts';
-import { SubsetExecutor } from './SubsetExecutor.ts';
+import { attachApplicableVariationSelectors, SubsetExecutor } from './SubsetExecutor.ts';
 
 const { makeTempDir, cleanup } = createTempDirTracker('glyfo-executor-');
 
@@ -17,10 +17,11 @@ function makeFakeSession(options: {
     subsetOpts: Font.subset.Options,
   ) => Promise<Font.subset.Result> | Font.subset.Result;
   readonly onFree: () => void;
+  readonly mappedCodepoints?: () => Uint32Array;
 }): Font.Session {
   return {
     inputFormat: 'woff2',
-    mappedCodepoints: () => new Uint32Array(),
+    mappedCodepoints: options.mappedCodepoints ?? (() => new Uint32Array()),
     metadata: () => {
       throw new Error('not used');
     },
@@ -110,6 +111,8 @@ describe('SubsetExecutor', () => {
       sessionsOpened: 1,
       cacheHits: 0,
       cacheMisses: 2,
+      coverageCacheHits: 0,
+      coverageCacheMisses: 0,
       deduplicatedRequests: 1,
     });
 
@@ -143,8 +146,58 @@ describe('SubsetExecutor', () => {
       sessionsOpened: 0,
       cacheHits: 2,
       cacheMisses: 0,
+      coverageCacheHits: 0,
+      coverageCacheMisses: 0,
       deduplicatedRequests: 0,
     });
+  });
+
+  it('caches font coverage on disk so warm split builds open zero sessions and attaches applicable UVS', async () => {
+    const cacheDir = await makeTempDir();
+    let opens = 0;
+
+    const createExecutor = () =>
+      new SubsetExecutor({
+        cache: { dir: cacheDir, version: 'v1' },
+        readFontBytes: async () => new TextEncoder().encode('font-with-uvs'),
+        openSession: async () => {
+          opens += 1;
+          return makeFakeSession({
+            onSubset: () => {
+              throw new Error('not called');
+            },
+            onFree: () => {},
+            mappedCodepoints: () => new Uint32Array([0x0041, 0x4e00, 0xac00]),
+          });
+        },
+        readVariationMappings: () => new Uint32Array([0x0041, 0xfe0f, 0x4e00, 0xe0100]),
+      });
+
+    const cold = createExecutor();
+    try {
+      const cov = await cold.getCoverage('/fonts/uvs.ttf');
+      expect(Array.from(cov.mappedCodepoints)).toEqual([0x0041, 0x4e00, 0xac00]);
+      expect(attachApplicableVariationSelectors(cov, [0x4e00])).toEqual([0x4e00, 0xe0100]);
+      expect(attachApplicableVariationSelectors(cov, [0xac00])).toEqual([0xac00]);
+      expect(opens).toBe(1);
+      expect(cold.stats.coverageCacheMisses).toBe(1);
+    } finally {
+      await cold.dispose();
+    }
+
+    const warm = createExecutor();
+    try {
+      const cov = await warm.getCoverage('/fonts/uvs.ttf');
+      expect(Array.from(cov.mappedCodepoints)).toEqual([0x0041, 0x4e00, 0xac00]);
+      expect(attachApplicableVariationSelectors(cov, [0x0041, 0x4e00])).toEqual([
+        0x0041, 0x4e00, 0xfe0f, 0xe0100,
+      ]);
+      expect(opens).toBe(1); // Zero additional sessions opened!
+      expect(warm.stats.coverageCacheHits).toBe(1);
+      expect(warm.stats.sessionsOpened).toBe(0);
+    } finally {
+      await warm.dispose();
+    }
   });
 
   it('enforces bounded concurrency and preserves declaration order', async () => {
@@ -285,6 +338,34 @@ describe('SubsetExecutor', () => {
     const disposePromise = executor.dispose();
     await Promise.allSettled([batchPromise, disposePromise]);
     expect(freed).toBe(opened);
+
+    // Concurrent dispose during getCoverage() must also prevent session leaks.
+    let covOpened = 0;
+    let covFreed = 0;
+    const covExec = new SubsetExecutor({
+      cache: { dir: cacheDir, version: 'cov-race' },
+      readFontBytes: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 15));
+        return new TextEncoder().encode('concurrent-coverage-dispose-font');
+      },
+      openSession: async () => {
+        covOpened += 1;
+        return makeFakeSession({
+          onSubset: () => {
+            throw new Error('not called');
+          },
+          onFree: () => {
+            covFreed += 1;
+          },
+          mappedCodepoints: () => new Uint32Array([0x0041]),
+        });
+      },
+      readVariationMappings: () => new Uint32Array([]),
+    });
+    const covPromise = covExec.getCoverage('/fonts/cov-race.ttf');
+    const covDispose = covExec.dispose();
+    await Promise.allSettled([covPromise, covDispose]);
+    expect(covFreed).toBe(covOpened);
 
     // Rejecting with `undefined` must still invoke wrapError rather than losing error context.
     const undefExec = new SubsetExecutor({
