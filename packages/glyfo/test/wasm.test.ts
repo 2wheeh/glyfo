@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 
 import { Font, UnicodeRange } from '../src/index.ts';
+import { SubsetExecutor } from '../src/internal/SubsetExecutor.ts';
 import * as Wasm from '../src/internal/Wasm.ts';
 import * as Woff2 from '../src/internal/Woff2.ts';
 import {
@@ -368,6 +369,144 @@ describe('WASM integration', () => {
 
     const rewarmed = await subsetCached();
     expect(rewarmed.fromCache).toBe(true);
+
+    // Unrelated codepoints excluded by faceUnicodeRange must not bust the cache,
+    // while each call still reports its own accurate excludedByFaceRangeCount.
+    const rangedCold = await Font.subset(SYNTHETIC_WOFF2, {
+      codepoints: [0x0042, 0x0041, 0x005a],
+      faceUnicodeRange: 'U+0042',
+      cache: { dir: cacheDir, version: 'v1' },
+    });
+    expect(rangedCold.fromCache).toBe(false);
+    expect(rangedCold.diagnostics.excludedByFaceRangeCount).toBe(2);
+
+    const rangedWarm = await Font.subset(SYNTHETIC_WOFF2, {
+      codepoints: [0x0042, 0xac00, 0x005a, 0x0059],
+      faceUnicodeRange: 'U+0042',
+      cache: { dir: cacheDir, version: 'v1' },
+    });
+    expect(rangedWarm.fromCache).toBe(true);
+    expect(rangedWarm.cacheKey).toBe(rangedCold.cacheKey);
+    expect(rangedWarm.diagnostics.excludedByFaceRangeCount).toBe(3);
+
+    // Font.Session.subset() also honors disk caching and shares cache entries with Font.subset().
+    const session = await Font.open(SYNTHETIC_WOFF2);
+    try {
+      const fromSession = await session.subset({
+        codepoints: [0x0042, 0x0041],
+        faceUnicodeRange: 'U+0042',
+        cache: { dir: cacheDir, version: 'v1' },
+      });
+      expect(fromSession.fromCache).toBe(true);
+      expect(fromSession.cacheKey).toBe(rangedCold.cacheKey);
+      expect(fromSession.diagnostics.excludedByFaceRangeCount).toBe(1);
+    } finally {
+      session.free();
+    }
+
+    // Disposing a session while a cached subset lookup is pending must fail cleanly
+    // instead of calling into a freed WASM session pointer.
+    const coldCacheDir = await makeTempDir();
+    const raceSession = await Font.open(SYNTHETIC_WOFF2);
+    const pendingSubset = raceSession.subset({
+      codepoints: [0x0041],
+      cache: { dir: coldCacheDir },
+    });
+    raceSession.free();
+    await expect(pendingSubset).rejects.toThrow(/disposed/);
+
+    // Mutating the caller's equal-length Uint8Array or Node.js Buffer in place before Font.open()
+    // or Font.subset() resolves must not desync cached bytes from the original font digest.
+    const fontABytes = (
+      await Font.subset(SYNTHETIC_WOFF2, { codepoints: [0x0041], format: 'sfnt' })
+    ).bytes;
+    const fontBBytes = (
+      await Font.subset(SYNTHETIC_WOFF2, { codepoints: [0x0042], format: 'sfnt' })
+    ).bytes;
+    expect(fontABytes.byteLength).toBe(fontBBytes.byteLength);
+
+    for (const makeMutable of [
+      () => new Uint8Array(fontABytes),
+      () => Buffer.from(fontABytes),
+    ] as const) {
+      // 1) Font.open() with immediate mutation before the open promise resolves.
+      const mutCacheDir = await makeTempDir();
+      const openBuf = makeMutable();
+      const openPromise = Font.open(openBuf);
+      openBuf.set(fontBBytes);
+      const mutSession = await openPromise;
+      try {
+        const resA = await mutSession.subset({
+          codepoints: [0x0041, 0x0042],
+          cache: { dir: mutCacheDir },
+        });
+        const reopenedA = await Font.open(resA.bytes);
+        try {
+          expect(Array.from(reopenedA.mappedCodepoints())).toEqual([0x0041]);
+        } finally {
+          reopenedA.free();
+        }
+        const resB = await Font.subset(fontBBytes, {
+          codepoints: [0x0041, 0x0042],
+          cache: { dir: mutCacheDir },
+        });
+        expect(resB.fromCache).toBe(false);
+        expect(resB.cacheKey).not.toBe(resA.cacheKey);
+      } finally {
+        mutSession.free();
+      }
+
+      // 2) One-shot Font.subset() with immediate mutation before cache lookup completes.
+      const oneshotCacheDir = await makeTempDir();
+      const subsetBuf = makeMutable();
+      const subsetPromise = Font.subset(subsetBuf, {
+        codepoints: [0x0041, 0x0042],
+        cache: { dir: oneshotCacheDir },
+      });
+      subsetBuf.set(fontBBytes);
+      const oneshotA = await subsetPromise;
+      const reopenedOneA = await Font.open(oneshotA.bytes);
+      try {
+        expect(Array.from(reopenedOneA.mappedCodepoints())).toEqual([0x0041]);
+      } finally {
+        reopenedOneA.free();
+      }
+      const oneshotB = await Font.subset(fontBBytes, {
+        codepoints: [0x0041, 0x0042],
+        cache: { dir: oneshotCacheDir },
+      });
+      expect(oneshotB.fromCache).toBe(false);
+      expect(oneshotB.cacheKey).not.toBe(oneshotA.cacheKey);
+    }
+
+    // SubsetExecutor reuses a single session on cold multi-face misses and opens zero on warm hits.
+    const fontPath = path.join(cacheDir, 'synthetic.woff2');
+    await writeFile(fontPath, SYNTHETIC_WOFF2);
+    const execCacheDir = path.join(cacheDir, 'exec-cache');
+
+    const coldExec = new SubsetExecutor({ cache: { dir: execCacheDir } });
+    try {
+      const results = await coldExec.runBatch([
+        { absPath: fontPath, codepoints: ALL_CODEPOINTS, faceUnicodeRange: 'U+0041' },
+        { absPath: fontPath, codepoints: ALL_CODEPOINTS, faceUnicodeRange: 'U+AC00' },
+      ]);
+      expect(results.every((r) => !r.fromCache && hasWoff2Magic(r.bytes))).toBe(true);
+      expect(coldExec.stats.sessionsOpened).toBe(1);
+    } finally {
+      await coldExec.dispose();
+    }
+
+    const warmExec = new SubsetExecutor({ cache: { dir: execCacheDir } });
+    try {
+      const results = await warmExec.runBatch([
+        { absPath: fontPath, codepoints: [...ALL_CODEPOINTS, 0x005a], faceUnicodeRange: 'U+0041' },
+        { absPath: fontPath, codepoints: [...ALL_CODEPOINTS, 0x005a], faceUnicodeRange: 'U+AC00' },
+      ]);
+      expect(results.every((r) => r.fromCache)).toBe(true);
+      expect(warmExec.stats.sessionsOpened).toBe(0);
+    } finally {
+      await warmExec.dispose();
+    }
   });
 
   it('surfaces container and table errors cleanly without trapping the WASM runtime', async () => {

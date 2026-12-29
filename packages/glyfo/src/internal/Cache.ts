@@ -16,23 +16,24 @@ const ENVELOPE_HEADER_BYTES = 9;
 const utf8Encoder = new TextEncoder();
 const utf8Decoder = new TextDecoder('utf-8', { fatal: true });
 
-export interface KeyInput {
-  readonly fontBytes: Uint8Array;
+export type KeyInput = (
+  | { readonly fontDigest: string; readonly fontBytes?: undefined }
+  | { readonly fontBytes: Uint8Array; readonly fontDigest?: undefined }
+) & {
   readonly codepoints: readonly number[];
   readonly format: Font.OutputFormat;
   readonly preserveAllFeatures: boolean;
   readonly extraFeatures: readonly string[];
-  readonly excludedByFaceRangeCount: number;
   readonly woff2Encoder?: Woff2.EncoderConfig;
   readonly version?: string;
-}
+};
 
 export type ReadResult =
   | { readonly status: 'hit'; readonly bytes: Uint8Array; readonly diagnostics: Font.Diagnostics }
   | { readonly status: 'miss' }
   | { readonly status: 'corrupted' };
 
-function sha256Hex(data: string | Uint8Array): string {
+export function hashBytes(data: string | Uint8Array): string {
   return createHash('sha256').update(data).digest('hex');
 }
 
@@ -44,20 +45,19 @@ export function resolveDir(cache: true | Font.CacheOptions): string {
 }
 
 export function computeKey(input: KeyInput): string {
-  const fontHash = sha256Hex(input.fontBytes);
+  const fontHash = input.fontDigest ?? hashBytes(input.fontBytes);
   const cpSegment = Array.from(new Set(input.codepoints))
     .sort((a, b) => a - b)
     .map((cp) => cp.toString(16))
     .join(',');
   const optsSegment = JSON.stringify({
     ...(input.format === 'woff2' ? { encoder: input.woff2Encoder ?? Woff2.ENCODER_CONFIG } : {}),
-    excludedByFaceRangeCount: input.excludedByFaceRangeCount,
     extraFeatures: Array.from(new Set(input.extraFeatures)).sort(),
     format: input.format,
     preserveAllFeatures: input.preserveAllFeatures,
   });
   const verSegment = `${CACHE_SCHEMA_VERSION}:${input.version ?? VERSION}`;
-  return sha256Hex(`${fontHash}\0${cpSegment}\0${optsSegment}\0${verSegment}`);
+  return hashBytes(`${fontHash}\0${cpSegment}\0${optsSegment}\0${verSegment}`);
 }
 
 function isValidDiagnostics(value: unknown): value is Font.Diagnostics {

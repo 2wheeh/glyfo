@@ -36,13 +36,13 @@ afterEach(cleanup);
 
 describe('Cache', () => {
   it('computes canonical keys sensitive to inputs and options', () => {
+    const fontBytes = new Uint8Array([1, 2, 3, 4]);
     const base = {
-      fontBytes: new Uint8Array([1, 2, 3, 4]),
+      fontBytes,
       codepoints: [0xac00, 0x0041, 0x0041],
       format: 'woff2' as const,
       preserveAllFeatures: false,
       extraFeatures: ['ss02', 'liga', 'ss02'],
-      excludedByFaceRangeCount: 0,
       version: '1.0.0',
     };
 
@@ -55,12 +55,23 @@ describe('Cache', () => {
       }),
     ).toBe(key);
 
+    // Precomputed fontDigest produces the exact same key as fontBytes.
+    expect(
+      Cache.computeKey({
+        fontDigest: Cache.hashBytes(fontBytes),
+        codepoints: base.codepoints,
+        format: base.format,
+        preserveAllFeatures: base.preserveAllFeatures,
+        extraFeatures: base.extraFeatures,
+        version: base.version,
+      }),
+    ).toBe(key);
+
     expect(Cache.computeKey({ ...base, fontBytes: new Uint8Array([1, 2, 3, 5]) })).not.toBe(key);
     expect(Cache.computeKey({ ...base, codepoints: [0x0041] })).not.toBe(key);
     expect(Cache.computeKey({ ...base, format: 'sfnt' })).not.toBe(key);
     expect(Cache.computeKey({ ...base, preserveAllFeatures: true })).not.toBe(key);
     expect(Cache.computeKey({ ...base, extraFeatures: ['liga'] })).not.toBe(key);
-    expect(Cache.computeKey({ ...base, excludedByFaceRangeCount: 1 })).not.toBe(key);
     expect(Cache.computeKey({ ...base, version: '2.0.0' })).not.toBe(key);
 
     // WOFF2 keys depend on resolved encoder configuration; SFNT keys exclude it.

@@ -7,7 +7,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { chromium, type Browser } from 'playwright-core';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vite-plus/test';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 
 import { Font, UnicodeRange } from '../src/index.ts';
 import { glyfo } from '../src/vite/index.ts';
@@ -2192,5 +2192,167 @@ describe('glyfo/vite E2E', () => {
     expect(pass2Entry?.assets?.[0]).not.toBe(pass1Font);
     expect((pass2Entry?.css ?? []).some((f) => /fonts-.*\.css$/.test(f))).toBe(true);
     expect(writeFalseWarnings.some((w) => w.includes('No HTML assets'))).toBe(true);
+  });
+
+  it('preserves declaration-order warnings and reuses a single Font.Session across multi-output builds', async () => {
+    const vite = await loadVite('vite8', '8');
+    const rootDir = await makeTempDir();
+    const distDir = path.join(rootDir, 'dist');
+
+    await Promise.all([
+      mkdir(path.join(rootDir, 'src'), { recursive: true }),
+      mkdir(path.join(rootDir, 'fonts'), { recursive: true }),
+    ]);
+    await Promise.all([
+      writeFile(path.join(rootDir, 'fonts', 'GlyfoTest.woff2'), SYNTHETIC_WOFF2),
+      writeFile(path.join(rootDir, 'src', 'main.ts'), `export const text = 'A가';\n`),
+      writeFile(
+        path.join(rootDir, 'index.html'),
+        `<!doctype html><html><head><meta charset="UTF-8"></head><body><p>A</p><script type="module" src="/src/main.ts"></script></body></html>`,
+      ),
+    ]);
+
+    // 1) Warning order: unmatched first face warning must precede empty unicodeRange second face warning.
+    const warnings: string[] = [];
+    await vite.build({
+      configFile: false,
+      root: rootDir,
+      logLevel: 'silent',
+      build: {
+        outDir: distDir,
+        emptyOutDir: true,
+        rollupOptions: {
+          onwarn(warning: { readonly message: string }) {
+            warnings.push(warning.message);
+          },
+        },
+      },
+      plugins: [
+        glyfo({
+          fonts: [
+            { family: 'FirstUnmatched', src: 'fonts/GlyfoTest.woff2', unicodeRange: 'U+4E00' },
+            { family: 'SecondEmpty', src: 'fonts/GlyfoTest.woff2', unicodeRange: [] },
+          ],
+          cache: false,
+        }),
+      ],
+    });
+    const glyfoWarnings = warnings.filter((w) => w.startsWith('[glyfo]'));
+    expect(glyfoWarnings.length).toBeGreaterThanOrEqual(2);
+    expect(glyfoWarnings[0]).toContain('FirstUnmatched');
+    expect(glyfoWarnings[1]).toContain('SecondEmpty');
+
+    // 2) Multi-output Rollup build (ES + CJS) opens Font.Session at most once per source font.
+    const openSpy = vi.spyOn(Font.Session, 'open');
+    try {
+      await vite.build({
+        configFile: false,
+        root: rootDir,
+        logLevel: 'silent',
+        build: {
+          outDir: path.join(rootDir, 'dist-multi'),
+          emptyOutDir: true,
+          lib: {
+            entry: path.join(rootDir, 'src', 'main.ts'),
+            formats: ['es', 'cjs'],
+          },
+        },
+        plugins: [
+          glyfo({
+            fonts: [{ family: 'GlyfoMulti', src: 'fonts/GlyfoTest.woff2' }],
+            cache: false,
+          }),
+        ],
+      });
+      expect(openSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      openSpy.mockRestore();
+    }
+
+    // 3) Failure after runBatch() (e.g. inside renderBuiltUrl for emitted .woff2) must still dispose opened sessions.
+    const failOpenSpy = vi.spyOn(Font.Session, 'open');
+    const freeSpy = vi.spyOn(Font.Session.prototype, 'free');
+    try {
+      await expect(
+        vite.build({
+          configFile: false,
+          root: rootDir,
+          logLevel: 'silent',
+          experimental: {
+            renderBuiltUrl(filename: string) {
+              if (filename.endsWith('.woff2')) {
+                throw new Error('renderBuiltUrl boom');
+              }
+              return { relative: true };
+            },
+          },
+          build: {
+            outDir: path.join(rootDir, 'dist-render-fail'),
+            emptyOutDir: true,
+          },
+          plugins: [
+            glyfo({
+              fonts: [{ family: 'GlyfoFail', src: 'fonts/GlyfoTest.woff2' }],
+              cache: false,
+            }),
+          ],
+        }),
+      ).rejects.toThrow(/renderBuiltUrl boom/);
+      expect(failOpenSpy).toHaveBeenCalledTimes(1);
+      expect(freeSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      failOpenSpy.mockRestore();
+      freeSpy.mockRestore();
+    }
+
+    // 4) Downstream plugin failure during watch builds (Vite 7) must dispose sessions on closeWatcher().
+    const vite7 = await loadVite('vite7', '7');
+    const watchOpenSpy = vi.spyOn(Font.Session, 'open');
+    const watchFreeSpy = vi.spyOn(Font.Session.prototype, 'free');
+    try {
+      const watcher = (await vite7.build({
+        configFile: false,
+        root: rootDir,
+        logLevel: 'silent',
+        build: {
+          outDir: path.join(rootDir, 'dist-watch-fail'),
+          emptyOutDir: true,
+          watch: {},
+        },
+        plugins: [
+          glyfo({
+            fonts: [{ family: 'GlyfoWatch', src: 'fonts/GlyfoTest.woff2' }],
+            cache: false,
+          }),
+          {
+            name: 'downstream-fail',
+            enforce: 'post',
+            generateBundle: {
+              order: 'post',
+              handler() {
+                throw new Error('downstream generateBundle failure');
+              },
+            },
+          },
+        ],
+      })) as {
+        on(event: 'event', cb: (ev: { readonly code: string }) => void): void;
+        close(): Promise<void>;
+      };
+
+      await new Promise<void>((resolve) => {
+        watcher.on('event', (ev) => {
+          if (ev.code === 'ERROR' || ev.code === 'END') {
+            resolve();
+          }
+        });
+      });
+      await watcher.close();
+      expect(watchOpenSpy).toHaveBeenCalledTimes(1);
+      expect(watchFreeSpy).toHaveBeenCalledTimes(1);
+    } finally {
+      watchOpenSpy.mockRestore();
+      watchFreeSpy.mockRestore();
+    }
   });
 });

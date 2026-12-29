@@ -1,6 +1,7 @@
 import * as Cache from '../internal/Cache.ts';
 import * as Policy from '../internal/Policy.ts';
 import * as Scalar from '../internal/Scalar.ts';
+import * as SessionAccess from '../internal/SessionAccess.ts';
 import * as Wasm from '../internal/Wasm.ts';
 import type * as UnicodeRange from './UnicodeRange.ts';
 
@@ -72,36 +73,34 @@ export interface Diagnostics {
   readonly warning: string | null;
 }
 
-const rawSessionMap = new WeakMap<Session, Wasm.RawSession>();
-
-function getRawSession(session: Session): Wasm.RawSession {
-  const raw = rawSessionMap.get(session);
-  if (raw === undefined) {
-    throw new Error('Font.Session has been disposed.');
-  }
-  return raw;
-}
-
 export class Session implements Disposable {
   readonly inputFormat: InputFormat;
   #raw: Wasm.RawSession;
+  #fontDigest: string | null;
   #disposed = false;
 
-  private constructor(raw: Wasm.RawSession, inputFormat: InputFormat) {
+  private constructor(raw: Wasm.RawSession, inputFormat: InputFormat, fontDigest: string | null) {
     this.#raw = raw;
     this.inputFormat = inputFormat;
-    rawSessionMap.set(this, raw);
+    this.#fontDigest = fontDigest;
+    SessionAccess.register(this, raw);
   }
 
   static async open(fontBytes: Uint8Array): Promise<Session> {
+    // Snapshot public input bytes synchronously before any async boundary so later
+    // in-place caller mutations can never desync the cached digest from decoded bytes.
+    const pendingDigest = SessionAccess.takePendingDigest(fontBytes);
+    const immutableBytes = pendingDigest === undefined ? new Uint8Array(fontBytes) : fontBytes;
+    const fontDigest =
+      pendingDigest === undefined ? Cache.hashBytes(immutableBytes) : pendingDigest;
     const mod = await Wasm.load();
     let raw: Wasm.RawSession;
     try {
-      raw = new mod.FontSession(fontBytes);
+      raw = new mod.FontSession(immutableBytes);
     } catch (err) {
       throw Wasm.toError(err);
     }
-    return new Session(raw, Wasm.parseInputFormat(raw.input_format()));
+    return new Session(raw, Wasm.parseInputFormat(raw.input_format()), fontDigest);
   }
 
   #assertAlive(): Wasm.RawSession {
@@ -109,6 +108,13 @@ export class Session implements Disposable {
       throw new Error('Font.Session has been disposed.');
     }
     return this.#raw;
+  }
+
+  #requireFontDigest(): string {
+    if (this.#fontDigest === null) {
+      throw new Error('Disk caching is unavailable on an unhashed internal Font.Session.');
+    }
+    return this.#fontDigest;
   }
 
   mappedCodepoints(): Uint32Array {
@@ -138,16 +144,70 @@ export class Session implements Disposable {
   }
 
   async subset(options: subset.Options = {}): Promise<subset.Result> {
-    const raw = this.#assertAlive();
+    this.#assertAlive();
+    const format = options.format ?? 'woff2';
+    const preserveAllFeatures = options.preserveAllFeatures ?? false;
     const extraFeatures = Policy.validateFeatureTags(options.extraFeatures);
     const { effectiveCodepoints, excludedByFaceRangeCount } = Policy.resolveCodepoints(options);
-    return Wasm.executeSubset(raw, {
+
+    const cacheOption = options.cache;
+    let cacheDir: string | null = null;
+    let cacheKey: string | null = null;
+
+    if (cacheOption) {
+      cacheDir = Cache.resolveDir(cacheOption);
+      const keyInput: Cache.KeyInput = {
+        fontDigest: this.#requireFontDigest(),
+        codepoints: effectiveCodepoints,
+        format,
+        preserveAllFeatures,
+        extraFeatures,
+        ...(cacheOption !== true && cacheOption.version !== undefined
+          ? { version: cacheOption.version }
+          : {}),
+      };
+      cacheKey = Cache.computeKey(keyInput);
+
+      const cached = await Cache.read(cacheDir, cacheKey);
+      if (cached.status === 'hit') {
+        return {
+          bytes: cached.bytes,
+          format,
+          fromCache: true,
+          cacheKey,
+          diagnostics: Policy.applyExcludedByFaceRangeCount(
+            cached.diagnostics,
+            excludedByFaceRangeCount,
+          ),
+        };
+      }
+    }
+
+    // Re-check liveness after async cache lookup so disposal during Cache.read()
+    // fails cleanly instead of dereferencing a freed WASM session pointer.
+    const raw = this.#assertAlive();
+    const result = await Wasm.executeSubset(raw, {
       effectiveCodepoints,
       excludedByFaceRangeCount,
-      format: options.format ?? 'woff2',
-      preserveAllFeatures: options.preserveAllFeatures ?? false,
+      format,
+      preserveAllFeatures,
       extraFeatures,
     });
+
+    if (cacheDir !== null && cacheKey !== null && !result.diagnostics.emptySubset) {
+      await Cache.write(
+        cacheDir,
+        cacheKey,
+        result.bytes,
+        Policy.toCanonicalCacheDiagnostics(result.diagnostics),
+      );
+    }
+
+    return {
+      ...result,
+      fromCache: false,
+      cacheKey,
+    };
   }
 
   free(): void {
@@ -155,7 +215,7 @@ export class Session implements Disposable {
       return;
     }
     this.#disposed = true;
-    rawSessionMap.delete(this);
+    SessionAccess.unregister(this);
     this.#raw.free();
   }
 
@@ -172,6 +232,9 @@ export async function subset(
   fontBytes: Uint8Array,
   options: subset.Options = {},
 ): Promise<subset.Result> {
+  // Snapshot caller bytes via `new Uint8Array(...)` (not `.slice()`, which returns a shared view
+  // on Node.js `Buffer`) before any async cache/WASM work.
+  const snapshot = new Uint8Array(fontBytes);
   const format = options.format ?? 'woff2';
   const preserveAllFeatures = options.preserveAllFeatures ?? false;
   const extraFeatures = Policy.validateFeatureTags(options.extraFeatures);
@@ -180,16 +243,17 @@ export async function subset(
   const cacheOption = options.cache;
   let cacheDir: string | null = null;
   let cacheKey: string | null = null;
+  let fontDigest: string | null = null;
 
   if (cacheOption) {
     cacheDir = Cache.resolveDir(cacheOption);
+    fontDigest = Cache.hashBytes(snapshot);
     const keyInput: Cache.KeyInput = {
-      fontBytes,
+      fontDigest,
       codepoints: effectiveCodepoints,
       format,
       preserveAllFeatures,
       extraFeatures,
-      excludedByFaceRangeCount,
       ...(cacheOption !== true && cacheOption.version !== undefined
         ? { version: cacheOption.version }
         : {}),
@@ -203,15 +267,24 @@ export async function subset(
         format,
         fromCache: true,
         cacheKey,
-        diagnostics: cached.diagnostics,
+        diagnostics: Policy.applyExcludedByFaceRangeCount(
+          cached.diagnostics,
+          excludedByFaceRangeCount,
+        ),
       };
     }
   }
 
-  const session = await open(fontBytes);
+  SessionAccess.setPendingDigest(snapshot, fontDigest);
+  let session: Session;
+  try {
+    session = await open(snapshot);
+  } finally {
+    SessionAccess.takePendingDigest(snapshot);
+  }
   let result: subset.Result;
   try {
-    result = await Wasm.executeSubset(getRawSession(session), {
+    result = await Wasm.executeSubset(SessionAccess.getRawSession(session), {
       effectiveCodepoints,
       excludedByFaceRangeCount,
       format,
@@ -223,7 +296,12 @@ export async function subset(
   }
 
   if (cacheDir !== null && cacheKey !== null && !result.diagnostics.emptySubset) {
-    await Cache.write(cacheDir, cacheKey, result.bytes, result.diagnostics);
+    await Cache.write(
+      cacheDir,
+      cacheKey,
+      result.bytes,
+      Policy.toCanonicalCacheDiagnostics(result.diagnostics),
+    );
   }
 
   return {
