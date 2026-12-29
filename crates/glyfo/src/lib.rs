@@ -15,6 +15,6 @@ mod tests {
     #[test]
     fn returns_package_version() {
         assert_eq!(version(), env!("CARGO_PKG_VERSION"));
-        assert!(!version().is_empty());
+        assert_ne!(version(), "");
     }
 }
