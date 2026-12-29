@@ -42,6 +42,13 @@ export default defineConfig({
         test: {
           name: 'wasm',
           include: ['packages/*/test/**/*.test.ts'],
+          exclude: ['packages/*/test/pack.test.ts'],
+        },
+      },
+      {
+        test: {
+          name: 'pack',
+          include: ['packages/*/test/pack.test.ts'],
         },
       },
     ],

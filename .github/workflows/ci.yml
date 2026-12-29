@@ -47,24 +47,8 @@ jobs:
       - name: Build packages
         run: vp run -r build
 
-      - name: Smoke test built package
-        run: |
-          node --input-type=module -e "
-            import assert from 'node:assert/strict';
-            import { FontSession, subsetFont } from './packages/glyfo/dist/index.js';
-            import { glyfo } from './packages/glyfo/dist/vite.js';
-            const font = new Uint8Array(Buffer.from('d09GMgABAAAAAAG4AAoAAAAABBgAAAFwAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAABmAAgQAKcFoLGAABNgIkAxQEIAWCUgcgGzkDyI7UVveLlYgHau7zbXYPUeeuxJlKREUEsuqryrJQv1UI41lYQEmQxCEthcidJm1pgK0dSaSJtkQeJJIsyyjxALM4STDQ9GQ7sxczXRAeJRNSdiqcVUNWyZZjfg3DWoXfJCHgBrMXrJjlsallGfMScaHf6gUIX7P7yAUkRAxEwgJRwEBRIxZIhqJWEmSmVZUlpmJb+XhxFADNYDwgYiqmIVBFFaLwna8kgRoBjUhoRzcgAYKZlKSppg1ual1HbVMp7g++L1T9MQcmzZmkyM/kQEDg8PMvr2ub8K2+KX4AAKB8Fm/GHPUyAYGvygcQxwoAgJrwlayiyHYr4jlD4weFgBpJAAEAAE0qopAaBN0MmVbdJAP1U6vfLNp12+47tDptOwVdIVPrHEmvK7Rrdf3XHWo9NdtuJ2y1T26xLQ45bKEttjlitw0OyracGYFRlRdPXHOn+vqL/OWCp726fbv+6ptbX3ZXzgQRday8pAA=', 'base64'));
-            const result = await subsetFont(font, { extraChars: 'A가' });
-            assert.equal(result.format, 'woff2');
-            assert.equal(Buffer.from(result.bytes.subarray(0, 4)).toString('ascii'), 'wOF2');
-            const session = await FontSession.open(result.bytes);
-            try {
-              assert.deepEqual(Array.from(session.mappedCodepoints()), [0x0041, 0xac00]);
-            } finally {
-              session.free();
-            }
-            assert.equal(glyfo().name, 'glyfo');
-          "
+      - name: Run packed tarball smoke tests
+        run: vp test --project pack
 
   rust:
     name: Rust & WASM
