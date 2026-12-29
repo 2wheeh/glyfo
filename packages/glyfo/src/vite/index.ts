@@ -140,8 +140,6 @@ function syncInMemoryManifest(
 
 export function glyfo(options: glyfo.Options): Plugin {
   let fallbackConfig: ResolvedConfig | undefined;
-  let devConfig: ResolvedConfig | undefined;
-  const devFontMap = new Map<string, DevFontEntry>();
   const pendingByScope = new WeakMap<object, Map<string, PendingManifestPatch>>();
 
   return {
@@ -150,26 +148,22 @@ export function glyfo(options: glyfo.Options): Plugin {
 
     configResolved(config) {
       fallbackConfig = config;
-      if (config.command !== 'serve') {
-        return;
-      }
-
-      devConfig = config;
-      devFontMap.clear();
-      for (const spec of options.fonts) {
-        const absPath = path.resolve(config.root, spec.src);
-        const ext = path.extname(absPath).toLowerCase();
-        const token = devTokenForPath(absPath);
-        const { contentType } = Css.fontMimeAndFormat(absPath);
-        devFontMap.set(`${token}${ext}`, { absPath, contentType });
-      }
     },
 
     configureServer(server) {
+      const serverFontMap = new Map<string, DevFontEntry>();
+      for (const spec of options.fonts) {
+        const absPath = path.resolve(server.config.root, spec.src);
+        const ext = path.extname(absPath).toLowerCase();
+        const token = devTokenForPath(absPath);
+        const { contentType } = Css.fontMimeAndFormat(absPath);
+        serverFontMap.set(`${token}${ext}`, { absPath, contentType });
+      }
+
       server.middlewares.use((req, res, next) => {
         const rawUrl = req.url ?? '';
         const reqPath = rawUrl.split('?')[0] ?? '';
-        const devBase = Url.normalizeDevBase((devConfig ?? fallbackConfig)?.base);
+        const devBase = Url.normalizeDevBase(server.config.base);
         const baseMarker = `${devBase}${DEV_FONT_PREFIX}`;
         const rootMarker = `/${DEV_FONT_PREFIX}`;
 
@@ -184,7 +178,7 @@ export function glyfo(options: glyfo.Options): Plugin {
           return;
         }
 
-        const entry = devFontMap.get(key);
+        const entry = serverFontMap.get(key);
         if (entry === undefined) {
           next();
           return;
@@ -207,15 +201,12 @@ export function glyfo(options: glyfo.Options): Plugin {
 
     transformIndexHtml: {
       order: 'pre',
-      handler() {
-        const activeConfig = devConfig ?? fallbackConfig;
-        if (activeConfig === undefined || activeConfig.command !== 'serve') {
-          return;
-        }
-        if (options.fonts.length === 0) {
+      handler(html, ctx) {
+        if (ctx.server === undefined || options.fonts.length === 0) {
           return;
         }
 
+        const activeConfig = ctx.server.config;
         const devBase = Url.normalizeDevBase(activeConfig.base);
         const blocks: string[] = [];
         for (const spec of options.fonts) {
@@ -241,14 +232,7 @@ export function glyfo(options: glyfo.Options): Plugin {
           return;
         }
 
-        return [
-          {
-            tag: 'style',
-            attrs: { 'data-glyfo-dev': '' },
-            children: `${blocks.join('\n\n')}\n`,
-            injectTo: 'head-prepend',
-          },
-        ];
+        return Css.injectStyleBlock(html, `${blocks.join('\n\n')}\n`);
       },
     },
 

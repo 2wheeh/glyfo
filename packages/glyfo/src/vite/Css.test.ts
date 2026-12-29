@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 
-import { escapeCssString, injectStylesheetLink, renderFontFace } from './Css.ts';
+import { escapeCssString, injectStyleBlock, injectStylesheetLink, renderFontFace } from './Css.ts';
 
 describe('Vite CSS and HTML helpers', () => {
   it('escapes CSS strings and omits empty unicode-range declarations', () => {
@@ -41,5 +41,23 @@ describe('Vite CSS and HTML helpers', () => {
     expect(linkIdx).toBeGreaterThan(trickyHead.indexOf('</script>'));
     expect(linkIdx).toBeLessThan(trickyHead.lastIndexOf('</head>'));
     expect(trickyHead).toContain('href="https://cdn.example/a$&amp;b?x=1&amp;y=&quot;2&quot;"');
+
+    // Unquoted attribute ending in '/' must not make HTML5 raw-text elements self-closing.
+    const unquotedSlashScript = injectStylesheetLink(
+      '<!doctype html><html><head><script data-dir=/foo/>const end = "</head>";</script></head><body>Hi</body></html>',
+      '/assets/fonts.css',
+    );
+    const slashLinkIdx = unquotedSlashScript.indexOf('<link');
+    expect(slashLinkIdx).toBeGreaterThan(unquotedSlashScript.indexOf('</script>'));
+    expect(slashLinkIdx).toBeLessThan(unquotedSlashScript.lastIndexOf('</head>'));
+
+    // Style block injection preserves '$&' verbatim even when <head> is omitted.
+    const devStyle = injectStyleBlock(
+      '<!DOCTYPE html><html><title>A</title><body>A</body></html>',
+      '@font-face {\n  font-family: "A$&B";\n}\n',
+    );
+    expect(devStyle.startsWith('<!DOCTYPE html>')).toBe(true);
+    expect(devStyle).toContain('font-family: "A$&B";');
+    expect(devStyle).not.toContain('A<html>B');
   });
 });

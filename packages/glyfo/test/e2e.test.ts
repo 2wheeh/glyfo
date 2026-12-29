@@ -1009,6 +1009,106 @@ describe('glyfo/vite E2E', () => {
     ).rejects.toThrow(/BrokenFace.*broken\.woff2/);
   });
 
+  it('keeps unquoted slash script intact, preserves $& in dev without <head>, and isolates reused plugin instances', async () => {
+    const vite = await loadVite('vite8', '8');
+    const rootDir = await makeTempDir();
+    const distDir = path.join(rootDir, 'dist-reused');
+    await createSpaFixture(rootDir);
+
+    // P1: unquoted attribute ending in '/' must not terminate <script> scanning early.
+    // Inject the inline script after vite:build-html so Vite's own headInjectRE does not mutate it first.
+    const slashDist = path.join(rootDir, 'dist-slash-script');
+    await vite.build({
+      configFile: false,
+      root: rootDir,
+      logLevel: 'silent',
+      build: { outDir: slashDist, emptyOutDir: true },
+      plugins: [
+        {
+          name: 'inject-unquoted-slash-script',
+          enforce: 'post',
+          generateBundle(
+            this: { emitFile(asset: { type: 'asset'; fileName: string; source: string }): void },
+            _opts: unknown,
+            bundle: Record<string, { type: string; source?: unknown }>,
+          ) {
+            const htmlAsset = bundle['index.html'];
+            if (htmlAsset?.type === 'asset') {
+              const updated = String(htmlAsset.source).replace(
+                '</head>',
+                '<script data-dir=/foo/>window.__end = "</head>";</script></head>',
+              );
+              delete bundle['index.html'];
+              this.emitFile({ type: 'asset', fileName: 'index.html', source: updated });
+            }
+          },
+        },
+        glyfo({
+          fonts: [{ family: 'GlyfoTest', src: 'fonts/GlyfoTest.woff2' }],
+          cache: false,
+        }),
+      ],
+    });
+    const slashHtml = await readFile(path.join(slashDist, 'index.html'), 'utf8');
+    const inlineScript = '<script data-dir=/foo/>window.__end = "</head>";</script>';
+    const inlineEndIdx = slashHtml.indexOf(inlineScript);
+    expect(inlineEndIdx).toBeGreaterThan(-1);
+    const fontsLinkIdx = slashHtml.indexOf(
+      '<link rel="stylesheet" crossorigin href="/assets/fonts-',
+    );
+    expect(fontsLinkIdx).toBeGreaterThan(inlineEndIdx + inlineScript.length - 1);
+    expect(fontsLinkIdx).toBeLessThan(slashHtml.lastIndexOf('</head>'));
+    const slashServer = await startStaticServer(slashDist);
+    try {
+      await verifyInChrome(slashServer.origin, '24px "GlyfoTest"', {
+        waitForLazy: true,
+        expectCompatMode: 'CSS1Compat',
+      });
+    } finally {
+      await slashServer.close();
+    }
+
+    // P2: dev injection with omitted <head> preserves '$&' verbatim, and reusing one plugin
+    // instance across createServer() and build() must not leak dev styles into dist HTML.
+    await writeFile(
+      path.join(rootDir, 'index.html'),
+      `<!DOCTYPE html><html><title>A</title><body><h1 class="title">A</h1><div id="app"></div><script type="module" src="/src/main.ts"></script></body></html>`,
+    );
+    const sharedPlugin = glyfo({
+      fonts: [{ family: 'A$&B', src: 'fonts/GlyfoTest.woff2' }],
+      cache: false,
+    });
+
+    const devServer = await vite.createServer({
+      configFile: false,
+      root: rootDir,
+      logLevel: 'silent',
+      server: { host: '127.0.0.1', port: 0 },
+      plugins: [sharedPlugin],
+    });
+    await devServer.listen();
+    try {
+      const devHtml = await (await fetch(devServer.resolvedUrls?.local[0] as string)).text();
+      expect(devHtml.startsWith('<!DOCTYPE html>')).toBe(true);
+      expect(devHtml).toContain('font-family: "A$&B";');
+      expect(devHtml).not.toContain('A<html>B');
+    } finally {
+      await devServer.close();
+    }
+
+    await vite.build({
+      configFile: false,
+      root: rootDir,
+      logLevel: 'silent',
+      build: { outDir: distDir, emptyOutDir: true },
+      plugins: [sharedPlugin],
+    });
+    const builtHtml = await readFile(path.join(distDir, 'index.html'), 'utf8');
+    expect(builtHtml).not.toContain('data-glyfo-dev');
+    expect(builtHtml).not.toContain('/@glyfo/fonts/');
+    expect(builtHtml).toContain('<link rel="stylesheet" crossorigin href="/assets/fonts-');
+  });
+
   it.skipIf(!existsSync(pretendardPath))(
     'subsets local PretendardVariable.ttf and passes Chrome OTS',
     async () => {

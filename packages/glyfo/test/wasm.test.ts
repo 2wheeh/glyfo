@@ -211,12 +211,22 @@ describe('WASM integration', () => {
     expect(emptyFaceRange.diagnostics.excludedByFaceRangeCount).toBe(1);
     expect(emptyFaceRange.diagnostics.warning).toMatch(/faceUnicodeRange/);
 
+    const customCacheDir = await makeTempDir();
     const customFeatures = await Font.subset(SYNTHETIC_WOFF2, {
       codepoints: [0xac00],
       preserveAllFeatures: false,
       extraFeatures: ['ss02', 'liga', 'ss02'],
+      cache: { dir: customCacheDir },
     });
     expect(customFeatures.bytes.byteLength).toBeGreaterThan(0);
+    const normalizedFeatures = await Font.subset(SYNTHETIC_WOFF2, {
+      codepoints: [0xac00],
+      preserveAllFeatures: false,
+      extraFeatures: ['liga', 'ss02'],
+      cache: { dir: customCacheDir },
+    });
+    expect(normalizedFeatures.cacheKey).toBe(customFeatures.cacheKey);
+    expect(normalizedFeatures.fromCache).toBe(true);
 
     for (const badTag of ['bad', 'toolong', 'a\nb ', '한글AB']) {
       await expect(

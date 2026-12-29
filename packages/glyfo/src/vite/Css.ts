@@ -166,8 +166,7 @@ function findStylesheetInsertIndex(html: string): number {
       htmlOpenEnd = next;
     }
 
-    const isSelfClosing = html.charAt(tagEnd - 1) === '/';
-    if (!isSelfClosing && RAW_TEXT_ELEMENTS.has(tagName)) {
+    if (RAW_TEXT_ELEMENTS.has(tagName)) {
       i = findRawTextEnd(html, next, tagName);
       continue;
     }
@@ -194,6 +193,12 @@ export function injectStylesheetLink(html: string, href: string): string {
   const linkTag = `    <link rel="stylesheet" crossorigin href="${escapeHtmlAttr(href)}">\n`;
   const pos = findStylesheetInsertIndex(html);
   return `${html.slice(0, pos)}${linkTag}${html.slice(pos)}`;
+}
+
+export function injectStyleBlock(html: string, css: string): string {
+  const styleTag = `    <style data-glyfo-dev>\n${css}</style>\n`;
+  const pos = findStylesheetInsertIndex(html);
+  return `${html.slice(0, pos)}${styleTag}${html.slice(pos)}`;
 }
 
 export function fontMimeAndFormat(filePath: string): {
