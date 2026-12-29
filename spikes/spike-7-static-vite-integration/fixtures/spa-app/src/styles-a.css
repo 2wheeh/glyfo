@@ -1,0 +1,17 @@
+@font-face {
+  font-family: 'SpikePretendard';
+  src: url('@fonts/Pretendard-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+#main-heading {
+  font-family: 'SpikePretendard', sans-serif;
+  font-size: 24px;
+}
+
+#extra-sample {
+  font-family: 'SpikePretendard', sans-serif;
+  font-size: 16px;
+}

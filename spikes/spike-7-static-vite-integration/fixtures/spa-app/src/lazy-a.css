@@ -1,0 +1,18 @@
+@font-face {
+  font-family: 'SpikePretendardLazy';
+  src: url('@fonts/Pretendard-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+.lazy-panel {
+  font-family: 'SpikePretendardLazy', sans-serif;
+  background-color: rgb(240, 249, 255);
+  border: 2px solid rgb(14, 165, 233);
+  padding: 12px;
+}
+
+.lazy-panel::after {
+  content: "끝";
+}

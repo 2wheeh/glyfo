@@ -1,0 +1,15 @@
+{
+  "name": "spike-7-static-vite-integration",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "verify": "node scripts/verify.mjs"
+  },
+  "dependencies": {
+    "playwright-core": "^1.66.1",
+    "vite7": "npm:vite@^7",
+    "vite8": "npm:vite@^8",
+    "wawoff2": "^2.0.1"
+  }
+}

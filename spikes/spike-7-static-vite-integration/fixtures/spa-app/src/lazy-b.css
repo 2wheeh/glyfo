@@ -1,0 +1,10 @@
+.lazy-panel {
+  font-family: 'SpikePretendardLazy', sans-serif;
+  background-color: rgb(240, 249, 255);
+  border: 2px solid rgb(14, 165, 233);
+  padding: 12px;
+}
+
+.lazy-panel::after {
+  content: "끝";
+}
