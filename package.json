@@ -13,8 +13,10 @@
     "fmt:check": "vp fmt --check",
     "lint": "vp lint",
     "release": "pnpm build && changeset publish",
-    "test": "vp test",
-    "test:wasm": "node scripts/test-wasm.mjs",
+    "test": "vp test --project unit --project wasm",
+    "test:pack": "vp test --project pack",
+    "test:unit": "vp test --project unit",
+    "test:wasm": "vp test --project wasm",
     "version-packages": "changeset version"
   },
   "devDependencies": {

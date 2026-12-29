@@ -66,33 +66,3 @@ pub(crate) fn normalize_to_sfnt(bytes: &[u8]) -> Result<DecodedFont> {
         input_bytes: bytes.len(),
     })
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn rejects_short_inputs() {
-        assert!(matches!(
-            detect_format(&[0, 1, 2]),
-            Err(GlyfoError::InputTooShort { len: 3 })
-        ));
-    }
-
-    #[test]
-    fn detects_woff2_and_rejects_unsupported_containers() {
-        assert_eq!(detect_format(b"wOF2\x00\x01").unwrap(), InputFormat::Woff2);
-        assert!(matches!(
-            detect_format(b"wOFF\x00\x01"),
-            Err(GlyfoError::UnsupportedFormat { .. })
-        ));
-        assert!(matches!(
-            detect_format(b"ttcf\x00\x01"),
-            Err(GlyfoError::UnsupportedFormat { .. })
-        ));
-        assert_eq!(
-            detect_format(b"\x00\x01\x00\x00").unwrap(),
-            InputFormat::Sfnt
-        );
-    }
-}

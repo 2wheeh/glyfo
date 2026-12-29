@@ -16,6 +16,7 @@
     "dist"
   ],
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -30,7 +31,12 @@
     "build": "vp pack",
     "test": "vp test"
   },
+  "dependencies": {
+    "wawoff2": "catalog:"
+  },
   "devDependencies": {
+    "@arethetypeswrong/core": "catalog:",
+    "publint": "catalog:",
     "vite": "npm:@voidzero-dev/vite-plus-core@8.4.5000",
     "vite-plus": "catalog:"
   },

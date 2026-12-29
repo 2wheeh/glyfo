@@ -16,6 +16,7 @@ permissions:
 jobs:
   js:
     name: JS/TS (Vite+)
+    needs: [rust]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -28,14 +29,26 @@ jobs:
           cache: true
           cache-prune: false
 
+      - name: Download compiled WASM package
+        uses: actions/download-artifact@v8
+        with:
+          name: glyfo-wasm-pkg
+          path: crates/glyfo-wasm/pkg
+
       - name: Check formatting, lint, and types
         run: vp check
 
-      - name: Run tests
-        run: vp test
+      - name: Run unit tests
+        run: vp test --project unit
+
+      - name: Run WASM integration tests
+        run: vp test --project wasm
 
       - name: Build packages
         run: vp run -r build
+
+      - name: Run packed tarball smoke tests
+        run: vp test --project pack
 
   rust:
     name: Rust & WASM
@@ -83,5 +96,9 @@ jobs:
       - name: Build and optimize WASM
         run: node scripts/build-wasm.mjs
 
-      - name: Test compiled WASM
-        run: node scripts/test-wasm.mjs
+      - name: Upload compiled WASM package
+        uses: actions/upload-artifact@v7
+        with:
+          name: glyfo-wasm-pkg
+          path: crates/glyfo-wasm/pkg
+          retention-days: 1
