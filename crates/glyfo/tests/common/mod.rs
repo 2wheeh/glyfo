@@ -64,8 +64,8 @@ fn pad4(mut buf: Vec<u8>) -> Vec<u8> {
 fn table_checksum(data: &[u8]) -> u32 {
     let padded = pad4(data.to_vec());
     let mut sum = 0_u32;
-    for chunk in padded.chunks_exact(4) {
-        let word = u32::from_be_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
+    for &chunk in padded.as_chunks::<4>().0 {
+        let word = u32::from_be_bytes(chunk);
         sum = sum.wrapping_add(word);
     }
     sum

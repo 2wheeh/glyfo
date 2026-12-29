@@ -272,7 +272,7 @@ fn reports_subset_diagnostics_and_guards_empty_cases() {
         .unwrap();
     assert!(!full.diagnostics.empty_subset);
     let full_bytes = full.sfnt_bytes.as_deref().unwrap();
-    assert!(!full_bytes.is_empty());
+    assert_ne!(full_bytes, []);
     assert_eq!(full.diagnostics.requested_count, 2);
     assert_eq!(full.diagnostics.matched_count, 2);
     assert_eq!(full.diagnostics.missing_count, 0);
