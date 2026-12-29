@@ -15,6 +15,7 @@ For Vite plugin usage, Vite `6`, `7`, or `8` is supported as an optional peer de
 ```ts
 // vite.config.ts
 import { defineConfig } from 'vite';
+import { UnicodeRange } from 'glyfo';
 import { glyfo } from 'glyfo/vite';
 
 export default defineConfig({
@@ -28,7 +29,7 @@ export default defineConfig({
         },
       ],
       extraChars: '0123456789',
-      unicodeRanges: ['U+0020-007E'],
+      unicodeRanges: [UnicodeRange.ascii],
       cache: true,
       manifest: true,
     }),
@@ -52,13 +53,13 @@ const { codepoints } = Codepoints.extract(
   [{ fileName: 'index.html', content: '<p>안녕하세요</p>' }],
   {
     extraChars: '!',
-    unicodeRanges: 'U+0020-007E',
+    unicodeRanges: UnicodeRange.ascii,
   },
 );
 
 const result = await Font.subset(fontBytes, {
   codepoints,
-  faceUnicodeRange: 'U+0020-007E, U+AC00-D7A3',
+  faceUnicodeRange: [UnicodeRange.ascii, UnicodeRange.hangul],
   format: 'woff2',
   cache: true,
 });
@@ -71,6 +72,8 @@ try {
   session.free();
 }
 ```
+
+Built-in CSS `unicode-range` presets are exported from `UnicodeRange`: `UnicodeRange.ascii`, `UnicodeRange.latin`, `UnicodeRange.hangulSyllables`, `UnicodeRange.hangulJamo`, and `UnicodeRange.hangul`.
 
 ## Monorepo Structure
 

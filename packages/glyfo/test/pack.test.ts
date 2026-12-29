@@ -25,6 +25,8 @@ import { Codepoints, Font, UnicodeRange } from 'glyfo';
 import { glyfo } from 'glyfo/vite';
 
 assert.deepEqual(Object.keys(Glyfo).sort(), ['Codepoints', 'Font', 'UnicodeRange']);
+assert.equal(UnicodeRange.ascii, 'U+0020-007E');
+assert.equal(UnicodeRange.hangul, 'U+AC00-D7A3, U+3131-3163');
 assert.deepEqual(UnicodeRange.parse('U+0041, U+AC00'), [0x0041, 0xac00]);
 
 const extracted = Codepoints.extract([{ fileName: 'index.html', content: '<p>A가</p>' }]);
