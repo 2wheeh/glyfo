@@ -6,7 +6,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 
-import { extractCodepoints, FontSession, subsetFont } from '../src/index.ts';
+import * as Glyfo from '../src/index.ts';
+import { Codepoints, Font, UnicodeRange } from '../src/index.ts';
 import { ALL_CODEPOINTS, hasWoff2Magic, SYNTHETIC_WOFF2 } from './fixtures.ts';
 
 const testDir = path.dirname(fileURLToPath(import.meta.url));
@@ -54,6 +55,20 @@ afterEach(async () => {
 });
 
 describe('WASM integration', () => {
+  it('exposes the expected namespace surface and types', () => {
+    expect(Object.keys(Glyfo).sort()).toEqual(['Codepoints', 'Font', 'UnicodeRange']);
+
+    const rangeInput: UnicodeRange.Input = 'U+0041, U+AC00';
+    expect(UnicodeRange.parse(rangeInput)).toEqual([0x0041, 0xac00]);
+
+    const sources: readonly Codepoints.Source[] = [
+      { fileName: 'index.html', content: '<p>A가</p>' },
+    ];
+    const extractOptions: Codepoints.extract.Options = { unicodeRanges: rangeInput };
+    const extractResult: Codepoints.extract.Result = Codepoints.extract(sources, extractOptions);
+    expect(extractResult.codepoints).toContain(0xac00);
+  });
+
   it('exposes the minimal compiled WASM export surface', async () => {
     if (!existsSync(wasmJsPath)) {
       throw new Error(`Compiled WASM JS glue not found at ${wasmJsPath}. Run "pnpm build:wasm".`);
@@ -70,12 +85,14 @@ describe('WASM integration', () => {
     ]);
   });
 
-  it('opens FontSession, inspects metadata/advances, reuses session, and disposes safely', async () => {
-    const session = await FontSession.open(SYNTHETIC_WOFF2);
+  it('opens Font.Session, inspects metadata/advances, reuses session, and disposes safely', async () => {
+    const session = await Font.open(SYNTHETIC_WOFF2);
+    expect(session).toBeInstanceOf(Font.Session);
     try {
       expect(session.inputFormat).toBe('woff2');
       expect(Array.from(session.mappedCodepoints())).toEqual(ALL_CODEPOINTS);
-      expect(session.metadata()).toEqual({
+      const metadata: Font.Metadata = session.metadata();
+      expect(metadata).toEqual({
         format: 'glyf',
         glyphCount: 5,
         names: {
@@ -120,16 +137,19 @@ describe('WASM integration', () => {
 
     expect(() => session.mappedCodepoints()).toThrow(/disposed/);
 
-    const disposable = await FontSession.open(SYNTHETIC_WOFF2);
-    disposable[Symbol.dispose]();
-    expect(() => disposable.metadata()).toThrow(/disposed/);
+    const directSession = await Font.Session.open(SYNTHETIC_WOFF2);
+    expect(directSession).toBeInstanceOf(Font.Session);
+    directSession[Symbol.dispose]();
+    expect(() => directSession.metadata()).toThrow(/disposed/);
   });
 
   it('subsets to WOFF2 and SFNT with diagnostics, faceUnicodeRange, and re-subset warnings', async () => {
-    const woff2 = await subsetFont(SYNTHETIC_WOFF2, { codepoints: [0x0041, 0xac00] });
+    const woff2Options: Font.subset.Options = { codepoints: [0x0041, 0xac00] };
+    const woff2: Font.subset.Result = await Font.subset(SYNTHETIC_WOFF2, woff2Options);
+    const woff2Diag: Font.Diagnostics = woff2.diagnostics;
     expect(woff2.format).toBe('woff2');
     expect(hasWoff2Magic(woff2.bytes)).toBe(true);
-    expect(woff2.diagnostics).toMatchObject({
+    expect(woff2Diag).toMatchObject({
       emptySubset: false,
       inputFormat: 'woff2',
       outputFormat: 'woff2',
@@ -142,7 +162,7 @@ describe('WASM integration', () => {
       warning: null,
     });
 
-    const reopened = await FontSession.open(woff2.bytes);
+    const reopened = await Font.open(woff2.bytes);
     try {
       expect(reopened.inputFormat).toBe('woff2');
       expect(Array.from(reopened.mappedCodepoints())).toEqual([0x0041, 0xac00]);
@@ -157,7 +177,7 @@ describe('WASM integration', () => {
       reopened.free();
     }
 
-    const sfnt = await subsetFont(SYNTHETIC_WOFF2, {
+    const sfnt = await Font.subset(SYNTHETIC_WOFF2, {
       codepoints: [0x0041, 0xac00],
       format: 'sfnt',
     });
@@ -165,7 +185,7 @@ describe('WASM integration', () => {
     expect(hasWoff2Magic(sfnt.bytes)).toBe(false);
     expect(sfnt.diagnostics.outputBytes).toBe(sfnt.diagnostics.subsetSfntBytes);
 
-    const partial = await subsetFont(SYNTHETIC_WOFF2, {
+    const partial = await Font.subset(SYNTHETIC_WOFF2, {
       codepoints: [0x0041, 0x005a, 0xac00, 0xb098],
     });
     expect(partial.diagnostics.missingCount).toBe(2);
@@ -177,21 +197,21 @@ describe('WASM integration', () => {
     for (let cp = 0x4e00; cp < 0x4e46; cp += 1) {
       many.push(cp);
     }
-    const truncated = await subsetFont(SYNTHETIC_WOFF2, { codepoints: many });
+    const truncated = await Font.subset(SYNTHETIC_WOFF2, { codepoints: many });
     expect(truncated.diagnostics.missingCount).toBe(70);
     expect(truncated.diagnostics.missingCodepoints).toHaveLength(64);
     expect(truncated.diagnostics.missingCodepointsTruncated).toBe(true);
 
-    const emptyReq = await subsetFont(SYNTHETIC_WOFF2, { codepoints: [] });
+    const emptyReq = await Font.subset(SYNTHETIC_WOFF2, { codepoints: [] });
     expect(emptyReq.diagnostics.emptySubset).toBe(true);
     expect(emptyReq.bytes.byteLength).toBe(0);
     expect(emptyReq.diagnostics.warning).toBeTruthy();
 
-    const emptyHit = await subsetFont(SYNTHETIC_WOFF2, { codepoints: [0x005a, 0xb098] });
+    const emptyHit = await Font.subset(SYNTHETIC_WOFF2, { codepoints: [0x005a, 0xb098] });
     expect(emptyHit.diagnostics.emptySubset).toBe(true);
     expect(emptyHit.bytes.byteLength).toBe(0);
 
-    const narrowed = await subsetFont(SYNTHETIC_WOFF2, {
+    const narrowed = await Font.subset(SYNTHETIC_WOFF2, {
       codepoints: [0x0041, 0x0042, 0x005a],
       faceUnicodeRange: 'U+0041-0042',
     });
@@ -199,7 +219,7 @@ describe('WASM integration', () => {
     expect(narrowed.diagnostics.missingCount).toBe(0);
     expect(narrowed.diagnostics.warning).toBeNull();
 
-    const emptyFaceRange = await subsetFont(SYNTHETIC_WOFF2, {
+    const emptyFaceRange = await Font.subset(SYNTHETIC_WOFF2, {
       codepoints: [0x0041],
       faceUnicodeRange: 'U+AC00',
     });
@@ -207,7 +227,7 @@ describe('WASM integration', () => {
     expect(emptyFaceRange.diagnostics.excludedByFaceRangeCount).toBe(1);
     expect(emptyFaceRange.diagnostics.warning).toMatch(/faceUnicodeRange/);
 
-    const customFeatures = await subsetFont(SYNTHETIC_WOFF2, {
+    const customFeatures = await Font.subset(SYNTHETIC_WOFF2, {
       codepoints: [0xac00],
       preserveAllFeatures: false,
       extraFeatures: ['ss02'],
@@ -215,21 +235,21 @@ describe('WASM integration', () => {
     expect(customFeatures.bytes.byteLength).toBeGreaterThan(0);
 
     await expect(
-      subsetFont(SYNTHETIC_WOFF2, { codepoints: [], extraFeatures: ['bad'] }),
+      Font.subset(SYNTHETIC_WOFF2, { codepoints: [], extraFeatures: ['bad'] }),
     ).rejects.toThrow(/Invalid OpenType feature tag/);
   });
 
   it('caches subsets on disk, invalidates on option changes, and recovers from corrupt entries', async () => {
     const cacheDir = await makeTempDir();
 
-    const cold = await subsetFont(SYNTHETIC_WOFF2, {
+    const cold = await Font.subset(SYNTHETIC_WOFF2, {
       codepoints: [0x0041, 0xac00],
       cache: { dir: cacheDir, version: 'v1' },
     });
     expect(cold.fromCache).toBe(false);
     expect(cold.cacheKey).toBeTruthy();
 
-    const warm = await subsetFont(SYNTHETIC_WOFF2, {
+    const warm = await Font.subset(SYNTHETIC_WOFF2, {
       codepoints: [0xac00, 0x0041],
       cache: { dir: cacheDir, version: 'v1' },
     });
@@ -238,14 +258,14 @@ describe('WASM integration', () => {
     expect(warm.bytes).toEqual(cold.bytes);
     expect(warm.diagnostics).toEqual(cold.diagnostics);
 
-    const diffCps = await subsetFont(SYNTHETIC_WOFF2, {
+    const diffCps = await Font.subset(SYNTHETIC_WOFF2, {
       codepoints: [0x0041],
       cache: { dir: cacheDir, version: 'v1' },
     });
     expect(diffCps.fromCache).toBe(false);
     expect(diffCps.cacheKey).not.toBe(cold.cacheKey);
 
-    const diffFormat = await subsetFont(SYNTHETIC_WOFF2, {
+    const diffFormat = await Font.subset(SYNTHETIC_WOFF2, {
       codepoints: [0x0041, 0xac00],
       format: 'sfnt',
       cache: { dir: cacheDir, version: 'v1' },
@@ -253,14 +273,14 @@ describe('WASM integration', () => {
     expect(diffFormat.fromCache).toBe(false);
     expect(diffFormat.cacheKey).not.toBe(cold.cacheKey);
 
-    const diffFeatures = await subsetFont(SYNTHETIC_WOFF2, {
+    const diffFeatures = await Font.subset(SYNTHETIC_WOFF2, {
       codepoints: [0x0041, 0xac00],
       preserveAllFeatures: true,
       cache: { dir: cacheDir, version: 'v1' },
     });
     expect(diffFeatures.fromCache).toBe(false);
 
-    const diffVersion = await subsetFont(SYNTHETIC_WOFF2, {
+    const diffVersion = await Font.subset(SYNTHETIC_WOFF2, {
       codepoints: [0x0041, 0xac00],
       cache: { dir: cacheDir, version: 'v2' },
     });
@@ -268,14 +288,14 @@ describe('WASM integration', () => {
 
     // Corrupt cached file and verify transparent rebuild + subsequent cache hit.
     await writeFile(path.join(cacheDir, `${cold.cacheKey}.glyfo`), Buffer.from('corrupt'));
-    const rebuilt = await subsetFont(SYNTHETIC_WOFF2, {
+    const rebuilt = await Font.subset(SYNTHETIC_WOFF2, {
       codepoints: [0x0041, 0xac00],
       cache: { dir: cacheDir, version: 'v1' },
     });
     expect(rebuilt.fromCache).toBe(false);
     expect(rebuilt.bytes).toEqual(cold.bytes);
 
-    const rewarmed = await subsetFont(SYNTHETIC_WOFF2, {
+    const rewarmed = await Font.subset(SYNTHETIC_WOFF2, {
       codepoints: [0x0041, 0xac00],
       cache: { dir: cacheDir, version: 'v1' },
     });
@@ -298,7 +318,7 @@ describe('WASM integration', () => {
     for (const [bytes, pattern] of cases) {
       let caught: unknown;
       try {
-        await FontSession.open(bytes);
+        await Font.open(bytes);
       } catch (err) {
         caught = err;
       }
@@ -307,7 +327,7 @@ describe('WASM integration', () => {
       expect((caught as Error).message).toMatch(pattern);
     }
 
-    const recovery = await FontSession.open(SYNTHETIC_WOFF2);
+    const recovery = await Font.open(SYNTHETIC_WOFF2);
     try {
       expect(Array.from(recovery.mappedCodepoints())).toEqual(ALL_CODEPOINTS);
     } finally {
@@ -319,7 +339,7 @@ describe('WASM integration', () => {
     'extracts and subsets local PretendardVariable.ttf end-to-end',
     async () => {
       const fontBytes = await readFile(pretendardPath);
-      const session = await FontSession.open(fontBytes);
+      const session = await Font.open(fontBytes);
       try {
         const meta = session.metadata();
         expect(meta.format).toBe('glyf');
@@ -328,17 +348,17 @@ describe('WASM integration', () => {
         session.free();
       }
 
-      const extracted = extractCodepoints([
+      const extracted = Codepoints.extract([
         { fileName: 'index.html', content: '<h1>안녕하세요</h1>' },
         { fileName: 'main.js', content: 'const label = "glyfo"; // 주석제외' },
       ]);
-      const result = await subsetFont(fontBytes, { codepoints: extracted.codepoints });
+      const result = await Font.subset(fontBytes, { codepoints: extracted.codepoints });
       expect(result.format).toBe('woff2');
       expect(hasWoff2Magic(result.bytes)).toBe(true);
       expect(result.diagnostics.emptySubset).toBe(false);
       expect(result.diagnostics.missingCount).toBe(0);
 
-      const reopened = await FontSession.open(result.bytes);
+      const reopened = await Font.open(result.bytes);
       try {
         const mapped = new Set(reopened.mappedCodepoints());
         for (const ch of '안녕하세요glyfo') {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 
-import { encodeWoff2, hasWoff2Magic } from './woff2.ts';
+import * as Woff2 from './Woff2.ts';
 
 function buildMinimalTtf(): Uint8Array {
   const head = Buffer.alloc(54);
@@ -59,16 +59,16 @@ function buildMinimalTtf(): Uint8Array {
   return new Uint8Array(Buffer.concat(chunks));
 }
 
-describe('encodeWoff2', () => {
+describe('Woff2.encode', () => {
   it('compresses a minimal SFNT TTF into valid WOFF2 bytes', async () => {
-    const output = await encodeWoff2(buildMinimalTtf());
+    const output = await Woff2.encode(buildMinimalTtf());
     expect(output.byteLength).toBeGreaterThan(4);
-    expect(hasWoff2Magic(output)).toBe(true);
+    expect(Woff2.isWoff2(output)).toBe(true);
   });
 
   it('rejects too-short and already-WOFF2 inputs', async () => {
-    await expect(encodeWoff2(new Uint8Array([0, 1]))).rejects.toThrow(/too short/i);
-    await expect(encodeWoff2(new Uint8Array([0x77, 0x4f, 0x46, 0x32, 0]))).rejects.toThrow(
+    await expect(Woff2.encode(new Uint8Array([0, 1]))).rejects.toThrow(/too short/i);
+    await expect(Woff2.encode(new Uint8Array([0x77, 0x4f, 0x46, 0x32, 0]))).rejects.toThrow(
       /already in WOFF2/i,
     );
   });

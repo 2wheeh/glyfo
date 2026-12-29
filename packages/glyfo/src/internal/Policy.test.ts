@@ -1,12 +1,10 @@
 import { describe, expect, it } from 'vite-plus/test';
 
-import { buildDiagnostics, resolveRequestedCodepoints, validateFeatureTags } from './policy.ts';
-import type { RawRustSubsetDiagnostics } from './types.ts';
-import { glyfo } from './vite.ts';
+import * as Policy from './Policy.ts';
 
 function makeRawDiagnostics(
-  overrides: Partial<RawRustSubsetDiagnostics> = {},
-): RawRustSubsetDiagnostics {
+  overrides: Partial<Policy.RawRustDiagnostics> = {},
+): Policy.RawRustDiagnostics {
   return {
     requestedCount: 0,
     matchedCount: 0,
@@ -25,18 +23,18 @@ function makeRawDiagnostics(
   };
 }
 
-describe('policy', () => {
+describe('Policy', () => {
   it('validates, deduplicates, and sorts OpenType feature tags', () => {
-    expect(validateFeatureTags()).toEqual([]);
-    expect(validateFeatureTags(['ss02', 'liga', 'ss02'])).toEqual(['liga', 'ss02']);
+    expect(Policy.validateFeatureTags()).toEqual([]);
+    expect(Policy.validateFeatureTags(['ss02', 'liga', 'ss02'])).toEqual(['liga', 'ss02']);
 
     for (const bad of ['bad', 'toolong', 'a\nb ', '한글AB']) {
-      expect(() => validateFeatureTags([bad])).toThrow(/Invalid OpenType feature tag/);
+      expect(() => Policy.validateFeatureTags([bad])).toThrow(/Invalid OpenType feature tag/);
     }
   });
 
   it('merges explicit codepoints, extraChars, unicodeRanges, and intersects faceUnicodeRange', () => {
-    const resolved = resolveRequestedCodepoints({
+    const resolved = Policy.resolveCodepoints({
       codepoints: [0x0042, 0x0041, 0x0041],
       extraChars: '가😀',
       unicodeRanges: ['U+0000-0020', 'U+0043'],
@@ -49,12 +47,12 @@ describe('policy', () => {
 
   it('rejects invalid explicit scalar codepoints', () => {
     for (const bad of [-1, 1.5, 0xd800, 0xdfff, 0x110000, Number.NaN]) {
-      expect(() => resolveRequestedCodepoints({ codepoints: [bad] })).toThrow(RangeError);
+      expect(() => Policy.resolveCodepoints({ codepoints: [bad] })).toThrow(RangeError);
     }
   });
 
   it('formats empty faceUnicodeRange intersection diagnostics clearly', () => {
-    const diag = buildDiagnostics(makeRawDiagnostics(), {
+    const diag = Policy.buildDiagnostics(makeRawDiagnostics(), {
       excludedByFaceRangeCount: 3,
       outputFormat: 'woff2',
       outputBytes: 0,
@@ -66,9 +64,5 @@ describe('policy', () => {
     expect(diag.warning).toBe(
       'Empty face unicode-range intersection: 0/3 requested codepoints matched faceUnicodeRange.',
     );
-  });
-
-  it('keeps the Vite plugin stub intact', () => {
-    expect(glyfo().name).toBe('glyfo');
   });
 });

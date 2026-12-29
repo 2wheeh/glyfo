@@ -4,10 +4,10 @@ import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 
-import { computeCacheKey, readCacheEntry, writeCacheEntry } from './cache.ts';
-import type { SubsetDiagnostics } from './types.ts';
+import type * as Font from '../core/Font.ts';
+import * as Cache from './Cache.ts';
 
-function makeDiagnostics(overrides: Partial<SubsetDiagnostics> = {}): SubsetDiagnostics {
+function makeDiagnostics(overrides: Partial<Font.Diagnostics> = {}): Font.Diagnostics {
   return {
     requestedCount: 2,
     excludedByFaceRangeCount: 0,
@@ -41,7 +41,7 @@ afterEach(async () => {
   await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
 });
 
-describe('cache', () => {
+describe('Cache', () => {
   it('computes canonical keys sensitive to inputs and options', () => {
     const base = {
       fontBytes: new Uint8Array([1, 2, 3, 4]),
@@ -53,22 +53,22 @@ describe('cache', () => {
       version: '1.0.0',
     };
 
-    const key = computeCacheKey(base);
+    const key = Cache.computeKey(base);
     expect(
-      computeCacheKey({
+      Cache.computeKey({
         ...base,
         codepoints: [0x0041, 0xac00],
         extraFeatures: ['liga', 'ss02'],
       }),
     ).toBe(key);
 
-    expect(computeCacheKey({ ...base, fontBytes: new Uint8Array([1, 2, 3, 5]) })).not.toBe(key);
-    expect(computeCacheKey({ ...base, codepoints: [0x0041] })).not.toBe(key);
-    expect(computeCacheKey({ ...base, format: 'sfnt' })).not.toBe(key);
-    expect(computeCacheKey({ ...base, preserveAllFeatures: true })).not.toBe(key);
-    expect(computeCacheKey({ ...base, extraFeatures: ['liga'] })).not.toBe(key);
-    expect(computeCacheKey({ ...base, excludedByFaceRangeCount: 1 })).not.toBe(key);
-    expect(computeCacheKey({ ...base, version: '2.0.0' })).not.toBe(key);
+    expect(Cache.computeKey({ ...base, fontBytes: new Uint8Array([1, 2, 3, 5]) })).not.toBe(key);
+    expect(Cache.computeKey({ ...base, codepoints: [0x0041] })).not.toBe(key);
+    expect(Cache.computeKey({ ...base, format: 'sfnt' })).not.toBe(key);
+    expect(Cache.computeKey({ ...base, preserveAllFeatures: true })).not.toBe(key);
+    expect(Cache.computeKey({ ...base, extraFeatures: ['liga'] })).not.toBe(key);
+    expect(Cache.computeKey({ ...base, excludedByFaceRangeCount: 1 })).not.toBe(key);
+    expect(Cache.computeKey({ ...base, version: '2.0.0' })).not.toBe(key);
   });
 
   it('roundtrips woff2 and sfnt entries atomically with no leftover temp files', async () => {
@@ -76,22 +76,22 @@ describe('cache', () => {
 
     const woff2Bytes = new Uint8Array([0x77, 0x4f, 0x46, 0x32, 1, 2, 3, 4]);
     const woff2Diag = makeDiagnostics({ outputFormat: 'woff2', outputBytes: woff2Bytes.length });
-    await writeCacheEntry(dir, 'k-woff2', woff2Bytes, woff2Diag);
+    await Cache.write(dir, 'k-woff2', woff2Bytes, woff2Diag);
 
     const sfntBytes = new Uint8Array([0x00, 0x01, 0x00, 0x00, 5, 6, 7, 8]);
     const sfntDiag = makeDiagnostics({ outputFormat: 'sfnt', outputBytes: sfntBytes.length });
-    await writeCacheEntry(dir, 'k-sfnt', sfntBytes, sfntDiag);
+    await Cache.write(dir, 'k-sfnt', sfntBytes, sfntDiag);
 
     expect((await readdir(dir)).sort()).toEqual(['k-sfnt.glyfo', 'k-woff2.glyfo']);
 
-    const woff2Hit = await readCacheEntry(dir, 'k-woff2');
+    const woff2Hit = await Cache.read(dir, 'k-woff2');
     expect(woff2Hit).toEqual({
       status: 'hit',
       bytes: woff2Bytes,
       diagnostics: woff2Diag,
     });
 
-    const sfntHit = await readCacheEntry(dir, 'k-sfnt');
+    const sfntHit = await Cache.read(dir, 'k-sfnt');
     expect(sfntHit).toEqual({
       status: 'hit',
       bytes: sfntBytes,
@@ -101,7 +101,7 @@ describe('cache', () => {
 
   it('returns miss for absent files', async () => {
     const dir = await makeTempDir();
-    expect(await readCacheEntry(dir, 'missing')).toEqual({ status: 'miss' });
+    expect(await Cache.read(dir, 'missing')).toEqual({ status: 'miss' });
   });
 
   it('detects and removes corrupted cache files', async () => {
@@ -109,14 +109,14 @@ describe('cache', () => {
 
     // Wrong envelope magic
     await writeFile(path.join(dir, 'bad-magic.glyfo'), Buffer.from('BAD!12345678'));
-    expect(await readCacheEntry(dir, 'bad-magic')).toEqual({ status: 'corrupted' });
+    expect(await Cache.read(dir, 'bad-magic')).toEqual({ status: 'corrupted' });
 
     // Wrong schema version
     const wrongVer = Buffer.alloc(12);
     wrongVer.write('GLYF', 0, 'ascii');
     wrongVer[4] = 99;
     await writeFile(path.join(dir, 'bad-ver.glyfo'), wrongVer);
-    expect(await readCacheEntry(dir, 'bad-ver')).toEqual({ status: 'corrupted' });
+    expect(await Cache.read(dir, 'bad-ver')).toEqual({ status: 'corrupted' });
 
     // Truncated metadata length
     const trunc = Buffer.alloc(10);
@@ -124,7 +124,7 @@ describe('cache', () => {
     trunc[4] = 1;
     trunc.writeUInt32BE(500, 5);
     await writeFile(path.join(dir, 'trunc.glyfo'), trunc);
-    expect(await readCacheEntry(dir, 'trunc')).toEqual({ status: 'corrupted' });
+    expect(await Cache.read(dir, 'trunc')).toEqual({ status: 'corrupted' });
 
     // Invalid JSON metadata
     const badJsonPayload = Buffer.from('{oops');
@@ -134,28 +134,28 @@ describe('cache', () => {
     badJson.writeUInt32BE(badJsonPayload.length, 5);
     badJsonPayload.copy(badJson, 9);
     await writeFile(path.join(dir, 'bad-json.glyfo'), badJson);
-    expect(await readCacheEntry(dir, 'bad-json')).toEqual({ status: 'corrupted' });
+    expect(await Cache.read(dir, 'bad-json')).toEqual({ status: 'corrupted' });
 
     // Valid envelope but mismatched outputBytes
     const validBytes = new Uint8Array([0x77, 0x4f, 0x46, 0x32, 1, 2, 3, 4]);
-    await writeCacheEntry(dir, 'bad-len', validBytes, makeDiagnostics({ outputBytes: 99 }));
-    expect(await readCacheEntry(dir, 'bad-len')).toEqual({ status: 'corrupted' });
+    await Cache.write(dir, 'bad-len', validBytes, makeDiagnostics({ outputBytes: 99 }));
+    expect(await Cache.read(dir, 'bad-len')).toEqual({ status: 'corrupted' });
 
     // Valid envelope and length but invalid inner wOF2 magic
     const notWoff2 = new Uint8Array([0, 0, 0, 0, 1, 2, 3, 4]);
-    await writeCacheEntry(
+    await Cache.write(
       dir,
       'bad-font',
       notWoff2,
       makeDiagnostics({ outputFormat: 'woff2', outputBytes: notWoff2.length }),
     );
-    expect(await readCacheEntry(dir, 'bad-font')).toEqual({ status: 'corrupted' });
+    expect(await Cache.read(dir, 'bad-font')).toEqual({ status: 'corrupted' });
 
     // Corrupt file should have been unlinked.
     expect(await readdir(dir)).toEqual([]);
 
     // Sanity check that a valid entry survives untouched.
-    await writeCacheEntry(
+    await Cache.write(
       dir,
       'good',
       validBytes,
