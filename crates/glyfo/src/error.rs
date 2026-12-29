@@ -31,12 +31,12 @@ pub enum GlyfoError {
     #[error("Failed to parse font: {0}")]
     FontParse(String),
 
-    /// A required OpenType table is missing or invalid.
+    /// A required OpenType table is missing or structurally invalid.
     #[error("Missing or invalid `{table}` table: {message}")]
-    MissingTable {
+    InvalidTable {
         /// OpenType table tag.
         table: &'static str,
-        /// Underlying parser error message.
+        /// Underlying parser or validation message.
         message: String,
     },
 

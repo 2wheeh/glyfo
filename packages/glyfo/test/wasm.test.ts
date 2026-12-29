@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 
 import { Font, UnicodeRange } from '../src/index.ts';
+import * as Wasm from '../src/internal/Wasm.ts';
 import {
   ALL_CODEPOINTS,
   createTempDirTracker,
@@ -64,6 +65,46 @@ describe('WASM integration', () => {
       'default',
       'initSync',
     ]);
+  });
+
+  it('throws native Error instances and enforces one-shot destructive reads on raw SubsetOutput', async () => {
+    const rawMod = await Wasm.load();
+
+    let thrown: unknown;
+    try {
+      new rawMod.FontSession(new Uint8Array([0, 1, 2]));
+    } catch (err) {
+      thrown = err;
+    }
+    expect(thrown).toBeInstanceOf(Error);
+    expect((thrown as Error).message).toMatch(/too short/i);
+
+    const session = new rawMod.FontSession(SYNTHETIC_WOFF2);
+    try {
+      let subsetErr: unknown;
+      try {
+        session.subset(new Uint32Array([0x0041]), '{invalid json');
+      } catch (err) {
+        subsetErr = err;
+      }
+      expect(subsetErr).toBeInstanceOf(Error);
+      expect((subsetErr as Error).message).toMatch(/Invalid subset options JSON/);
+
+      const output = session.subset(new Uint32Array([0x0041]), '{}');
+      try {
+        const firstBytes = output.take_sfnt_bytes();
+        expect(firstBytes.byteLength).toBeGreaterThan(0);
+        expect(output.take_sfnt_bytes().byteLength).toBe(0);
+
+        const firstDiagJson = output.take_diagnostics_json();
+        expect(() => JSON.parse(firstDiagJson) as unknown).not.toThrow();
+        expect(output.take_diagnostics_json()).toBe('');
+      } finally {
+        output.free();
+      }
+    } finally {
+      session.free();
+    }
   });
 
   it('opens Font.Session, inspects metadata/advances, reuses session, and disposes safely', async () => {

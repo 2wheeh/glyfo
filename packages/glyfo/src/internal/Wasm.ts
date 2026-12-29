@@ -7,8 +7,8 @@ import * as Policy from './Policy.ts';
 import * as Woff2 from './Woff2.ts';
 
 interface RawSubsetOutput {
-  sfnt_bytes(): Uint8Array;
-  diagnostics_json(): string;
+  take_sfnt_bytes(): Uint8Array;
+  take_diagnostics_json(): string;
   free(): void;
 }
 
@@ -108,8 +108,8 @@ export async function executeSubset(
   let sfntBytes: Uint8Array;
   let rawDiag: Policy.RawRustDiagnostics;
   try {
-    sfntBytes = output.sfnt_bytes();
-    rawDiag = JSON.parse(output.diagnostics_json()) as Policy.RawRustDiagnostics;
+    sfntBytes = output.take_sfnt_bytes();
+    rawDiag = JSON.parse(output.take_diagnostics_json()) as Policy.RawRustDiagnostics;
   } finally {
     output.free();
   }

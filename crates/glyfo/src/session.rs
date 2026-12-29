@@ -1,15 +1,12 @@
 //! Stateful font session that decodes WOFF2 once and caches validated `cmap` coverage.
 
 use read_fonts::{
-    FontRef, TableProvider,
-    collections::IntSet,
-    tables::{cmap::MapVariant, maxp::SelectedMaxp},
-    types::{GlyphId, Version16Dot16},
+    FontRef, TableProvider, collections::IntSet, tables::maxp::SelectedMaxp, types::Version16Dot16,
 };
 use skrifa::MetadataProvider;
 
 use crate::{
-    cmap::{CmapCoverage, validate_and_extract_cmap},
+    cmap::{CmapCoverage, is_valid_variation_mapping, validate_and_extract_cmap},
     decode::{InputFormat, normalize_to_sfnt},
     error::{GlyfoError, Result},
     metadata::{FontMetadata, GlyphAdvance, extract_metadata, measure_glyph_advances},
@@ -22,12 +19,12 @@ use crate::{
 const MAXP_V1_MIN_LEN: usize = 32;
 
 pub(crate) fn validate_required_tables(font: &FontRef<'_>) -> Result<(u32, CmapCoverage)> {
-    let head = font.head().map_err(|err| GlyfoError::MissingTable {
+    let head = font.head().map_err(|err| GlyfoError::InvalidTable {
         table: "head",
         message: err.to_string(),
     })?;
     if head.units_per_em() == 0 {
-        return Err(GlyfoError::MissingTable {
+        return Err(GlyfoError::InvalidTable {
             table: "head",
             message: "unitsPerEm must be greater than 0".to_owned(),
         });
@@ -35,7 +32,7 @@ pub(crate) fn validate_required_tables(font: &FontRef<'_>) -> Result<(u32, CmapC
 
     let maxp = font
         .selected_maxp()
-        .map_err(|err| GlyfoError::MissingTable {
+        .map_err(|err| GlyfoError::InvalidTable {
             table: "maxp",
             message: err.to_string(),
         })?;
@@ -43,7 +40,7 @@ pub(crate) fn validate_required_tables(font: &FontRef<'_>) -> Result<(u32, CmapC
         let version = orig.version();
         if version == Version16Dot16::VERSION_1_0 {
             if orig.offset_data().len() < MAXP_V1_MIN_LEN {
-                return Err(GlyfoError::MissingTable {
+                return Err(GlyfoError::InvalidTable {
                     table: "maxp",
                     message: format!(
                         "version 1.0 maxp table truncated ({} bytes; expected at least {MAXP_V1_MIN_LEN})",
@@ -52,21 +49,19 @@ pub(crate) fn validate_required_tables(font: &FontRef<'_>) -> Result<(u32, CmapC
                 });
             }
         } else if version != Version16Dot16::VERSION_0_5 {
-            return Err(GlyfoError::MissingTable {
+            return Err(GlyfoError::InvalidTable {
                 table: "maxp",
                 message: format!("unsupported maxp table version: {version}"),
             });
         }
     }
-    let maxp_glyphs = maxp.num_glyphs();
-    if maxp_glyphs == 0 {
-        return Err(GlyfoError::MissingTable {
+    let font_num_glyphs = maxp.num_glyphs();
+    if font_num_glyphs == 0 {
+        return Err(GlyfoError::InvalidTable {
             table: "maxp",
             message: "numGlyphs must be greater than 0".to_owned(),
         });
     }
-
-    let font_num_glyphs = maxp_glyphs;
 
     let coverage = validate_and_extract_cmap(font, font_num_glyphs)?;
     Ok((font_num_glyphs, coverage))
@@ -88,15 +83,9 @@ fn partition_variation_selectors(
     let charmap = font.charmap();
     for &selector in candidate_selectors {
         let applicable = !nominal_matched.is_empty()
-            && nominal_matched
-                .iter()
-                .any(|base| match charmap.map_variant(base, selector) {
-                    Some(MapVariant::UseDefault) => true,
-                    Some(MapVariant::Variant(gid)) => {
-                        gid != GlyphId::NOTDEF && gid.to_u32() < font_num_glyphs
-                    }
-                    None => false,
-                });
+            && nominal_matched.iter().any(|base| {
+                is_valid_variation_mapping(charmap.map_variant(base, selector), font_num_glyphs)
+            });
         if applicable {
             plan_unicodes.insert(selector);
             accepted_selectors.push(selector);
@@ -205,16 +194,14 @@ impl FontSession {
             missing_count as f64 / requested_count as f64
         };
 
-        let (sfnt_bytes, empty_subset, warning) = if requested_count == 0 {
+        let (sfnt_bytes, warning) = if requested_count == 0 {
             (
-                Vec::new(),
-                true,
+                None,
                 Some("Empty request: 0 codepoints requested.".to_owned()),
             )
         } else if nominal_matched.is_empty() {
             (
-                Vec::new(),
-                true,
+                None,
                 Some(format!(
                     "Empty intersection: 0/{requested_count} requested codepoints matched nominal font cmap ({mapped_count} mapped). Input font may already be subsetted or incompatible."
                 )),
@@ -235,8 +222,11 @@ impl FontSession {
             } else {
                 None
             };
-            (subset_bytes, false, warning)
+            (Some(subset_bytes), warning)
         };
+
+        let subset_sfnt_bytes = sfnt_bytes.as_ref().map_or(0, Vec::len);
+        let empty_subset = sfnt_bytes.is_none();
 
         let diagnostics = SubsetDiagnostics {
             requested_count,
@@ -249,7 +239,7 @@ impl FontSession {
             input_format: self.input_format,
             input_bytes: self.input_bytes,
             decoded_sfnt_bytes: self.sfnt_bytes.len(),
-            subset_sfnt_bytes: sfnt_bytes.len(),
+            subset_sfnt_bytes,
             empty_subset,
             warning,
         };

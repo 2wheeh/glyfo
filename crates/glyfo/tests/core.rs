@@ -1,3 +1,6 @@
+//! Core integration tests for `glyfo`.
+#![allow(clippy::expect_used, clippy::unwrap_used)]
+
 mod common;
 
 use common::{
@@ -34,6 +37,7 @@ fn subset_default(font_bytes: &[u8], codepoints: &[u32]) -> Vec<u8> {
         .subset(codepoints, &SubsetOptions::default())
         .unwrap()
         .sfnt_bytes
+        .unwrap()
 }
 
 fn metadata_of(font_bytes: &[u8]) -> glyfo::FontMetadata {
@@ -95,27 +99,27 @@ fn reports_input_table_and_option_errors() {
     // Malformed / missing required tables must fail cleanly instead of panicking inside `skera`.
     assert!(matches!(
         FontSession::new(&synthetic_ttf_with_truncated_maxp()),
-        Err(GlyfoError::MissingTable { table: "maxp", .. })
+        Err(GlyfoError::InvalidTable { table: "maxp", .. })
     ));
     assert!(matches!(
         FontSession::new(&synthetic_ttf_with_v1_short_maxp()),
-        Err(GlyfoError::MissingTable { table: "maxp", .. })
+        Err(GlyfoError::InvalidTable { table: "maxp", .. })
     ));
     assert!(matches!(
         FontSession::new(&synthetic_ttf_with_truncated_cmap()),
-        Err(GlyfoError::MissingTable { table: "cmap", .. })
+        Err(GlyfoError::InvalidTable { table: "cmap", .. })
     ));
     assert!(matches!(
         FontSession::new(&synthetic_ttf_with_oob_cmap_gid()),
-        Err(GlyfoError::MissingTable { table: "cmap", .. })
+        Err(GlyfoError::InvalidTable { table: "cmap", .. })
     ));
     assert!(matches!(
         FontSession::new(&synthetic_ttf_with_oob_format12_gid()),
-        Err(GlyfoError::MissingTable { table: "cmap", .. })
+        Err(GlyfoError::InvalidTable { table: "cmap", .. })
     ));
     assert!(matches!(
         FontSession::new(&synthetic_ttf_with_truncated_format12_cmap()),
-        Err(GlyfoError::MissingTable { table: "cmap", .. })
+        Err(GlyfoError::InvalidTable { table: "cmap", .. })
     ));
     for bad_fmt4 in [
         synthetic_ttf_with_format4_missing_glyph_array_entry(),
@@ -126,7 +130,7 @@ fn reports_input_table_and_option_errors() {
     ] {
         assert!(matches!(
             FontSession::new(&bad_fmt4),
-            Err(GlyfoError::MissingTable { table: "cmap", .. })
+            Err(GlyfoError::InvalidTable { table: "cmap", .. })
         ));
     }
     for tag in [*b"head", *b"maxp", *b"cmap"] {
@@ -134,13 +138,12 @@ fn reports_input_table_and_option_errors() {
         let expected = std::str::from_utf8(&tag).unwrap();
         assert!(matches!(
             FontSession::new(&missing),
-            Err(GlyfoError::MissingTable { table, .. }) if table == expected
+            Err(GlyfoError::InvalidTable { table, .. }) if table == expected
         ));
     }
 
     let session = FontSession::new(&ttf).unwrap();
-    let mut bad_tag_opts = SubsetOptions::default();
-    bad_tag_opts.extra_features = vec!["bad".to_owned()];
+    let bad_tag_opts = SubsetOptions::new().with_extra_features(["bad"]);
     assert!(matches!(
         session.subset(&[0x0041], &bad_tag_opts),
         Err(GlyfoError::InvalidFeatureTag(ref tag)) if tag == "bad"
@@ -150,9 +153,9 @@ fn reports_input_table_and_option_errors() {
         Err(GlyfoError::InvalidFeatureTag(ref tag)) if tag == "bad"
     ));
 
-    let mut bad_all_features_opts = SubsetOptions::default();
-    bad_all_features_opts.preserve_all_features = true;
-    bad_all_features_opts.extra_features = vec!["bad".to_owned()];
+    let bad_all_features_opts = SubsetOptions::new()
+        .with_preserve_all_features(true)
+        .with_extra_features(["bad"]);
     assert!(matches!(
         session.subset(&[0x0041], &bad_all_features_opts),
         Err(GlyfoError::InvalidFeatureTag(ref tag)) if tag == "bad"
@@ -215,8 +218,8 @@ fn matches_metadata_cmap_advances_and_subset_between_ttf_and_woff2() {
     assert_eq!(from_woff2.diagnostics.input_bytes, SYNTHETIC_WOFF2.len());
     assert_eq!(from_woff2.diagnostics.decoded_sfnt_bytes, 1048);
 
-    let ttf_check = FontSession::new(&from_ttf.sfnt_bytes).unwrap();
-    let woff2_check = FontSession::new(&from_woff2.sfnt_bytes).unwrap();
+    let ttf_check = FontSession::new(from_ttf.sfnt_bytes.as_deref().unwrap()).unwrap();
+    let woff2_check = FontSession::new(from_woff2.sfnt_bytes.as_deref().unwrap()).unwrap();
     assert_eq!(
         ttf_check.metadata().unwrap(),
         woff2_check.metadata().unwrap()
@@ -239,19 +242,19 @@ fn reuses_session_for_multiple_subsets() {
     let only_emoji = session.subset(&[0x1_F600], &opts).unwrap();
 
     assert_eq!(
-        FontSession::new(&only_a.sfnt_bytes)
+        FontSession::new(only_a.sfnt_bytes.as_deref().unwrap())
             .unwrap()
             .mapped_codepoints(),
         vec![0x0041]
     );
     assert_eq!(
-        FontSession::new(&only_hangul.sfnt_bytes)
+        FontSession::new(only_hangul.sfnt_bytes.as_deref().unwrap())
             .unwrap()
             .mapped_codepoints(),
         vec![0xAC00]
     );
     assert_eq!(
-        FontSession::new(&only_emoji.sfnt_bytes)
+        FontSession::new(only_emoji.sfnt_bytes.as_deref().unwrap())
             .unwrap()
             .mapped_codepoints(),
         vec![0x1_F600]
@@ -268,13 +271,14 @@ fn reports_subset_diagnostics_and_guards_empty_cases() {
         .subset(&[0x0041, 0xAC00, 0x0041, 0xAC00], &opts)
         .unwrap();
     assert!(!full.diagnostics.empty_subset);
-    assert_ne!(full.sfnt_bytes.len(), 0);
+    let full_bytes = full.sfnt_bytes.as_deref().unwrap();
+    assert!(!full_bytes.is_empty());
     assert_eq!(full.diagnostics.requested_count, 2);
     assert_eq!(full.diagnostics.matched_count, 2);
     assert_eq!(full.diagnostics.missing_count, 0);
     assert!(full.diagnostics.missing_ratio.abs() < f64::EPSILON);
     assert!(full.diagnostics.warning.is_none());
-    assert_eq!(full.diagnostics.subset_sfnt_bytes, full.sfnt_bytes.len());
+    assert_eq!(full.diagnostics.subset_sfnt_bytes, full_bytes.len());
 
     // Partial match with duplicates and ratio warning.
     let partial = session
@@ -306,20 +310,20 @@ fn reports_subset_diagnostics_and_guards_empty_cases() {
     // Empty request guard.
     let empty_req = session.subset(&[], &opts).unwrap();
     assert!(empty_req.diagnostics.empty_subset);
-    assert_eq!(empty_req.sfnt_bytes, Vec::new());
+    assert!(empty_req.sfnt_bytes.is_none());
     assert_eq!(empty_req.diagnostics.subset_sfnt_bytes, 0);
     assert!(empty_req.diagnostics.warning.is_some());
 
     // Empty intersection guard.
     let empty_hit = session.subset(&[0x005A, 0xB098], &opts).unwrap();
     assert!(empty_hit.diagnostics.empty_subset);
-    assert_eq!(empty_hit.sfnt_bytes, Vec::new());
+    assert!(empty_hit.sfnt_bytes.is_none());
     assert_eq!(empty_hit.diagnostics.matched_count, 0);
     assert_eq!(empty_hit.diagnostics.missing_count, 2);
     assert!(empty_hit.diagnostics.warning.is_some());
 
     // Pre-subsetted re-subsetting detection.
-    let re_session = FontSession::new(&full.sfnt_bytes).unwrap();
+    let re_session = FontSession::new(full_bytes).unwrap();
     let re_res = re_session.subset(&[0x0041, 0x0042, 0xAC00], &opts).unwrap();
     assert_eq!(re_res.diagnostics.mapped_count, 2);
     assert_eq!(re_res.diagnostics.matched_count, 2);
@@ -348,7 +352,7 @@ fn preserves_unicode_variation_sequences_and_flags_inapplicable_selectors() {
     assert_eq!(result.diagnostics.missing_count, 0);
     assert!(result.diagnostics.warning.is_none());
 
-    let out_font = FontRef::new(&result.sfnt_bytes).unwrap();
+    let out_font = FontRef::new(result.sfnt_bytes.as_deref().unwrap()).unwrap();
     let out_cmap = out_font.cmap().unwrap();
     let (_, uvs) = out_cmap.uvs_subtable().expect("expected cmap format 14");
     assert_eq!(
@@ -370,7 +374,7 @@ fn preserves_unicode_variation_sequences_and_flags_inapplicable_selectors() {
     // Bare selector without a mapped base codepoint produces an empty subset.
     let bare = session.subset(&[0x0000_FE00], &opts).unwrap();
     assert!(bare.diagnostics.empty_subset);
-    assert_eq!(bare.sfnt_bytes, Vec::new());
+    assert!(bare.sfnt_bytes.is_none());
     assert_eq!(bare.diagnostics.missing_count, 1);
 
     // Non-default UVS mapping to an out-of-range glyph ID is reported missing consistently
@@ -386,7 +390,7 @@ fn preserves_unicode_variation_sequences_and_flags_inapplicable_selectors() {
     assert_eq!(oob_res.diagnostics.missing_codepoints, vec![0x0000_FE00]);
     assert!(oob_res.diagnostics.warning.is_some());
 
-    let reopened = FontSession::new(&oob_res.sfnt_bytes)
+    let reopened = FontSession::new(oob_res.sfnt_bytes.as_deref().unwrap())
         .unwrap()
         .subset(&[0x0041, 0x0000_FE00], &opts)
         .unwrap();
@@ -402,7 +406,7 @@ fn preserves_unicode_variation_sequences_and_flags_inapplicable_selectors() {
         .unwrap();
     assert_eq!(fmt15_res.diagnostics.matched_count, 2);
     assert_eq!(fmt15_res.diagnostics.missing_count, 0);
-    let fmt15_out = FontRef::new(&fmt15_res.sfnt_bytes).unwrap();
+    let fmt15_out = FontRef::new(fmt15_res.sfnt_bytes.as_deref().unwrap()).unwrap();
     let fmt15_cmap = fmt15_out.cmap().unwrap();
     let (_, fmt15_uvs) = fmt15_cmap.uvs_subtable().expect("expected format 15 UVS");
     assert_eq!(fmt15_uvs.format(), 15);
@@ -685,18 +689,22 @@ fn filters_and_retains_real_gsub_features() {
     let default_sub = session
         .subset(&[0x0041], &SubsetOptions::default())
         .unwrap();
-    assert_eq!(gsub_feature_tags(&default_sub.sfnt_bytes), vec!["liga"]);
+    assert_eq!(
+        gsub_feature_tags(default_sub.sfnt_bytes.as_deref().unwrap()),
+        vec!["liga"]
+    );
 
-    let mut extra_opts = SubsetOptions::default();
-    extra_opts.extra_features = vec!["ss02".to_owned()];
+    let extra_opts = SubsetOptions::new().with_extra_features(["ss02"]);
     let extra_sub = session.subset(&[0x0041], &extra_opts).unwrap();
     assert_eq!(
-        gsub_feature_tags(&extra_sub.sfnt_bytes),
+        gsub_feature_tags(extra_sub.sfnt_bytes.as_deref().unwrap()),
         vec!["liga", "ss02"]
     );
 
-    let mut all_opts = SubsetOptions::default();
-    all_opts.preserve_all_features = true;
+    let all_opts = SubsetOptions::new().with_preserve_all_features(true);
     let all_sub = session.subset(&[0x0041], &all_opts).unwrap();
-    assert_eq!(gsub_feature_tags(&all_sub.sfnt_bytes), vec!["liga", "ss02"]);
+    assert_eq!(
+        gsub_feature_tags(all_sub.sfnt_bytes.as_deref().unwrap()),
+        vec!["liga", "ss02"]
+    );
 }

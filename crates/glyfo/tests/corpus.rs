@@ -1,3 +1,6 @@
+//! Local font corpus integration tests for `glyfo`.
+#![allow(clippy::expect_used, clippy::unwrap_used)]
+
 use std::fs;
 use std::path::PathBuf;
 
@@ -65,7 +68,10 @@ fn inspects_and_subsets_cjk_corpus() {
             !res.diagnostics.empty_subset,
             "empty subset for {file_name}"
         );
-        assert_ne!(res.sfnt_bytes.len(), 0, "zero bytes for {file_name}");
+        assert!(
+            res.sfnt_bytes.as_deref().is_some_and(|b| !b.is_empty()),
+            "zero bytes for {file_name}"
+        );
     }
 
     // Verify Unicode variation sequences (U+FF01 + U+FE00) survive Format 14 roundtrip.
@@ -82,7 +88,7 @@ fn inspects_and_subsets_cjk_corpus() {
             "unexpected warning for {uvs_font}: {:?}",
             res.diagnostics.warning
         );
-        let out_font = FontRef::new(&res.sfnt_bytes).unwrap();
+        let out_font = FontRef::new(res.sfnt_bytes.as_deref().unwrap()).unwrap();
         let out_cmap = out_font.cmap().unwrap();
         let (_, uvs) = out_cmap.uvs_subtable().expect("expected format 14 UVS");
         assert!(
@@ -108,7 +114,7 @@ fn inspects_and_subsets_cjk_corpus() {
         .unwrap()
         .subset(&fira_cps, &opts)
         .unwrap();
-    let features = gsub_feature_tags(&fira_sub.sfnt_bytes);
+    let features = gsub_feature_tags(fira_sub.sfnt_bytes.as_deref().unwrap());
     assert!(
         features.iter().any(|tag| tag == "calt"),
         "expected calt feature in FiraCode subset, got: {features:?}"

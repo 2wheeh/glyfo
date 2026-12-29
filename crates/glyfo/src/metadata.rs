@@ -14,6 +14,13 @@ use skrifa::{
 
 use crate::error::{GlyfoError, Result};
 
+pub(crate) const PLATFORM_UNICODE: u16 = 0;
+pub(crate) const PLATFORM_MACINTOSH: u16 = 1;
+pub(crate) const PLATFORM_WINDOWS: u16 = 3;
+pub(crate) const LANG_NEUTRAL: u16 = 0x0000;
+pub(crate) const LANG_EN_US: u16 = 0x0409;
+pub(crate) const LANG_KO_KR: u16 = 0x0412;
+
 /// Font outline format detected from SFNT table directory tags.
 #[non_exhaustive]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
@@ -120,12 +127,11 @@ struct LocalizedName {
     ko: Option<String>,
 }
 
-fn is_usable_name_text(text: &str) -> bool {
+pub(crate) fn is_usable_name_text(text: &str) -> bool {
     text.chars().any(|ch| ch != '\0' && !ch.is_whitespace())
 }
 
-fn read_localized_name(font: &FontRef<'_>, name_id: u16) -> LocalizedName {
-    let nid = NameId::from(name_id);
+fn read_localized_name(font: &FontRef<'_>, name_id: NameId) -> LocalizedName {
     let mut en_0409: Option<String> = None;
     let mut ko_0412: Option<String> = None;
     let mut en_fallback: Option<String> = None;
@@ -134,7 +140,7 @@ fn read_localized_name(font: &FontRef<'_>, name_id: u16) -> LocalizedName {
     if let Ok(name_table) = font.name() {
         let str_data = name_table.string_data();
         for rec in name_table.name_record() {
-            if rec.name_id() != nid {
+            if rec.name_id() != name_id {
                 continue;
             }
             let Ok(decoded) = rec.string(str_data) else {
@@ -146,20 +152,23 @@ fn read_localized_name(font: &FontRef<'_>, name_id: u16) -> LocalizedName {
             }
             let platform = rec.platform_id();
             let language = rec.language_id();
-            if platform == 3 && language == 0x0409 && en_0409.is_none() {
+            if platform == PLATFORM_WINDOWS && language == LANG_EN_US && en_0409.is_none() {
                 en_0409 = Some(text.clone());
             }
-            if platform == 3 && language == 0x0412 && ko_0412.is_none() {
+            if platform == PLATFORM_WINDOWS && language == LANG_KO_KR && ko_0412.is_none() {
                 ko_0412 = Some(text.clone());
             }
-            if (platform == 0 || (platform == 1 && language == 0)) && en_fallback.is_none() {
+            if (platform == PLATFORM_UNICODE
+                || (platform == PLATFORM_MACINTOSH && language == LANG_NEUTRAL))
+                && en_fallback.is_none()
+            {
                 en_fallback = Some(text);
             }
         }
     }
 
     let mut any_fallback: Option<String> = None;
-    for localized in font.localized_strings(nid) {
+    for localized in font.localized_strings(name_id) {
         let text = localized.to_string();
         if !is_usable_name_text(&text) {
             continue;
@@ -180,10 +189,10 @@ fn read_localized_name(font: &FontRef<'_>, name_id: u16) -> LocalizedName {
         }
     }
 
-    let en = en_0409.or(en_fallback).or(any_fallback);
-    let ko = ko_0412.or(ko_fallback);
-
-    LocalizedName { en, ko }
+    LocalizedName {
+        en: en_0409.or(en_fallback).or(any_fallback),
+        ko: ko_0412.or(ko_fallback),
+    }
 }
 
 fn detect_outline_format(font: &FontRef<'_>) -> OutlineFormat {
@@ -200,13 +209,13 @@ fn detect_outline_format(font: &FontRef<'_>) -> OutlineFormat {
 
 /// Extracts minimal metadata from an already-parsed `FontRef`.
 pub(crate) fn extract_metadata(font: &FontRef<'_>) -> Result<FontMetadata> {
-    let head = font.head().map_err(|err| GlyfoError::MissingTable {
+    let head = font.head().map_err(|err| GlyfoError::InvalidTable {
         table: "head",
         message: err.to_string(),
     })?;
     let glyph_count = font
         .selected_maxp()
-        .map_err(|err| GlyfoError::MissingTable {
+        .map_err(|err| GlyfoError::InvalidTable {
             table: "maxp",
             message: err.to_string(),
         })?
@@ -226,12 +235,12 @@ pub(crate) fn extract_metadata(font: &FontRef<'_>) -> Result<FontMetadata> {
     );
     let effective = Metrics::new(font, Size::unscaled(), LocationRef::default());
 
-    let family_16 = read_localized_name(font, 16);
-    let family_1 = read_localized_name(font, 1);
-    let subfamily_17 = read_localized_name(font, 17);
-    let subfamily_2 = read_localized_name(font, 2);
-    let full_4 = read_localized_name(font, 4);
-    let postscript_6 = read_localized_name(font, 6);
+    let family_typographic = read_localized_name(font, NameId::TYPOGRAPHIC_FAMILY_NAME);
+    let family_legacy = read_localized_name(font, NameId::FAMILY_NAME);
+    let subfamily_typographic = read_localized_name(font, NameId::TYPOGRAPHIC_SUBFAMILY_NAME);
+    let subfamily_legacy = read_localized_name(font, NameId::SUBFAMILY_NAME);
+    let full = read_localized_name(font, NameId::FULL_NAME);
+    let postscript = read_localized_name(font, NameId::POSTSCRIPT_NAME);
 
     let axes = font
         .axes()
@@ -248,11 +257,11 @@ pub(crate) fn extract_metadata(font: &FontRef<'_>) -> Result<FontMetadata> {
         format: detect_outline_format(font),
         glyph_count,
         names: FontNames {
-            family: family_16.en.or(family_1.en),
-            family_ko: family_16.ko.or(family_1.ko),
-            subfamily: subfamily_17.en.or(subfamily_2.en),
-            full_name: full_4.en,
-            postscript_name: postscript_6.en,
+            family: family_typographic.en.or(family_legacy.en),
+            family_ko: family_typographic.ko.or(family_legacy.ko),
+            subfamily: subfamily_typographic.en.or(subfamily_legacy.en),
+            full_name: full.en,
+            postscript_name: postscript.en,
         },
         metrics: FontMetrics {
             units_per_em: head.units_per_em(),
