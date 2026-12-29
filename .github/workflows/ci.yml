@@ -16,6 +16,7 @@ permissions:
 jobs:
   js:
     name: JS/TS (Vite+)
+    needs: [rust]
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -28,14 +29,42 @@ jobs:
           cache: true
           cache-prune: false
 
+      - name: Download compiled WASM package
+        uses: actions/download-artifact@v8
+        with:
+          name: glyfo-wasm-pkg
+          path: crates/glyfo-wasm/pkg
+
       - name: Check formatting, lint, and types
         run: vp check
 
-      - name: Run tests
-        run: vp test
+      - name: Run unit tests
+        run: vp test --project unit
+
+      - name: Run WASM integration tests
+        run: vp test --project wasm
 
       - name: Build packages
         run: vp run -r build
+
+      - name: Smoke test built package
+        run: |
+          node --input-type=module -e "
+            import assert from 'node:assert/strict';
+            import { FontSession, subsetFont } from './packages/glyfo/dist/index.js';
+            import { glyfo } from './packages/glyfo/dist/vite.js';
+            const font = new Uint8Array(Buffer.from('d09GMgABAAAAAAG4AAoAAAAABBgAAAFwAAEAAAAAAAAAAAAAAAAAAAAAAAAAAAAABmAAgQAKcFoLGAABNgIkAxQEIAWCUgcgGzkDyI7UVveLlYgHau7zbXYPUeeuxJlKREUEsuqryrJQv1UI41lYQEmQxCEthcidJm1pgK0dSaSJtkQeJJIsyyjxALM4STDQ9GQ7sxczXRAeJRNSdiqcVUNWyZZjfg3DWoXfJCHgBrMXrJjlsallGfMScaHf6gUIX7P7yAUkRAxEwgJRwEBRIxZIhqJWEmSmVZUlpmJb+XhxFADNYDwgYiqmIVBFFaLwna8kgRoBjUhoRzcgAYKZlKSppg1ual1HbVMp7g++L1T9MQcmzZmkyM/kQEDg8PMvr2ub8K2+KX4AAKB8Fm/GHPUyAYGvygcQxwoAgJrwlayiyHYr4jlD4weFgBpJAAEAAE0qopAaBN0MmVbdJAP1U6vfLNp12+47tDptOwVdIVPrHEmvK7Rrdf3XHWo9NdtuJ2y1T26xLQ45bKEttjlitw0OyracGYFRlRdPXHOn+vqL/OWCp726fbv+6ptbX3ZXzgQRday8pAA=', 'base64'));
+            const result = await subsetFont(font, { extraChars: 'A가' });
+            assert.equal(result.format, 'woff2');
+            assert.equal(Buffer.from(result.bytes.subarray(0, 4)).toString('ascii'), 'wOF2');
+            const session = await FontSession.open(result.bytes);
+            try {
+              assert.deepEqual(Array.from(session.mappedCodepoints()), [0x0041, 0xac00]);
+            } finally {
+              session.free();
+            }
+            assert.equal(glyfo().name, 'glyfo');
+          "
 
   rust:
     name: Rust & WASM
@@ -83,5 +112,9 @@ jobs:
       - name: Build and optimize WASM
         run: node scripts/build-wasm.mjs
 
-      - name: Test compiled WASM
-        run: node scripts/test-wasm.mjs
+      - name: Upload compiled WASM package
+        uses: actions/upload-artifact@v7
+        with:
+          name: glyfo-wasm-pkg
+          path: crates/glyfo-wasm/pkg
+          retention-days: 1

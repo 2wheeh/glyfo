@@ -14,7 +14,8 @@
     "lint": "vp lint",
     "release": "pnpm build && changeset publish",
     "test": "vp test",
-    "test:wasm": "node scripts/test-wasm.mjs",
+    "test:unit": "vp test --project unit",
+    "test:wasm": "vp test --project wasm",
     "version-packages": "changeset version"
   },
   "devDependencies": {

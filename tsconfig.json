@@ -15,5 +15,10 @@
     "noEmit": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["vite.config.ts", "packages/*/vite.config.ts", "packages/*/src/**/*.ts"]
+  "include": [
+    "vite.config.ts",
+    "packages/*/vite.config.ts",
+    "packages/*/src/**/*.ts",
+    "packages/*/test/**/*.ts"
+  ]
 }
