@@ -24,7 +24,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SPIKE_ROOT = path.resolve(__dirname, '..');
 const APP_ROOT = path.join(SPIKE_ROOT, 'app');
 const OUT_ROOT = path.join(SPIKE_ROOT, 'out');
-const FONTS_DIR = '/Users/wonhee/Projects/2wheeh/skera-wasm/.fixtures/fonts';
+const FONTS_DIR = '/Users/wonhee/Projects/2wheeh/glyfo/.fixtures/fonts';
 const PRETENDARD_PATH = path.join(FONTS_DIR, 'Pretendard-Regular.ttf');
 
 fs.rmSync(OUT_ROOT, { recursive: true, force: true });

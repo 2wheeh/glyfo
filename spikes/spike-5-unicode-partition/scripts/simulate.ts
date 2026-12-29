@@ -29,7 +29,7 @@ const TMP_TARGET_DIR = path.join(TMP_DIR, 'target');
 const TMP_CN_FONT_SPLIT_DIR = path.join(TMP_DIR, 'cn-font-split');
 
 const SPIKE1_CRATE_DIR = path.join(REPO_ROOT, 'spikes/spike-1-wasm-ots/crate');
-const FIXTURES_DIR = '/Users/wonhee/Projects/2wheeh/skera-wasm/.fixtures/fonts';
+const FIXTURES_DIR = '/Users/wonhee/Projects/2wheeh/glyfo/.fixtures/fonts';
 const PRETENDARD_TTF = path.join(FIXTURES_DIR, 'Pretendard-Regular.ttf');
 const NOTO_OTF = path.join(FIXTURES_DIR, 'NotoSansCJKkr-Regular.otf');
 

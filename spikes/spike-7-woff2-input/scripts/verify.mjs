@@ -13,7 +13,7 @@ const SPIKE_DIR = path.resolve(__dirname, '..');
 const OUT_DIR = path.join(SPIKE_DIR, 'out');
 const TMP_DIR = path.join(SPIKE_DIR, 'tmp');
 const INPUTS_DIR = path.join(TMP_DIR, 'inputs');
-const FONTS_DIR = '/Users/wonhee/Projects/2wheeh/skera-wasm/.fixtures/fonts';
+const FONTS_DIR = '/Users/wonhee/Projects/2wheeh/glyfo/.fixtures/fonts';
 const CHROME_PATH = '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 const OFFICIAL_PRETENDARD_URL =
   'https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/packages/pretendard/dist/web/variable/woff2/PretendardVariable.woff2';

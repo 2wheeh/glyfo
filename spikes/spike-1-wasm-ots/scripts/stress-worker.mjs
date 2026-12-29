@@ -7,7 +7,7 @@ import wawoff2 from 'wawoff2';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SPIKE_DIR = path.resolve(__dirname, '..');
 const OUT_DIR = path.join(SPIKE_DIR, 'out');
-const FONTS_DIR = '/Users/wonhee/Projects/2wheeh/skera-wasm/.fixtures/fonts';
+const FONTS_DIR = '/Users/wonhee/Projects/2wheeh/glyfo/.fixtures/fonts';
 
 const SAMPLE_TEXT = '안녕하세요 가나다라마바사 0123456789 Hello World -> !== === fi fl AV To';
 const ITERATIONS = 15;

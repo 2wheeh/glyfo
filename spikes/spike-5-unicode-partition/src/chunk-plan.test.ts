@@ -17,7 +17,7 @@ import {
 } from './hangul-freq.js';
 
 const PRETENDARD_TTF =
-  '/Users/wonhee/Projects/2wheeh/skera-wasm/.fixtures/fonts/Pretendard-Regular.ttf';
+  '/Users/wonhee/Projects/2wheeh/glyfo/.fixtures/fonts/Pretendard-Regular.ttf';
 
 describe('hangul-freq', () => {
   it('decodes exact KS X 1001 2,350 Hangul syllables and partitions all 11,172 modern Hangul', () => {

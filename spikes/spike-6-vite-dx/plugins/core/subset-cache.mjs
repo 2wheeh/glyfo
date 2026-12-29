@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const require = createRequire(import.meta.url);
 
-export const FIXTURES_DIR = '/Users/wonhee/Projects/2wheeh/skera-wasm/.fixtures/fonts';
+export const FIXTURES_DIR = '/Users/wonhee/Projects/2wheeh/glyfo/.fixtures/fonts';
 export const PRETENDARD_TTF = path.join(FIXTURES_DIR, 'Pretendard-Regular.ttf');
 export const DEFAULT_PLUGIN_VERSION = '0.1.0-spike6';
 export const SPIKE_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');

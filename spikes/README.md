@@ -6,9 +6,9 @@ For the consolidated scorecard, findings, and confirmed `glyfo` architecture dec
 
 ## Shared Environment
 
-- **Font Corpus (gitignored, read-only):** `/Users/wonhee/Projects/2wheeh/skera-wasm/.fixtures/fonts`
+- **Font Corpus (gitignored, read-only):** `/Users/wonhee/Projects/2wheeh/glyfo/.fixtures/fonts`
   - Generated via `node scripts/fetch-fonts.mjs`
-  - Inventory and SHA-256 checksums: `/Users/wonhee/Projects/2wheeh/skera-wasm/.fixtures/fonts/manifest.json`
+  - Inventory and SHA-256 checksums: `/Users/wonhee/Projects/2wheeh/glyfo/.fixtures/fonts/manifest.json`
 - **Browser Verification:** Use `playwright-core` (not `playwright`) with:
   - `executablePath: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome'`
 - **Rust / Node / Bun:** `rustc 1.93.1` (`wasm32-unknown-unknown`), `wasm-pack 0.15.2`, `wasm-opt 134` (`binaryen`), Node `v24.11.0`, `pnpm 10.34.9`, Bun `1.3.9`.

@@ -16,7 +16,7 @@ export const WASM_PKG_DIR = path.join(TMP_DIR, 'pkg');
 export const CARGO_TARGET_DIR = path.join(TMP_DIR, 'target');
 export const DEFAULT_WOFF2_CACHE_DIR = path.join(TMP_DIR, 'woff2-cache');
 
-export const FIXTURES_FONTS_DIR = '/Users/wonhee/Projects/2wheeh/skera-wasm/.fixtures/fonts';
+export const FIXTURES_FONTS_DIR = '/Users/wonhee/Projects/2wheeh/glyfo/.fixtures/fonts';
 export const PRETENDARD_TTF = path.join(FIXTURES_FONTS_DIR, 'Pretendard-Regular.ttf');
 
 let cachedWawoff2 = null;
