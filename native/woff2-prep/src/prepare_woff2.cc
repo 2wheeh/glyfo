@@ -5,13 +5,16 @@
 // OVERLAP_SIMPLE bitmap preservation), and WOFF2 header + table directory
 // serialization without running Brotli compression inside WASM.
 //
-// The JS host compresses `transformed_tables` with Node's native `node:zlib`
-// (`BROTLI_MODE_FONT`) and patches header offsets 8 (`length`) and 20
-// (`totalCompressedSize`).
+// Returns a single malloc-allocated buffer laid out as:
+//   [u32 LE headerLen][u32 LE tablesLen][headerAndDir][transformedTables]
+// The JS host copies both slices, calls `free(ptr)`, compresses
+// `transformedTables` with Node's native `node:zlib` (`BROTLI_MODE_FONT`),
+// and patches header offsets 8 (`length`) and 20 (`totalCompressedSize`).
 
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <cstring>
 #include <limits>
 #include <vector>
 
@@ -27,6 +30,7 @@
 namespace {
 
 constexpr size_t kWoff2HeaderSize = 48;
+constexpr size_t kEnvelopePrefixSize = 8;  // u32 headerLen + u32 tablesLen
 
 int KnownTableIndex(uint32_t tag) {
   for (int i = 0; i < 63; ++i) {
@@ -82,30 +86,11 @@ bool ComputeUncompressedLength(const woff2::Font& font, uint32_t* out_size) {
   return true;
 }
 
-struct GlyfoPreparedWoff2 {
-  uint8_t* header_and_dir;
-  uint32_t header_and_dir_len;
-  uint8_t* transformed_tables;
-  uint32_t transformed_tables_len;
-};
-
-static_assert(sizeof(GlyfoPreparedWoff2) == 16,
-              "wasm32 JS ABI expects four 32-bit fields in GlyfoPreparedWoff2");
-
 }  // namespace
 
 extern "C" {
 
-void glyfo_prepare_result_free(GlyfoPreparedWoff2* result) {
-  if (result == nullptr) {
-    return;
-  }
-  std::free(result->header_and_dir);
-  std::free(result->transformed_tables);
-  std::free(result);
-}
-
-GlyfoPreparedWoff2* glyfo_prepare_woff2(const uint8_t* data, uint32_t length) {
+uint8_t* glyfo_prepare_woff2(const uint8_t* data, uint32_t length) {
   if (data == nullptr || length < woff2::kSfntHeaderSize) {
     return nullptr;
   }
@@ -158,7 +143,7 @@ GlyfoPreparedWoff2* glyfo_prepare_woff2(const uint8_t* data, uint32_t length) {
     return nullptr;
   }
 
-  size_t header_and_dir_len = kWoff2HeaderSize;
+  uint64_t header_and_dir_len = kWoff2HeaderSize;
   for (const auto& table : tables) {
     header_and_dir_len += TableEntrySize(table);
   }
@@ -166,49 +151,48 @@ GlyfoPreparedWoff2* glyfo_prepare_woff2(const uint8_t* data, uint32_t length) {
     return nullptr;
   }
 
-  auto* out = static_cast<GlyfoPreparedWoff2*>(
-      std::calloc(1, sizeof(GlyfoPreparedWoff2)));
+  const uint64_t total_alloc =
+      kEnvelopePrefixSize + header_and_dir_len + total_transform_length;
+  if (total_alloc > std::numeric_limits<uint32_t>::max()) {
+    return nullptr;
+  }
+
+  auto* out = static_cast<uint8_t*>(std::malloc(static_cast<size_t>(total_alloc)));
   if (out == nullptr) {
     return nullptr;
   }
 
-  out->header_and_dir = static_cast<uint8_t*>(std::malloc(header_and_dir_len));
-  out->transformed_tables = static_cast<uint8_t*>(
-      std::malloc(total_transform_length > 0
-                      ? static_cast<size_t>(total_transform_length)
-                      : 1));
-  if (out->header_and_dir == nullptr || out->transformed_tables == nullptr) {
-    glyfo_prepare_result_free(out);
-    return nullptr;
-  }
-  out->header_and_dir_len = static_cast<uint32_t>(header_and_dir_len);
-  out->transformed_tables_len = static_cast<uint32_t>(total_transform_length);
+  const uint32_t header_len_u32 = static_cast<uint32_t>(header_and_dir_len);
+  const uint32_t tables_len_u32 = static_cast<uint32_t>(total_transform_length);
+  std::memcpy(out, &header_len_u32, sizeof(uint32_t));
+  std::memcpy(out + sizeof(uint32_t), &tables_len_u32, sizeof(uint32_t));
+
+  uint8_t* header_buf = out + kEnvelopePrefixSize;
+  uint8_t* stream_buf = header_buf + header_len_u32;
 
   // Serialize WOFF2 header (48 bytes). Bytes 8..12 (length) and 20..24
   // (totalCompressedSize) are filled by the JS host after Brotli compression.
   size_t header_offset = 0;
-  woff2::StoreU32(woff2::kWoff2Signature, &header_offset, out->header_and_dir);
-  woff2::StoreU32(font.flavor, &header_offset, out->header_and_dir);
-  woff2::StoreU32(0, &header_offset, out->header_and_dir);  // length placeholder
-  woff2::Store16(static_cast<uint16_t>(tables.size()), &header_offset,
-                 out->header_and_dir);
-  woff2::Store16(0, &header_offset, out->header_and_dir);  // reserved
-  woff2::StoreU32(total_sfnt_size, &header_offset, out->header_and_dir);
-  woff2::StoreU32(0, &header_offset,
-                  out->header_and_dir);  // totalCompressedSize placeholder
-  woff2::Store16(1, &header_offset, out->header_and_dir);  // majorVersion
-  woff2::Store16(0, &header_offset, out->header_and_dir);  // minorVersion
-  woff2::StoreU32(0, &header_offset, out->header_and_dir);  // metaOffset
-  woff2::StoreU32(0, &header_offset, out->header_and_dir);  // metaLength
-  woff2::StoreU32(0, &header_offset, out->header_and_dir);  // metaOrigLength
-  woff2::StoreU32(0, &header_offset, out->header_and_dir);  // privOffset
-  woff2::StoreU32(0, &header_offset, out->header_and_dir);  // privLength
+  woff2::StoreU32(woff2::kWoff2Signature, &header_offset, header_buf);
+  woff2::StoreU32(font.flavor, &header_offset, header_buf);
+  woff2::StoreU32(0, &header_offset, header_buf);  // length placeholder
+  woff2::Store16(static_cast<uint16_t>(tables.size()), &header_offset, header_buf);
+  woff2::Store16(0, &header_offset, header_buf);  // reserved
+  woff2::StoreU32(total_sfnt_size, &header_offset, header_buf);
+  woff2::StoreU32(0, &header_offset, header_buf);  // totalCompressedSize placeholder
+  woff2::Store16(1, &header_offset, header_buf);   // majorVersion
+  woff2::Store16(0, &header_offset, header_buf);   // minorVersion
+  woff2::StoreU32(0, &header_offset, header_buf);  // metaOffset
+  woff2::StoreU32(0, &header_offset, header_buf);  // metaLength
+  woff2::StoreU32(0, &header_offset, header_buf);  // metaOrigLength
+  woff2::StoreU32(0, &header_offset, header_buf);  // privOffset
+  woff2::StoreU32(0, &header_offset, header_buf);  // privLength
 
   for (const auto& table : tables) {
-    StoreTableEntry(table, &header_offset, out->header_and_dir);
+    StoreTableEntry(table, &header_offset, header_buf);
   }
-  if (header_offset != header_and_dir_len) {
-    glyfo_prepare_result_free(out);
+  if (header_offset != header_len_u32) {
+    std::free(out);
     return nullptr;
   }
 
@@ -216,11 +200,11 @@ GlyfoPreparedWoff2* glyfo_prepare_woff2(const uint8_t* data, uint32_t length) {
   for (const auto& table : tables) {
     if (table.transform_length > 0) {
       woff2::StoreBytes(table.dst_data, table.transform_length, &stream_offset,
-                        out->transformed_tables);
+                        stream_buf);
     }
   }
-  if (stream_offset != total_transform_length) {
-    glyfo_prepare_result_free(out);
+  if (stream_offset != tables_len_u32) {
+    std::free(out);
     return nullptr;
   }
 

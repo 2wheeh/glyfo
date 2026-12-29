@@ -19,7 +19,6 @@ const REQUIRED_WASM_FILES = [
   'glyfo_wasm.js',
   'glyfo_wasm.d.ts',
   'glyfo_wasm_bg.wasm',
-  'woff2_prep.mjs',
   'woff2_prep.wasm',
   'LICENSE',
 ] as const;

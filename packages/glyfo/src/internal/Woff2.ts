@@ -27,42 +27,37 @@ export interface PreparedWoff2 {
   readonly transformedTables: Uint8Array;
 }
 
-interface RawWoff2PrepModule {
-  readonly HEAPU8: Uint8Array;
-  readonly HEAPU32: Uint32Array;
-  _malloc(size: number): number;
-  _free(ptr: number): void;
-  _glyfo_prepare_woff2(dataPtr: number, length: number): number;
-  _glyfo_prepare_result_free(resultPtr: number): void;
+interface RawWoff2PrepExports {
+  readonly memory: { readonly buffer: ArrayBuffer };
+  _initialize(): void;
+  malloc(size: number): number;
+  free(ptr: number): void;
+  glyfo_prepare_woff2(dataPtr: number, length: number): number;
 }
 
-interface RawWoff2PrepFactoryModule {
-  default(options: { readonly wasmBinary: Uint8Array }): Promise<RawWoff2PrepModule>;
+interface WasmGlobal {
+  readonly WebAssembly: {
+    instantiate(
+      bytes: Uint8Array,
+      imports: Record<string, Record<string, (...args: never[]) => unknown>>,
+    ): Promise<{ readonly instance: { readonly exports: unknown } }>;
+  };
 }
 
-let woff2PrepPromise: Promise<RawWoff2PrepModule> | undefined;
+let woff2PrepPromise: Promise<RawWoff2PrepExports> | undefined;
 
 function toError(err: unknown): Error {
   return err instanceof Error ? err : new Error(String(err));
 }
 
-function resolvePrepWasmPaths(): { readonly jsUrl: URL; readonly wasmUrl: URL } {
-  const candidates: readonly { readonly jsUrl: URL; readonly wasmUrl: URL }[] = [
-    {
-      jsUrl: new URL('./wasm/woff2_prep.mjs', import.meta.url),
-      wasmUrl: new URL('./wasm/woff2_prep.wasm', import.meta.url),
-    },
-    {
-      jsUrl: new URL('../../../../native/woff2-prep/pkg/woff2_prep.mjs', import.meta.url),
-      wasmUrl: new URL('../../../../native/woff2-prep/pkg/woff2_prep.wasm', import.meta.url),
-    },
+function resolvePrepWasmUrl(): URL {
+  const candidates: readonly URL[] = [
+    new URL('./wasm/woff2_prep.wasm', import.meta.url),
+    new URL('../../../../native/woff2-prep/pkg/woff2_prep.wasm', import.meta.url),
   ];
 
   for (const candidate of candidates) {
-    if (
-      existsSync(fileURLToPath(candidate.jsUrl)) &&
-      existsSync(fileURLToPath(candidate.wasmUrl))
-    ) {
+    if (existsSync(fileURLToPath(candidate))) {
       return candidate;
     }
   }
@@ -70,15 +65,21 @@ function resolvePrepWasmPaths(): { readonly jsUrl: URL; readonly wasmUrl: URL } 
   throw new Error('Compiled woff2-prep WASM artifact not found. Run "pnpm build:wasm" first.');
 }
 
-async function loadPrepModule(): Promise<RawWoff2PrepModule> {
+async function loadPrepExports(): Promise<RawWoff2PrepExports> {
   if (woff2PrepPromise === undefined) {
-    woff2PrepPromise = (async (): Promise<RawWoff2PrepModule> => {
-      const { jsUrl, wasmUrl } = resolvePrepWasmPaths();
-      const [factoryMod, wasmBytes] = await Promise.all([
-        import(/* @vite-ignore */ jsUrl.href) as Promise<RawWoff2PrepFactoryModule>,
-        readFile(wasmUrl),
-      ]);
-      return await factoryMod.default({ wasmBinary: wasmBytes });
+    woff2PrepPromise = (async (): Promise<RawWoff2PrepExports> => {
+      const wasmBytes = await readFile(resolvePrepWasmUrl());
+      const { WebAssembly: wasm } = globalThis as unknown as WasmGlobal;
+      const { instance } = await wasm.instantiate(wasmBytes, {
+        env: {
+          emscripten_notify_memory_growth() {
+            // Memory views are created fresh from `memory.buffer` after each WASM call.
+          },
+        },
+      });
+      const exports = instance.exports as RawWoff2PrepExports;
+      exports._initialize();
+      return exports;
     })().catch((err: unknown) => {
       woff2PrepPromise = undefined;
       throw toError(err);
@@ -132,18 +133,18 @@ export async function prepareWoff2(sfntBytes: Uint8Array): Promise<PreparedWoff2
     );
   }
 
-  const mod = await loadPrepModule();
-  const inPtr = mod._malloc(sfntBytes.byteLength);
+  const exports = await loadPrepExports();
+  const inPtr = exports.malloc(sfntBytes.byteLength) >>> 0;
   if (inPtr === 0) {
     throw new Error(`Failed to allocate ${sfntBytes.byteLength} bytes in woff2-prep WASM memory.`);
   }
 
   let resPtr = 0;
   try {
-    mod.HEAPU8.set(sfntBytes, inPtr);
-    resPtr = mod._glyfo_prepare_woff2(inPtr, sfntBytes.byteLength);
+    new Uint8Array(exports.memory.buffer, inPtr, sfntBytes.byteLength).set(sfntBytes);
+    resPtr = exports.glyfo_prepare_woff2(inPtr, sfntBytes.byteLength) >>> 0;
   } finally {
-    mod._free(inPtr);
+    exports.free(inPtr);
   }
 
   if (resPtr === 0) {
@@ -151,24 +152,26 @@ export async function prepareWoff2(sfntBytes: Uint8Array): Promise<PreparedWoff2
   }
 
   try {
-    const structBase = resPtr >>> 2;
-    const headerPtr = mod.HEAPU32[structBase] ?? 0;
-    const headerLen = mod.HEAPU32[structBase + 1] ?? 0;
-    const tablesPtr = mod.HEAPU32[structBase + 2] ?? 0;
-    const tablesLen = mod.HEAPU32[structBase + 3] ?? 0;
+    // Re-read `memory.buffer` after WASM calls because `memory.grow` detaches prior views.
+    const buffer = exports.memory.buffer;
+    const view = new DataView(buffer);
+    const headerLen = view.getUint32(resPtr, true);
+    const tablesLen = view.getUint32(resPtr + 4, true);
+    const headerStart = resPtr + 8;
+    const tablesStart = headerStart + headerLen;
+    const tablesEnd = tablesStart + tablesLen;
 
-    if (headerPtr === 0 || headerLen < 48 || (tablesLen > 0 && tablesPtr === 0)) {
+    if (headerLen < 48 || tablesEnd > buffer.byteLength) {
       throw new Error('woff2-prep returned an invalid prepared buffer descriptor.');
     }
 
-    // Copy into JS-owned buffers before freeing WASM memory or awaiting async Brotli.
-    const headerAndDir = mod.HEAPU8.slice(headerPtr, headerPtr + headerLen);
-    const transformedTables =
-      tablesLen > 0 ? mod.HEAPU8.slice(tablesPtr, tablesPtr + tablesLen) : new Uint8Array(0);
-
-    return { headerAndDir, transformedTables };
+    const mem = new Uint8Array(buffer);
+    return {
+      headerAndDir: mem.slice(headerStart, tablesStart),
+      transformedTables: tablesLen > 0 ? mem.slice(tablesStart, tablesEnd) : new Uint8Array(0),
+    };
   } finally {
-    mod._glyfo_prepare_result_free(resPtr);
+    exports.free(resPtr);
   }
 }
 

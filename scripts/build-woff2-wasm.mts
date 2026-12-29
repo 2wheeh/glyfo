@@ -16,7 +16,7 @@ const CACHE_ROOT = path.join(REPO_ROOT, '.cache');
 const WOFF2_CACHE_DIR = path.join(CACHE_ROOT, `woff2-${WOFF2_COMMIT}`);
 const WOFF2_SRC_DIR = path.join(WOFF2_CACHE_DIR, 'src');
 const EMSDK_IMAGE = process.env['GLYFO_EMSDK_IMAGE'] || 'emscripten/emsdk:4.0.9';
-const EXPECTED_FILES = ['woff2_prep.mjs', 'woff2_prep.wasm'] as const;
+const OUT_WASM = path.join(OUT_DIR, 'woff2_prep.wasm');
 const UPSTREAM_CPP_FILES = [
   'font.cc',
   'glyph.cc',
@@ -109,22 +109,15 @@ export async function buildWoff2Wasm(): Promise<void> {
     'native/woff2-prep/src/prepare_woff2.cc',
     ...UPSTREAM_CPP_FILES.map((file) => `${relSrcDir}/${file}`),
     '-o',
-    'native/woff2-prep/pkg/woff2_prep.mjs',
-    '-sWASM=1',
-    '-sMODULARIZE=1',
-    '-sEXPORT_ES6=1',
-    '-sEXPORT_NAME=createWoff2Prep',
-    '-sENVIRONMENT=web',
-    '-sFILESYSTEM=0',
+    'native/woff2-prep/pkg/woff2_prep.wasm',
+    '--no-entry',
+    '-sSTANDALONE_WASM=1',
     '-sALLOW_MEMORY_GROWTH=1',
     '-sINITIAL_MEMORY=4194304',
     '-sSTACK_SIZE=131072',
     '-sSUPPORT_LONGJMP=0',
-    '-sNO_EXIT_RUNTIME=1',
     '-sASSERTIONS=0',
-    '-sINCOMING_MODULE_JS_API=wasmBinary',
-    '-sEXPORTED_FUNCTIONS=_malloc,_free,_glyfo_prepare_woff2,_glyfo_prepare_result_free',
-    '-sEXPORTED_RUNTIME_METHODS=HEAPU8,HEAPU32',
+    '-sEXPORTED_FUNCTIONS=_malloc,_free,_glyfo_prepare_woff2',
   ];
 
   const useLocal = hasCommand(LOCAL_EMXX, ['--version'], IS_WINDOWS);
@@ -150,13 +143,10 @@ export async function buildWoff2Wasm(): Promise<void> {
     `woff2-prep (${command}) finished in ${(performance.now() - startedAt).toFixed(1)} ms`,
   );
 
-  for (const file of EXPECTED_FILES) {
-    const fullPath = path.join(OUT_DIR, file);
-    if (!existsSync(fullPath) || statSync(fullPath).size === 0) {
-      throw new Error(`Expected woff2-prep output missing or empty at ${fullPath}`);
-    }
-    console.log(`${file}: ${statSync(fullPath).size} B`);
+  if (!existsSync(OUT_WASM) || statSync(OUT_WASM).size === 0) {
+    throw new Error(`Expected woff2-prep output missing or empty at ${OUT_WASM}`);
   }
+  console.log(`woff2_prep.wasm: ${statSync(OUT_WASM).size} B`);
 }
 
 if (

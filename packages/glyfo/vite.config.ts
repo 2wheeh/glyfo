@@ -13,7 +13,6 @@ const bundledArtifacts = [
   path.join(wasmPkgDir, 'glyfo_wasm.js'),
   path.join(wasmPkgDir, 'glyfo_wasm.d.ts'),
   path.join(wasmPkgDir, 'glyfo_wasm_bg.wasm'),
-  path.join(woff2PrepPkgDir, 'woff2_prep.mjs'),
   path.join(woff2PrepPkgDir, 'woff2_prep.wasm'),
   path.join(woff2PrepDir, 'LICENSE'),
 ];
