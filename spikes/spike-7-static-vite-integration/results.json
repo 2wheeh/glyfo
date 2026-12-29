@@ -1,0 +1,5187 @@
+{
+  "meta": {
+    "timestamp": "2026-12-29T02:51:08.785Z",
+    "node": "v24.11.0",
+    "platform": "darwin-arm64",
+    "chromeVersion": "159.0.8154.113",
+    "playwrightCore": "1.66.1",
+    "wawoff2": "2.0.1",
+    "fontEngine": "skera-wasm+wawoff2",
+    "wasmBuildMs": 0,
+    "wasmBuildError": null,
+    "fontFixture": "/Users/wonhee/Projects/2wheeh/skera-wasm/.fixtures/fonts/Pretendard-Regular.ttf",
+    "sentinels": {
+      "htmlOnly": "제목표시영역",
+      "mainJs": "안녕하세요반갑습니다",
+      "lazyJs": "지연패널로드완료",
+      "cssContent": "끝",
+      "extraB1": "0123456789가나다",
+      "extraB2": "0123456789가나다똠똡",
+      "extraB2Delta": "똠똡",
+      "deadCode": "끅늣댇땟뚸랃뢨",
+      "comments": "릫몺뮼벶붸뺪뾷",
+      "ssrTemplateOnly": "서버전용문자"
+    },
+    "vites": [
+      {
+        "alias": "vite7",
+        "version": "7.3.8",
+        "bundler": "rollup",
+        "bundlerVersion": "4.71.1",
+        "cssMinifier": "esbuild"
+      },
+      {
+        "alias": "vite8",
+        "version": "8.4.6",
+        "bundler": "rolldown",
+        "bundlerVersion": "1.6.0",
+        "cssMinifier": "lightningcss"
+      }
+    ]
+  },
+  "preSuiteManifestProbe": {
+    "vite7": {
+      "spa-root": {
+        "postDefaultHasIndexHtml": true,
+        "postDefaultHasManifest": false,
+        "postOrderPostHasIndexHtml": true,
+        "postOrderPostHasManifest": true,
+        "writeBundleDiskManifestExists": true,
+        "manifestEmissionRelation": "BEFORE_generateBundle_order_post",
+        "nativeManifestHasCdnPrefix": false,
+        "nativeManifestHasSubpath": false,
+        "nativeCssUrls": [
+          {
+            "cssFile": "assets/LazyPanel-BN5blJUf.css",
+            "url": "/assets/Pretendard-Regular-PCFjemQu.ttf"
+          },
+          {
+            "cssFile": "assets/index-DTKEMRJu.css",
+            "url": "/assets/Pretendard-Regular-PCFjemQu.ttf"
+          }
+        ],
+        "nativeManifestSample": {
+          "../../../../../../../../Projects/2wheeh/skera-wasm/.fixtures/fonts/Pretendard-Regular.ttf": {
+            "file": "assets/Pretendard-Regular-PCFjemQu.ttf",
+            "src": "../../../../../../../../Projects/2wheeh/skera-wasm/.fixtures/fonts/Pretendard-Regular.ttf"
+          },
+          "index.html": {
+            "file": "assets/index-lg0y0rz4.js",
+            "name": "index",
+            "src": "index.html",
+            "isEntry": true,
+            "dynamicImports": [
+              "src/LazyPanel.ts"
+            ],
+            "css": [
+              "assets/index-DTKEMRJu.css"
+            ],
+            "assets": [
+              "assets/Pretendard-Regular-PCFjemQu.ttf"
+            ]
+          },
+          "src/LazyPanel.ts": {
+            "file": "assets/LazyPanel-Cf7vxhVz.js",
+            "name": "LazyPanel",
+            "src": "src/LazyPanel.ts",
+            "isDynamicEntry": true,
+            "imports": [
+              "index.html"
+            ],
+            "css": [
+              "assets/LazyPanel-BN5blJUf.css"
+            ],
+            "assets": [
+              "assets/Pretendard-Regular-PCFjemQu.ttf"
+            ]
+          }
+        }
+      },
+      "spa-subpath": {
+        "postDefaultHasIndexHtml": true,
+        "postDefaultHasManifest": false,
+        "postOrderPostHasIndexHtml": true,
+        "postOrderPostHasManifest": true,
+        "writeBundleDiskManifestExists": true,
+        "manifestEmissionRelation": "BEFORE_generateBundle_order_post",
+        "nativeManifestHasCdnPrefix": false,
+        "nativeManifestHasSubpath": false,
+        "nativeCssUrls": [
+          {
+            "cssFile": "assets/LazyPanel-FTW7_7hA.css",
+            "url": "/subpath/assets/Pretendard-Regular-PCFjemQu.ttf"
+          },
+          {
+            "cssFile": "assets/index-DH3Ti5vl.css",
+            "url": "/subpath/assets/Pretendard-Regular-PCFjemQu.ttf"
+          }
+        ],
+        "nativeManifestSample": {
+          "../../../../../../../../Projects/2wheeh/skera-wasm/.fixtures/fonts/Pretendard-Regular.ttf": {
+            "file": "assets/Pretendard-Regular-PCFjemQu.ttf",
+            "src": "../../../../../../../../Projects/2wheeh/skera-wasm/.fixtures/fonts/Pretendard-Regular.ttf"
+          },
+          "index.html": {
+            "file": "assets/index-CIimnana.js",
+            "name": "index",
+            "src": "index.html",
+            "isEntry": true,
+            "dynamicImports": [
+              "src/LazyPanel.ts"
+            ],
+            "css": [
+              "assets/index-DH3Ti5vl.css"
+            ],
+            "assets": [
+              "assets/Pretendard-Regular-PCFjemQu.ttf"
+            ]
+          },
+          "src/LazyPanel.ts": {
+            "file": "assets/LazyPanel-H5LNw1xb.js",
+            "name": "LazyPanel",
+            "src": "src/LazyPanel.ts",
+            "isDynamicEntry": true,
+            "imports": [
+              "index.html"
+            ],
+            "css": [
+              "assets/LazyPanel-FTW7_7hA.css"
+            ],
+            "assets": [
+              "assets/Pretendard-Regular-PCFjemQu.ttf"
+            ]
+          }
+        }
+      },
+      "spa-renderBuiltUrl": {
+        "postDefaultHasIndexHtml": true,
+        "postDefaultHasManifest": false,
+        "postOrderPostHasIndexHtml": true,
+        "postOrderPostHasManifest": true,
+        "writeBundleDiskManifestExists": true,
+        "manifestEmissionRelation": "BEFORE_generateBundle_order_post",
+        "nativeManifestHasCdnPrefix": false,
+        "nativeManifestHasSubpath": false,
+        "nativeCssUrls": [
+          {
+            "cssFile": "assets/LazyPanel-CkJhcrsh.css",
+            "url": "https://cdn.example.com/static/assets/Pretendard-Regular-PCFjemQu.ttf"
+          },
+          {
+            "cssFile": "assets/index-C1sA3YTu.css",
+            "url": "https://cdn.example.com/static/assets/Pretendard-Regular-PCFjemQu.ttf"
+          }
+        ],
+        "nativeManifestSample": {
+          "../../../../../../../../Projects/2wheeh/skera-wasm/.fixtures/fonts/Pretendard-Regular.ttf": {
+            "file": "assets/Pretendard-Regular-PCFjemQu.ttf",
+            "src": "../../../../../../../../Projects/2wheeh/skera-wasm/.fixtures/fonts/Pretendard-Regular.ttf"
+          },
+          "index.html": {
+            "file": "assets/index-CaK3ViPa.js",
+            "name": "index",
+            "src": "index.html",
+            "isEntry": true,
+            "dynamicImports": [
+              "src/LazyPanel.ts"
+            ],
+            "css": [
+              "assets/index-C1sA3YTu.css"
+            ],
+            "assets": [
+              "assets/Pretendard-Regular-PCFjemQu.ttf"
+            ]
+          },
+          "src/LazyPanel.ts": {
+            "file": "assets/LazyPanel-D3EHNz_Q.js",
+            "name": "LazyPanel",
+            "src": "src/LazyPanel.ts",
+            "isDynamicEntry": true,
+            "imports": [
+              "index.html"
+            ],
+            "css": [
+              "assets/LazyPanel-CkJhcrsh.css"
+            ],
+            "assets": [
+              "assets/Pretendard-Regular-PCFjemQu.ttf"
+            ]
+          }
+        }
+      },
+      "ssr-renderBuiltUrl": {
+        "postDefaultHasIndexHtml": false,
+        "postDefaultHasManifest": false,
+        "postOrderPostHasIndexHtml": false,
+        "postOrderPostHasManifest": true,
+        "writeBundleDiskManifestExists": true,
+        "manifestEmissionRelation": "BEFORE_generateBundle_order_post",
+        "nativeManifestHasCdnPrefix": false,
+        "nativeManifestHasSubpath": false,
+        "nativeCssUrls": [
+          {
+            "cssFile": "assets/LazyPanel-CkJhcrsh.css",
+            "url": "https://cdn.example.com/static/assets/Pretendard-Regular-PCFjemQu.ttf"
+          },
+          {
+            "cssFile": "assets/entry-app-C1sA3YTu.css",
+            "url": "https://cdn.example.com/static/assets/Pretendard-Regular-PCFjemQu.ttf"
+          }
+        ],
+        "nativeManifestSample": {
+          "../../../../../../../../Projects/2wheeh/skera-wasm/.fixtures/fonts/Pretendard-Regular.ttf": {
+            "file": "assets/Pretendard-Regular-PCFjemQu.ttf",
+            "src": "../../../../../../../../Projects/2wheeh/skera-wasm/.fixtures/fonts/Pretendard-Regular.ttf"
+          },
+          "src/LazyPanel.ts": {
+            "file": "assets/LazyPanel-mDRq-m6W.js",
+            "name": "LazyPanel",
+            "src": "src/LazyPanel.ts",
+            "isDynamicEntry": true,
+            "imports": [
+              "src/entry-app.ts"
+            ],
+            "css": [
+              "assets/LazyPanel-CkJhcrsh.css"
+            ],
+            "assets": [
+              "assets/Pretendard-Regular-PCFjemQu.ttf"
+            ]
+          },
+          "src/entry-app.ts": {
+            "file": "assets/entry-app-roWK-Af_.js",
+            "name": "entry-app",
+            "src": "src/entry-app.ts",
+            "isEntry": true,
+            "dynamicImports": [
+              "src/LazyPanel.ts"
+            ],
+            "css": [
+              "assets/entry-app-C1sA3YTu.css"
+            ],
+            "assets": [
+              "assets/Pretendard-Regular-PCFjemQu.ttf"
+            ]
+          }
+        }
+      }
+    },
+    "vite8": {
+      "spa-root": {
+        "postDefaultHasIndexHtml": true,
+        "postDefaultHasManifest": false,
+        "postOrderPostHasIndexHtml": true,
+        "postOrderPostHasManifest": true,
+        "writeBundleDiskManifestExists": true,
+        "manifestEmissionRelation": "BEFORE_generateBundle_order_post",
+        "nativeManifestHasCdnPrefix": false,
+        "nativeManifestHasSubpath": false,
+        "nativeCssUrls": [
+          {
+            "cssFile": "assets/LazyPanel-bph66siJ.css",
+            "url": "/assets/Pretendard-Regular-PCFjemQu.ttf"
+          },
+          {
+            "cssFile": "assets/index-C0MofrWc.css",
+            "url": "/assets/Pretendard-Regular-PCFjemQu.ttf"
+          }
+        ],
+        "nativeManifestSample": {
+          "../../../../../../../../Projects/2wheeh/skera-wasm/.fixtures/fonts/Pretendard-Regular.ttf": {
+            "file": "assets/Pretendard-Regular-PCFjemQu.ttf",
+            "src": "../../../../../../../../Projects/2wheeh/skera-wasm/.fixtures/fonts/Pretendard-Regular.ttf"
+          },
+          "index.html": {
+            "file": "assets/index-CKaag0XY.js",
+            "name": "index",
+            "src": "index.html",
+            "isEntry": true,
+            "dynamicImports": [
+              "src/LazyPanel.ts"
+            ],
+            "css": [
+              "assets/index-C0MofrWc.css"
+            ],
+            "assets": [
+              "assets/Pretendard-Regular-PCFjemQu.ttf"
+            ]
+          },
+          "src/LazyPanel.ts": {
+            "file": "assets/LazyPanel-CiVGdI-E.js",
+            "name": "LazyPanel",
+            "src": "src/LazyPanel.ts",
+            "isDynamicEntry": true,
+            "imports": [
+              "index.html"
+            ],
+            "css": [
+              "assets/LazyPanel-bph66siJ.css"
+            ],
+            "assets": [
+              "assets/Pretendard-Regular-PCFjemQu.ttf"
+            ]
+          }
+        }
+      },
+      "spa-subpath": {
+        "postDefaultHasIndexHtml": true,
+        "postDefaultHasManifest": false,
+        "postOrderPostHasIndexHtml": true,
+        "postOrderPostHasManifest": true,
+        "writeBundleDiskManifestExists": true,
+        "manifestEmissionRelation": "BEFORE_generateBundle_order_post",
+        "nativeManifestHasCdnPrefix": false,
+        "nativeManifestHasSubpath": false,
+        "nativeCssUrls": [
+          {
+            "cssFile": "assets/LazyPanel-BrTsivEF.css",
+            "url": "/subpath/assets/Pretendard-Regular-PCFjemQu.ttf"
+          },
+          {
+            "cssFile": "assets/index-Bk5GQ8Lc.css",
+            "url": "/subpath/assets/Pretendard-Regular-PCFjemQu.ttf"
+          }
+        ],
+        "nativeManifestSample": {
+          "../../../../../../../../Projects/2wheeh/skera-wasm/.fixtures/fonts/Pretendard-Regular.ttf": {
+            "file": "assets/Pretendard-Regular-PCFjemQu.ttf",
+            "src": "../../../../../../../../Projects/2wheeh/skera-wasm/.fixtures/fonts/Pretendard-Regular.ttf"
+          },
+          "index.html": {
+            "file": "assets/index-DfNtvyoh.js",
+            "name": "index",
+            "src": "index.html",
+            "isEntry": true,
+            "dynamicImports": [
+              "src/LazyPanel.ts"
+            ],
+            "css": [
+              "assets/index-Bk5GQ8Lc.css"
+            ],
+            "assets": [
+              "assets/Pretendard-Regular-PCFjemQu.ttf"
+            ]
+          },
+          "src/LazyPanel.ts": {
+            "file": "assets/LazyPanel-CJ-NXLiq.js",
+            "name": "LazyPanel",
+            "src": "src/LazyPanel.ts",
+            "isDynamicEntry": true,
+            "imports": [
+              "index.html"
+            ],
+            "css": [
+              "assets/LazyPanel-BrTsivEF.css"
+            ],
+            "assets": [
+              "assets/Pretendard-Regular-PCFjemQu.ttf"
+            ]
+          }
+        }
+      },
+      "spa-renderBuiltUrl": {
+        "postDefaultHasIndexHtml": true,
+        "postDefaultHasManifest": false,
+        "postOrderPostHasIndexHtml": true,
+        "postOrderPostHasManifest": true,
+        "writeBundleDiskManifestExists": true,
+        "manifestEmissionRelation": "BEFORE_generateBundle_order_post",
+        "nativeManifestHasCdnPrefix": false,
+        "nativeManifestHasSubpath": false,
+        "nativeCssUrls": [
+          {
+            "cssFile": "assets/LazyPanel-DyA2oLlU.css",
+            "url": "https://cdn.example.com/static/assets/Pretendard-Regular-PCFjemQu.ttf"
+          },
+          {
+            "cssFile": "assets/index-CyGcAymI.css",
+            "url": "https://cdn.example.com/static/assets/Pretendard-Regular-PCFjemQu.ttf"
+          }
+        ],
+        "nativeManifestSample": {
+          "../../../../../../../../Projects/2wheeh/skera-wasm/.fixtures/fonts/Pretendard-Regular.ttf": {
+            "file": "assets/Pretendard-Regular-PCFjemQu.ttf",
+            "src": "../../../../../../../../Projects/2wheeh/skera-wasm/.fixtures/fonts/Pretendard-Regular.ttf"
+          },
+          "index.html": {
+            "file": "assets/index-nSePhn6P.js",
+            "name": "index",
+            "src": "index.html",
+            "isEntry": true,
+            "dynamicImports": [
+              "src/LazyPanel.ts"
+            ],
+            "css": [
+              "assets/index-CyGcAymI.css"
+            ],
+            "assets": [
+              "assets/Pretendard-Regular-PCFjemQu.ttf"
+            ]
+          },
+          "src/LazyPanel.ts": {
+            "file": "assets/LazyPanel-DAaOJgkO.js",
+            "name": "LazyPanel",
+            "src": "src/LazyPanel.ts",
+            "isDynamicEntry": true,
+            "imports": [
+              "index.html"
+            ],
+            "css": [
+              "assets/LazyPanel-DyA2oLlU.css"
+            ],
+            "assets": [
+              "assets/Pretendard-Regular-PCFjemQu.ttf"
+            ]
+          }
+        }
+      },
+      "ssr-renderBuiltUrl": {
+        "postDefaultHasIndexHtml": false,
+        "postDefaultHasManifest": false,
+        "postOrderPostHasIndexHtml": false,
+        "postOrderPostHasManifest": true,
+        "writeBundleDiskManifestExists": true,
+        "manifestEmissionRelation": "BEFORE_generateBundle_order_post",
+        "nativeManifestHasCdnPrefix": false,
+        "nativeManifestHasSubpath": false,
+        "nativeCssUrls": [
+          {
+            "cssFile": "assets/LazyPanel-DyA2oLlU.css",
+            "url": "https://cdn.example.com/static/assets/Pretendard-Regular-PCFjemQu.ttf"
+          },
+          {
+            "cssFile": "assets/entry-app-CyGcAymI.css",
+            "url": "https://cdn.example.com/static/assets/Pretendard-Regular-PCFjemQu.ttf"
+          }
+        ],
+        "nativeManifestSample": {
+          "../../../../../../../../Projects/2wheeh/skera-wasm/.fixtures/fonts/Pretendard-Regular.ttf": {
+            "file": "assets/Pretendard-Regular-PCFjemQu.ttf",
+            "src": "../../../../../../../../Projects/2wheeh/skera-wasm/.fixtures/fonts/Pretendard-Regular.ttf"
+          },
+          "src/LazyPanel.ts": {
+            "file": "assets/LazyPanel-h1mMb-F6.js",
+            "name": "LazyPanel",
+            "src": "src/LazyPanel.ts",
+            "isDynamicEntry": true,
+            "imports": [
+              "src/entry-app.ts"
+            ],
+            "css": [
+              "assets/LazyPanel-DyA2oLlU.css"
+            ],
+            "assets": [
+              "assets/Pretendard-Regular-PCFjemQu.ttf"
+            ]
+          },
+          "src/entry-app.ts": {
+            "file": "assets/entry-app-BKQ-IJlc.js",
+            "name": "entry-app",
+            "src": "src/entry-app.ts",
+            "isEntry": true,
+            "dynamicImports": [
+              "src/LazyPanel.ts"
+            ],
+            "css": [
+              "assets/entry-app-CyGcAymI.css"
+            ],
+            "assets": [
+              "assets/Pretendard-Regular-PCFjemQu.ttf"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "suite1ManifestIntegrity": {
+    "vite7": {
+      "A": {
+        "root": {
+          "pass": true,
+          "integrity": {
+            "pass": true,
+            "entryCount": 3,
+            "brokenRefs": [],
+            "hasRawFonts": false
+          },
+          "extractionCheck": {
+            "pass": true,
+            "deadCodeLeaked": false,
+            "commentsLeaked": false,
+            "ssrTemplateExtracted": false,
+            "details": {
+              "htmlOnly": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "mainJs": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "lazyJs": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "cssContent": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "extraB2Delta": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "deadCode": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "끅",
+                  "늣",
+                  "댇",
+                  "땟",
+                  "뚸",
+                  "랃",
+                  "뢨"
+                ],
+                "missingFromCmap": [
+                  "끅",
+                  "늣",
+                  "댇",
+                  "땟",
+                  "뚸",
+                  "랃",
+                  "뢨"
+                ]
+              },
+              "comments": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "릫",
+                  "몺",
+                  "뮼",
+                  "벶",
+                  "붸",
+                  "뺪",
+                  "뾷"
+                ],
+                "missingFromCmap": [
+                  "릫",
+                  "몺",
+                  "뮼",
+                  "벶",
+                  "붸",
+                  "뺪",
+                  "뾷"
+                ]
+              },
+              "ssrTemplateOnly": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "서",
+                  "버",
+                  "전",
+                  "용",
+                  "문",
+                  "자"
+                ],
+                "missingFromCmap": [
+                  "서",
+                  "버",
+                  "전",
+                  "용",
+                  "문",
+                  "자"
+                ]
+              }
+            }
+          },
+          "rawFontFilesOnDisk": [],
+          "scannedFiles": [
+            "assets/LazyPanel-BN5blJUf.css",
+            "assets/LazyPanel-Cf7vxhVz.js",
+            "assets/index-DTKEMRJu.css",
+            "assets/index-lg0y0rz4.js",
+            "index.html"
+          ],
+          "totalCodepoints": 120,
+          "hangulCount": 33,
+          "manifestSyncStage": "generateBundle",
+          "manifestPresentInPostGenerateBundle": true,
+          "rawManifestContainsFontsCss": null,
+          "rawManifestContainsWoff2": null,
+          "manifestPatched": null,
+          "woff2SubsetSummary": [
+            {
+              "file": "assets/Pretendard-Regular-1b6874d0.woff2",
+              "inputBytes": 2725828,
+              "subsetTtfBytes": 30948,
+              "outputBytes": 13172,
+              "coveredCodepoints": 120,
+              "engine": "skera-wasm+wawoff2",
+              "sha256": "1b6874d04fde6302e04a95a6d9306de89c184af437190166cfb29bf512ef2762"
+            }
+          ],
+          "manifest": {
+            "../../../../../../../../Projects/2wheeh/skera-wasm/.fixtures/fonts/Pretendard-Regular.ttf": {
+              "file": "assets/Pretendard-Regular-1b6874d0.woff2",
+              "src": "../../../../../../../../Projects/2wheeh/skera-wasm/.fixtures/fonts/Pretendard-Regular.ttf"
+            },
+            "index.html": {
+              "file": "assets/index-0daed7d7.js",
+              "name": "index",
+              "src": "index.html",
+              "isEntry": true,
+              "dynamicImports": [
+                "src/LazyPanel.ts"
+              ],
+              "css": [
+                "assets/index-c9d746cb.css"
+              ],
+              "assets": [
+                "assets/Pretendard-Regular-1b6874d0.woff2"
+              ]
+            },
+            "src/LazyPanel.ts": {
+              "file": "assets/LazyPanel-3fa54c1b.js",
+              "name": "LazyPanel",
+              "src": "src/LazyPanel.ts",
+              "isDynamicEntry": true,
+              "imports": [
+                "index.html"
+              ],
+              "css": [
+                "assets/LazyPanel-7556272f.css"
+              ],
+              "assets": [
+                "assets/Pretendard-Regular-1b6874d0.woff2"
+              ]
+            }
+          }
+        },
+        "subpath": {
+          "pass": true,
+          "integrity": {
+            "pass": true,
+            "entryCount": 3,
+            "brokenRefs": [],
+            "hasRawFonts": false
+          },
+          "extractionCheck": {
+            "pass": true,
+            "deadCodeLeaked": false,
+            "commentsLeaked": false,
+            "ssrTemplateExtracted": false,
+            "details": {
+              "htmlOnly": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "mainJs": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "lazyJs": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "cssContent": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "extraB2Delta": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "deadCode": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "끅",
+                  "늣",
+                  "댇",
+                  "땟",
+                  "뚸",
+                  "랃",
+                  "뢨"
+                ],
+                "missingFromCmap": [
+                  "끅",
+                  "늣",
+                  "댇",
+                  "땟",
+                  "뚸",
+                  "랃",
+                  "뢨"
+                ]
+              },
+              "comments": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "릫",
+                  "몺",
+                  "뮼",
+                  "벶",
+                  "붸",
+                  "뺪",
+                  "뾷"
+                ],
+                "missingFromCmap": [
+                  "릫",
+                  "몺",
+                  "뮼",
+                  "벶",
+                  "붸",
+                  "뺪",
+                  "뾷"
+                ]
+              },
+              "ssrTemplateOnly": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "서",
+                  "버",
+                  "전",
+                  "용",
+                  "문",
+                  "자"
+                ],
+                "missingFromCmap": [
+                  "서",
+                  "버",
+                  "전",
+                  "용",
+                  "문",
+                  "자"
+                ]
+              }
+            }
+          },
+          "rawFontFilesOnDisk": [],
+          "scannedFiles": [
+            "assets/LazyPanel-FTW7_7hA.css",
+            "assets/LazyPanel-H5LNw1xb.js",
+            "assets/index-CIimnana.js",
+            "assets/index-DH3Ti5vl.css",
+            "index.html"
+          ],
+          "totalCodepoints": 119,
+          "hangulCount": 33,
+          "manifestSyncStage": "generateBundle",
+          "manifestPresentInPostGenerateBundle": true,
+          "rawManifestContainsFontsCss": null,
+          "rawManifestContainsWoff2": null,
+          "manifestPatched": null,
+          "woff2SubsetSummary": [
+            {
+              "file": "assets/Pretendard-Regular-91b4c629.woff2",
+              "inputBytes": 2725828,
+              "subsetTtfBytes": 30496,
+              "outputBytes": 13032,
+              "coveredCodepoints": 119,
+              "engine": "skera-wasm+wawoff2",
+              "sha256": "91b4c629f5f6c789a32e31a3c09a55fd4b0b66a978c7800eb94eed08cbbf2ad8"
+            }
+          ],
+          "manifest": {
+            "../../../../../../../../Projects/2wheeh/skera-wasm/.fixtures/fonts/Pretendard-Regular.ttf": {
+              "file": "assets/Pretendard-Regular-91b4c629.woff2",
+              "src": "../../../../../../../../Projects/2wheeh/skera-wasm/.fixtures/fonts/Pretendard-Regular.ttf"
+            },
+            "index.html": {
+              "file": "assets/index-56035bbc.js",
+              "name": "index",
+              "src": "index.html",
+              "isEntry": true,
+              "dynamicImports": [
+                "src/LazyPanel.ts"
+              ],
+              "css": [
+                "assets/index-24550d62.css"
+              ],
+              "assets": [
+                "assets/Pretendard-Regular-91b4c629.woff2"
+              ]
+            },
+            "src/LazyPanel.ts": {
+              "file": "assets/LazyPanel-3fa54c1b.js",
+              "name": "LazyPanel",
+              "src": "src/LazyPanel.ts",
+              "isDynamicEntry": true,
+              "imports": [
+                "index.html"
+              ],
+              "css": [
+                "assets/LazyPanel-562ad7e7.css"
+              ],
+              "assets": [
+                "assets/Pretendard-Regular-91b4c629.woff2"
+              ]
+            }
+          }
+        }
+      },
+      "B": {
+        "root": {
+          "pass": true,
+          "integrity": {
+            "pass": true,
+            "entryCount": 2,
+            "brokenRefs": [],
+            "hasRawFonts": false
+          },
+          "extractionCheck": {
+            "pass": true,
+            "deadCodeLeaked": false,
+            "commentsLeaked": false,
+            "ssrTemplateExtracted": false,
+            "details": {
+              "htmlOnly": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "mainJs": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "lazyJs": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "cssContent": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "extraB2Delta": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "deadCode": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "끅",
+                  "늣",
+                  "댇",
+                  "땟",
+                  "뚸",
+                  "랃",
+                  "뢨"
+                ],
+                "missingFromCmap": [
+                  "끅",
+                  "늣",
+                  "댇",
+                  "땟",
+                  "뚸",
+                  "랃",
+                  "뢨"
+                ]
+              },
+              "comments": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "릫",
+                  "몺",
+                  "뮼",
+                  "벶",
+                  "붸",
+                  "뺪",
+                  "뾷"
+                ],
+                "missingFromCmap": [
+                  "릫",
+                  "몺",
+                  "뮼",
+                  "벶",
+                  "붸",
+                  "뺪",
+                  "뾷"
+                ]
+              },
+              "ssrTemplateOnly": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "서",
+                  "버",
+                  "전",
+                  "용",
+                  "문",
+                  "자"
+                ],
+                "missingFromCmap": [
+                  "서",
+                  "버",
+                  "전",
+                  "용",
+                  "문",
+                  "자"
+                ]
+              }
+            }
+          },
+          "rawFontFilesOnDisk": [],
+          "scannedFiles": [
+            "assets/LazyPanel-D3dDb2eL.js",
+            "assets/LazyPanel-Ds8EQaOl.css",
+            "assets/index-CK_TZd1A.css",
+            "assets/index-EhXgErVH.js",
+            "index.html"
+          ],
+          "totalCodepoints": 121,
+          "hangulCount": 33,
+          "manifestSyncStage": "generateBundle",
+          "manifestPresentInPostGenerateBundle": true,
+          "rawManifestContainsFontsCss": false,
+          "rawManifestContainsWoff2": false,
+          "manifestPatched": true,
+          "woff2SubsetSummary": [
+            {
+              "file": "assets/Pretendard-Regular-4aa57b95.woff2",
+              "inputBytes": 2725828,
+              "subsetTtfBytes": 31100,
+              "outputBytes": 13016,
+              "coveredCodepoints": 121,
+              "engine": "skera-wasm+wawoff2",
+              "sha256": "4aa57b9506f2280c689568cb2abb91d0bae491b345ef53f524a35079c7e88946"
+            }
+          ],
+          "manifest": {
+            "index.html": {
+              "file": "assets/index-EhXgErVH.js",
+              "name": "index",
+              "src": "index.html",
+              "isEntry": true,
+              "dynamicImports": [
+                "src/LazyPanel.ts"
+              ],
+              "css": [
+                "assets/index-CK_TZd1A.css",
+                "assets/fonts-8714a5a2.css"
+              ],
+              "assets": [
+                "assets/Pretendard-Regular-4aa57b95.woff2"
+              ]
+            },
+            "src/LazyPanel.ts": {
+              "file": "assets/LazyPanel-D3dDb2eL.js",
+              "name": "LazyPanel",
+              "src": "src/LazyPanel.ts",
+              "isDynamicEntry": true,
+              "imports": [
+                "index.html"
+              ],
+              "css": [
+                "assets/LazyPanel-Ds8EQaOl.css"
+              ]
+            }
+          }
+        },
+        "subpath": {
+          "pass": true,
+          "integrity": {
+            "pass": true,
+            "entryCount": 2,
+            "brokenRefs": [],
+            "hasRawFonts": false
+          },
+          "extractionCheck": {
+            "pass": true,
+            "deadCodeLeaked": false,
+            "commentsLeaked": false,
+            "ssrTemplateExtracted": false,
+            "details": {
+              "htmlOnly": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "mainJs": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "lazyJs": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "cssContent": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "extraB2Delta": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "deadCode": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "끅",
+                  "늣",
+                  "댇",
+                  "땟",
+                  "뚸",
+                  "랃",
+                  "뢨"
+                ],
+                "missingFromCmap": [
+                  "끅",
+                  "늣",
+                  "댇",
+                  "땟",
+                  "뚸",
+                  "랃",
+                  "뢨"
+                ]
+              },
+              "comments": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "릫",
+                  "몺",
+                  "뮼",
+                  "벶",
+                  "붸",
+                  "뺪",
+                  "뾷"
+                ],
+                "missingFromCmap": [
+                  "릫",
+                  "몺",
+                  "뮼",
+                  "벶",
+                  "붸",
+                  "뺪",
+                  "뾷"
+                ]
+              },
+              "ssrTemplateOnly": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "서",
+                  "버",
+                  "전",
+                  "용",
+                  "문",
+                  "자"
+                ],
+                "missingFromCmap": [
+                  "서",
+                  "버",
+                  "전",
+                  "용",
+                  "문",
+                  "자"
+                ]
+              }
+            }
+          },
+          "rawFontFilesOnDisk": [],
+          "scannedFiles": [
+            "assets/LazyPanel-DQ_hqbRY.js",
+            "assets/LazyPanel-Ds8EQaOl.css",
+            "assets/index-CK_TZd1A.css",
+            "assets/index-DogkmA-N.js",
+            "index.html"
+          ],
+          "totalCodepoints": 118,
+          "hangulCount": 33,
+          "manifestSyncStage": "generateBundle",
+          "manifestPresentInPostGenerateBundle": true,
+          "rawManifestContainsFontsCss": false,
+          "rawManifestContainsWoff2": false,
+          "manifestPatched": true,
+          "woff2SubsetSummary": [
+            {
+              "file": "assets/Pretendard-Regular-0ba8a0f2.woff2",
+              "inputBytes": 2725828,
+              "subsetTtfBytes": 30440,
+              "outputBytes": 12896,
+              "coveredCodepoints": 118,
+              "engine": "skera-wasm+wawoff2",
+              "sha256": "0ba8a0f264407297909cddd5efd99933fd7a981b31402fce6a9dfb5cf4c049ba"
+            }
+          ],
+          "manifest": {
+            "index.html": {
+              "file": "assets/index-DogkmA-N.js",
+              "name": "index",
+              "src": "index.html",
+              "isEntry": true,
+              "dynamicImports": [
+                "src/LazyPanel.ts"
+              ],
+              "css": [
+                "assets/index-CK_TZd1A.css",
+                "assets/fonts-ef076e34.css"
+              ],
+              "assets": [
+                "assets/Pretendard-Regular-0ba8a0f2.woff2"
+              ]
+            },
+            "src/LazyPanel.ts": {
+              "file": "assets/LazyPanel-DQ_hqbRY.js",
+              "name": "LazyPanel",
+              "src": "src/LazyPanel.ts",
+              "isDynamicEntry": true,
+              "imports": [
+                "index.html"
+              ],
+              "css": [
+                "assets/LazyPanel-Ds8EQaOl.css"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "vite8": {
+      "A": {
+        "root": {
+          "pass": true,
+          "integrity": {
+            "pass": true,
+            "entryCount": 3,
+            "brokenRefs": [],
+            "hasRawFonts": false
+          },
+          "extractionCheck": {
+            "pass": true,
+            "deadCodeLeaked": false,
+            "commentsLeaked": false,
+            "ssrTemplateExtracted": false,
+            "details": {
+              "htmlOnly": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "mainJs": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "lazyJs": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "cssContent": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "extraB2Delta": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "deadCode": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "끅",
+                  "늣",
+                  "댇",
+                  "땟",
+                  "뚸",
+                  "랃",
+                  "뢨"
+                ],
+                "missingFromCmap": [
+                  "끅",
+                  "늣",
+                  "댇",
+                  "땟",
+                  "뚸",
+                  "랃",
+                  "뢨"
+                ]
+              },
+              "comments": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "릫",
+                  "몺",
+                  "뮼",
+                  "벶",
+                  "붸",
+                  "뺪",
+                  "뾷"
+                ],
+                "missingFromCmap": [
+                  "릫",
+                  "몺",
+                  "뮼",
+                  "벶",
+                  "붸",
+                  "뺪",
+                  "뾷"
+                ]
+              },
+              "ssrTemplateOnly": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "서",
+                  "버",
+                  "전",
+                  "용",
+                  "문",
+                  "자"
+                ],
+                "missingFromCmap": [
+                  "서",
+                  "버",
+                  "전",
+                  "용",
+                  "문",
+                  "자"
+                ]
+              }
+            }
+          },
+          "rawFontFilesOnDisk": [],
+          "scannedFiles": [
+            "assets/LazyPanel-CiVGdI-E.js",
+            "assets/LazyPanel-bph66siJ.css",
+            "assets/index-C0MofrWc.css",
+            "assets/index-CKaag0XY.js",
+            "index.html"
+          ],
+          "totalCodepoints": 120,
+          "hangulCount": 33,
+          "manifestSyncStage": "generateBundle",
+          "manifestPresentInPostGenerateBundle": true,
+          "rawManifestContainsFontsCss": null,
+          "rawManifestContainsWoff2": null,
+          "manifestPatched": null,
+          "woff2SubsetSummary": [
+            {
+              "file": "assets/Pretendard-Regular-f8d88535.woff2",
+              "inputBytes": 2725828,
+              "subsetTtfBytes": 31264,
+              "outputBytes": 13180,
+              "coveredCodepoints": 120,
+              "engine": "skera-wasm+wawoff2",
+              "sha256": "f8d8853503324d6aa65ac40d76d1cba7d5c8a24239b101e92a4546a0d6252981"
+            }
+          ],
+          "manifest": {
+            "../../../../../../../../Projects/2wheeh/skera-wasm/.fixtures/fonts/Pretendard-Regular.ttf": {
+              "file": "assets/Pretendard-Regular-f8d88535.woff2",
+              "src": "../../../../../../../../Projects/2wheeh/skera-wasm/.fixtures/fonts/Pretendard-Regular.ttf"
+            },
+            "index.html": {
+              "file": "assets/index-bf180e36.js",
+              "name": "index",
+              "src": "index.html",
+              "isEntry": true,
+              "dynamicImports": [
+                "src/LazyPanel.ts"
+              ],
+              "css": [
+                "assets/index-dfdb055a.css"
+              ],
+              "assets": [
+                "assets/Pretendard-Regular-f8d88535.woff2"
+              ]
+            },
+            "src/LazyPanel.ts": {
+              "file": "assets/LazyPanel-8c073629.js",
+              "name": "LazyPanel",
+              "src": "src/LazyPanel.ts",
+              "isDynamicEntry": true,
+              "imports": [
+                "index.html"
+              ],
+              "css": [
+                "assets/LazyPanel-4e05bd08.css"
+              ],
+              "assets": [
+                "assets/Pretendard-Regular-f8d88535.woff2"
+              ]
+            }
+          }
+        },
+        "subpath": {
+          "pass": true,
+          "integrity": {
+            "pass": true,
+            "entryCount": 3,
+            "brokenRefs": [],
+            "hasRawFonts": false
+          },
+          "extractionCheck": {
+            "pass": true,
+            "deadCodeLeaked": false,
+            "commentsLeaked": false,
+            "ssrTemplateExtracted": false,
+            "details": {
+              "htmlOnly": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "mainJs": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "lazyJs": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "cssContent": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "extraB2Delta": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "deadCode": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "끅",
+                  "늣",
+                  "댇",
+                  "땟",
+                  "뚸",
+                  "랃",
+                  "뢨"
+                ],
+                "missingFromCmap": [
+                  "끅",
+                  "늣",
+                  "댇",
+                  "땟",
+                  "뚸",
+                  "랃",
+                  "뢨"
+                ]
+              },
+              "comments": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "릫",
+                  "몺",
+                  "뮼",
+                  "벶",
+                  "붸",
+                  "뺪",
+                  "뾷"
+                ],
+                "missingFromCmap": [
+                  "릫",
+                  "몺",
+                  "뮼",
+                  "벶",
+                  "붸",
+                  "뺪",
+                  "뾷"
+                ]
+              },
+              "ssrTemplateOnly": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "서",
+                  "버",
+                  "전",
+                  "용",
+                  "문",
+                  "자"
+                ],
+                "missingFromCmap": [
+                  "서",
+                  "버",
+                  "전",
+                  "용",
+                  "문",
+                  "자"
+                ]
+              }
+            }
+          },
+          "rawFontFilesOnDisk": [],
+          "scannedFiles": [
+            "assets/LazyPanel-BrTsivEF.css",
+            "assets/LazyPanel-CJ-NXLiq.js",
+            "assets/index-Bk5GQ8Lc.css",
+            "assets/index-DfNtvyoh.js",
+            "index.html"
+          ],
+          "totalCodepoints": 119,
+          "hangulCount": 33,
+          "manifestSyncStage": "generateBundle",
+          "manifestPresentInPostGenerateBundle": true,
+          "rawManifestContainsFontsCss": null,
+          "rawManifestContainsWoff2": null,
+          "manifestPatched": null,
+          "woff2SubsetSummary": [
+            {
+              "file": "assets/Pretendard-Regular-2b225c6a.woff2",
+              "inputBytes": 2725828,
+              "subsetTtfBytes": 30936,
+              "outputBytes": 13132,
+              "coveredCodepoints": 119,
+              "engine": "skera-wasm+wawoff2",
+              "sha256": "2b225c6abf06d0a7fc9a2415ea5f05a3461a9d29243a9c454fc826d81e6b6f78"
+            }
+          ],
+          "manifest": {
+            "../../../../../../../../Projects/2wheeh/skera-wasm/.fixtures/fonts/Pretendard-Regular.ttf": {
+              "file": "assets/Pretendard-Regular-2b225c6a.woff2",
+              "src": "../../../../../../../../Projects/2wheeh/skera-wasm/.fixtures/fonts/Pretendard-Regular.ttf"
+            },
+            "index.html": {
+              "file": "assets/index-a53d03bd.js",
+              "name": "index",
+              "src": "index.html",
+              "isEntry": true,
+              "dynamicImports": [
+                "src/LazyPanel.ts"
+              ],
+              "css": [
+                "assets/index-a4d2297e.css"
+              ],
+              "assets": [
+                "assets/Pretendard-Regular-2b225c6a.woff2"
+              ]
+            },
+            "src/LazyPanel.ts": {
+              "file": "assets/LazyPanel-8c073629.js",
+              "name": "LazyPanel",
+              "src": "src/LazyPanel.ts",
+              "isDynamicEntry": true,
+              "imports": [
+                "index.html"
+              ],
+              "css": [
+                "assets/LazyPanel-b0700c8f.css"
+              ],
+              "assets": [
+                "assets/Pretendard-Regular-2b225c6a.woff2"
+              ]
+            }
+          }
+        }
+      },
+      "B": {
+        "root": {
+          "pass": true,
+          "integrity": {
+            "pass": true,
+            "entryCount": 2,
+            "brokenRefs": [],
+            "hasRawFonts": false
+          },
+          "extractionCheck": {
+            "pass": true,
+            "deadCodeLeaked": false,
+            "commentsLeaked": false,
+            "ssrTemplateExtracted": false,
+            "details": {
+              "htmlOnly": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "mainJs": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "lazyJs": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "cssContent": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "extraB2Delta": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "deadCode": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "끅",
+                  "늣",
+                  "댇",
+                  "땟",
+                  "뚸",
+                  "랃",
+                  "뢨"
+                ],
+                "missingFromCmap": [
+                  "끅",
+                  "늣",
+                  "댇",
+                  "땟",
+                  "뚸",
+                  "랃",
+                  "뢨"
+                ]
+              },
+              "comments": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "릫",
+                  "몺",
+                  "뮼",
+                  "벶",
+                  "붸",
+                  "뺪",
+                  "뾷"
+                ],
+                "missingFromCmap": [
+                  "릫",
+                  "몺",
+                  "뮼",
+                  "벶",
+                  "붸",
+                  "뺪",
+                  "뾷"
+                ]
+              },
+              "ssrTemplateOnly": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "서",
+                  "버",
+                  "전",
+                  "용",
+                  "문",
+                  "자"
+                ],
+                "missingFromCmap": [
+                  "서",
+                  "버",
+                  "전",
+                  "용",
+                  "문",
+                  "자"
+                ]
+              }
+            }
+          },
+          "rawFontFilesOnDisk": [],
+          "scannedFiles": [
+            "assets/LazyPanel-Clb5g1VE.css",
+            "assets/LazyPanel-Czk64ohM.js",
+            "assets/index-CK_TZd1A.css",
+            "assets/index-Dq3CtFJw.js",
+            "index.html"
+          ],
+          "totalCodepoints": 118,
+          "hangulCount": 33,
+          "manifestSyncStage": "generateBundle",
+          "manifestPresentInPostGenerateBundle": true,
+          "rawManifestContainsFontsCss": false,
+          "rawManifestContainsWoff2": false,
+          "manifestPatched": true,
+          "woff2SubsetSummary": [
+            {
+              "file": "assets/Pretendard-Regular-6bd7bcbe.woff2",
+              "inputBytes": 2725828,
+              "subsetTtfBytes": 30808,
+              "outputBytes": 12940,
+              "coveredCodepoints": 118,
+              "engine": "skera-wasm+wawoff2",
+              "sha256": "6bd7bcbe3479f9624e1aac01eb7e9a7c3d96afb26499bdfaf94db0bd3b68917a"
+            }
+          ],
+          "manifest": {
+            "index.html": {
+              "file": "assets/index-Dq3CtFJw.js",
+              "name": "index",
+              "src": "index.html",
+              "isEntry": true,
+              "dynamicImports": [
+                "src/LazyPanel.ts"
+              ],
+              "css": [
+                "assets/index-CK_TZd1A.css",
+                "assets/fonts-d44f5689.css"
+              ],
+              "assets": [
+                "assets/Pretendard-Regular-6bd7bcbe.woff2"
+              ]
+            },
+            "src/LazyPanel.ts": {
+              "file": "assets/LazyPanel-Czk64ohM.js",
+              "name": "LazyPanel",
+              "src": "src/LazyPanel.ts",
+              "isDynamicEntry": true,
+              "imports": [
+                "index.html"
+              ],
+              "css": [
+                "assets/LazyPanel-Clb5g1VE.css"
+              ]
+            }
+          }
+        },
+        "subpath": {
+          "pass": true,
+          "integrity": {
+            "pass": true,
+            "entryCount": 2,
+            "brokenRefs": [],
+            "hasRawFonts": false
+          },
+          "extractionCheck": {
+            "pass": true,
+            "deadCodeLeaked": false,
+            "commentsLeaked": false,
+            "ssrTemplateExtracted": false,
+            "details": {
+              "htmlOnly": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "mainJs": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "lazyJs": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "cssContent": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "extraB2Delta": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "deadCode": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "끅",
+                  "늣",
+                  "댇",
+                  "땟",
+                  "뚸",
+                  "랃",
+                  "뢨"
+                ],
+                "missingFromCmap": [
+                  "끅",
+                  "늣",
+                  "댇",
+                  "땟",
+                  "뚸",
+                  "랃",
+                  "뢨"
+                ]
+              },
+              "comments": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "릫",
+                  "몺",
+                  "뮼",
+                  "벶",
+                  "붸",
+                  "뺪",
+                  "뾷"
+                ],
+                "missingFromCmap": [
+                  "릫",
+                  "몺",
+                  "뮼",
+                  "벶",
+                  "붸",
+                  "뺪",
+                  "뾷"
+                ]
+              },
+              "ssrTemplateOnly": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "서",
+                  "버",
+                  "전",
+                  "용",
+                  "문",
+                  "자"
+                ],
+                "missingFromCmap": [
+                  "서",
+                  "버",
+                  "전",
+                  "용",
+                  "문",
+                  "자"
+                ]
+              }
+            }
+          },
+          "rawFontFilesOnDisk": [],
+          "scannedFiles": [
+            "assets/LazyPanel-C5uxRYbD.js",
+            "assets/LazyPanel-Clb5g1VE.css",
+            "assets/index-CJNzt4EQ.js",
+            "assets/index-CK_TZd1A.css",
+            "index.html"
+          ],
+          "totalCodepoints": 119,
+          "hangulCount": 33,
+          "manifestSyncStage": "generateBundle",
+          "manifestPresentInPostGenerateBundle": true,
+          "rawManifestContainsFontsCss": false,
+          "rawManifestContainsWoff2": false,
+          "manifestPatched": true,
+          "woff2SubsetSummary": [
+            {
+              "file": "assets/Pretendard-Regular-bbd26f84.woff2",
+              "inputBytes": 2725828,
+              "subsetTtfBytes": 30956,
+              "outputBytes": 12968,
+              "coveredCodepoints": 119,
+              "engine": "skera-wasm+wawoff2",
+              "sha256": "bbd26f84a1df152d2756b595decf8b3a9d68a138aaec979eb5297fb5253557be"
+            }
+          ],
+          "manifest": {
+            "index.html": {
+              "file": "assets/index-CJNzt4EQ.js",
+              "name": "index",
+              "src": "index.html",
+              "isEntry": true,
+              "dynamicImports": [
+                "src/LazyPanel.ts"
+              ],
+              "css": [
+                "assets/index-CK_TZd1A.css",
+                "assets/fonts-972b1807.css"
+              ],
+              "assets": [
+                "assets/Pretendard-Regular-bbd26f84.woff2"
+              ]
+            },
+            "src/LazyPanel.ts": {
+              "file": "assets/LazyPanel-C5uxRYbD.js",
+              "name": "LazyPanel",
+              "src": "src/LazyPanel.ts",
+              "isDynamicEntry": true,
+              "imports": [
+                "index.html"
+              ],
+              "css": [
+                "assets/LazyPanel-Clb5g1VE.css"
+              ]
+            }
+          }
+        }
+      }
+    }
+  },
+  "suite2CacheBustAndBlastRadius": {
+    "vite7": {
+      "A": {
+        "pass": false,
+        "woff2Changed": true,
+        "deltaOk": true,
+        "b1Woff2": {
+          "file": "assets/Pretendard-Regular-f33437a3.woff2",
+          "sha256": "f33437a32471f65449ddd44cff8567bb66223e1ca4dca9465c9a5ce7b8f8ae2e",
+          "bytes": 13040,
+          "covered": 118
+        },
+        "b2Woff2": {
+          "file": "assets/Pretendard-Regular-1b6874d0.woff2",
+          "sha256": "1b6874d04fde6302e04a95a6d9306de89c184af437190166cfb29bf512ef2762",
+          "bytes": 13172,
+          "covered": 120
+        },
+        "staleInB2": [],
+        "immutableReusedHashedAssets": [
+          "assets/LazyPanel-3fa54c1b.js"
+        ],
+        "approachBZeroExistingMutation": true,
+        "blastRadius": {
+          "b1FileCount": 7,
+          "b2FileCount": 7,
+          "changedTotalFiles": 7,
+          "removedFiles": [
+            "assets/LazyPanel-6589842b.css",
+            "assets/Pretendard-Regular-f33437a3.woff2",
+            "assets/index-3a8988c6.css",
+            "assets/index-9cf9236d.js"
+          ],
+          "addedFiles": [
+            "assets/LazyPanel-7556272f.css",
+            "assets/Pretendard-Regular-1b6874d0.woff2",
+            "assets/index-0daed7d7.js",
+            "assets/index-c9d746cb.css"
+          ],
+          "modifiedInPlaceFiles": [
+            ".vite/manifest.json",
+            "assets/LazyPanel-3fa54c1b.js",
+            "index.html"
+          ],
+          "changedHashedAssetsCount": 5,
+          "changedWoff2Count": 1,
+          "changedCssCount": 2,
+          "changedJsCount": 2,
+          "changedExistingCssCount": 2,
+          "changedExistingJsCount": 2,
+          "changedAssetsByType": {
+            "woff2": [
+              "assets/Pretendard-Regular-1b6874d0.woff2"
+            ],
+            "css": [
+              "assets/LazyPanel-7556272f.css",
+              "assets/index-c9d746cb.css"
+            ],
+            "js": [
+              "assets/index-0daed7d7.js",
+              "assets/LazyPanel-3fa54c1b.js"
+            ],
+            "other": []
+          }
+        }
+      },
+      "B": {
+        "pass": true,
+        "woff2Changed": true,
+        "deltaOk": true,
+        "b1Woff2": {
+          "file": "assets/Pretendard-Regular-276e843a.woff2",
+          "sha256": "276e843aed70c4fad583744a365195845e37c5122dbbd2b0ed8a9a1cb7835af6",
+          "bytes": 12836,
+          "covered": 119
+        },
+        "b2Woff2": {
+          "file": "assets/Pretendard-Regular-4aa57b95.woff2",
+          "sha256": "4aa57b9506f2280c689568cb2abb91d0bae491b345ef53f524a35079c7e88946",
+          "bytes": 13016,
+          "covered": 121
+        },
+        "staleInB2": [],
+        "immutableReusedHashedAssets": [],
+        "approachBZeroExistingMutation": true,
+        "blastRadius": {
+          "b1FileCount": 8,
+          "b2FileCount": 8,
+          "changedTotalFiles": 4,
+          "removedFiles": [
+            "assets/Pretendard-Regular-276e843a.woff2",
+            "assets/fonts-e73e5055.css"
+          ],
+          "addedFiles": [
+            "assets/Pretendard-Regular-4aa57b95.woff2",
+            "assets/fonts-8714a5a2.css"
+          ],
+          "modifiedInPlaceFiles": [
+            ".vite/manifest.json",
+            "index.html"
+          ],
+          "changedHashedAssetsCount": 2,
+          "changedWoff2Count": 1,
+          "changedCssCount": 1,
+          "changedJsCount": 0,
+          "changedExistingCssCount": 0,
+          "changedExistingJsCount": 0,
+          "changedAssetsByType": {
+            "woff2": [
+              "assets/Pretendard-Regular-4aa57b95.woff2"
+            ],
+            "css": [
+              "assets/fonts-8714a5a2.css"
+            ],
+            "js": [],
+            "other": []
+          }
+        }
+      }
+    },
+    "vite8": {
+      "A": {
+        "pass": false,
+        "woff2Changed": true,
+        "deltaOk": true,
+        "b1Woff2": {
+          "file": "assets/Pretendard-Regular-7d498b0c.woff2",
+          "sha256": "7d498b0c1b78bfcd8f4d5495f375c0f7035ccc07cdbfd72c899c26f3bc579122",
+          "bytes": 13072,
+          "covered": 118
+        },
+        "b2Woff2": {
+          "file": "assets/Pretendard-Regular-f8d88535.woff2",
+          "sha256": "f8d8853503324d6aa65ac40d76d1cba7d5c8a24239b101e92a4546a0d6252981",
+          "bytes": 13180,
+          "covered": 120
+        },
+        "staleInB2": [],
+        "immutableReusedHashedAssets": [
+          "assets/LazyPanel-8c073629.js"
+        ],
+        "approachBZeroExistingMutation": true,
+        "blastRadius": {
+          "b1FileCount": 7,
+          "b2FileCount": 7,
+          "changedTotalFiles": 7,
+          "removedFiles": [
+            "assets/LazyPanel-43bf4251.css",
+            "assets/Pretendard-Regular-7d498b0c.woff2",
+            "assets/index-10807f6a.css",
+            "assets/index-f5affc64.js"
+          ],
+          "addedFiles": [
+            "assets/LazyPanel-4e05bd08.css",
+            "assets/Pretendard-Regular-f8d88535.woff2",
+            "assets/index-bf180e36.js",
+            "assets/index-dfdb055a.css"
+          ],
+          "modifiedInPlaceFiles": [
+            ".vite/manifest.json",
+            "assets/LazyPanel-8c073629.js",
+            "index.html"
+          ],
+          "changedHashedAssetsCount": 5,
+          "changedWoff2Count": 1,
+          "changedCssCount": 2,
+          "changedJsCount": 2,
+          "changedExistingCssCount": 2,
+          "changedExistingJsCount": 2,
+          "changedAssetsByType": {
+            "woff2": [
+              "assets/Pretendard-Regular-f8d88535.woff2"
+            ],
+            "css": [
+              "assets/LazyPanel-4e05bd08.css",
+              "assets/index-dfdb055a.css"
+            ],
+            "js": [
+              "assets/index-bf180e36.js",
+              "assets/LazyPanel-8c073629.js"
+            ],
+            "other": []
+          }
+        }
+      },
+      "B": {
+        "pass": true,
+        "woff2Changed": true,
+        "deltaOk": true,
+        "b1Woff2": {
+          "file": "assets/Pretendard-Regular-09096477.woff2",
+          "sha256": "09096477e46b735f7e5855be9c19f14fa29b33809b0fb9631ec1c0f67422bea6",
+          "bytes": 12756,
+          "covered": 116
+        },
+        "b2Woff2": {
+          "file": "assets/Pretendard-Regular-6bd7bcbe.woff2",
+          "sha256": "6bd7bcbe3479f9624e1aac01eb7e9a7c3d96afb26499bdfaf94db0bd3b68917a",
+          "bytes": 12940,
+          "covered": 118
+        },
+        "staleInB2": [],
+        "immutableReusedHashedAssets": [],
+        "approachBZeroExistingMutation": true,
+        "blastRadius": {
+          "b1FileCount": 8,
+          "b2FileCount": 8,
+          "changedTotalFiles": 4,
+          "removedFiles": [
+            "assets/Pretendard-Regular-09096477.woff2",
+            "assets/fonts-d2bc08b2.css"
+          ],
+          "addedFiles": [
+            "assets/Pretendard-Regular-6bd7bcbe.woff2",
+            "assets/fonts-d44f5689.css"
+          ],
+          "modifiedInPlaceFiles": [
+            ".vite/manifest.json",
+            "index.html"
+          ],
+          "changedHashedAssetsCount": 2,
+          "changedWoff2Count": 1,
+          "changedCssCount": 1,
+          "changedJsCount": 0,
+          "changedExistingCssCount": 0,
+          "changedExistingJsCount": 0,
+          "changedAssetsByType": {
+            "woff2": [
+              "assets/Pretendard-Regular-6bd7bcbe.woff2"
+            ],
+            "css": [
+              "assets/fonts-d44f5689.css"
+            ],
+            "js": [],
+            "other": []
+          }
+        }
+      }
+    }
+  },
+  "suite3ChromeCircularAndLazy": {
+    "vite7": {
+      "A": {
+        "root": {
+          "pass": true,
+          "circularGraph": {
+            "jsFiles": [
+              "assets/LazyPanel-3fa54c1b.js",
+              "assets/index-0daed7d7.js"
+            ],
+            "edges": {
+              "assets/LazyPanel-3fa54c1b.js": [
+                "assets/index-0daed7d7.js"
+              ],
+              "assets/index-0daed7d7.js": [
+                "assets/LazyPanel-3fa54c1b.js"
+              ]
+            },
+            "mutualPairs": [
+              [
+                "assets/LazyPanel-3fa54c1b.js",
+                "assets/index-0daed7d7.js"
+              ]
+            ],
+            "hasMutualCycle": true
+          },
+          "approachACycleDetected": true,
+          "chrome": {
+            "pass": true,
+            "fontsLoadedOk": true,
+            "lazyCssOk": true,
+            "circularOk": true,
+            "probe": {
+              "circularCount": 2,
+              "mainBadge": "[순환-1] 메인",
+              "mainText": "안녕하세요반갑습니다 [순환-1] 메인",
+              "mainFontFamily": "SpikePretendard, sans-serif",
+              "extraText": "가나다똠똡",
+              "lazyMounted": true,
+              "lazyText": "지연패널로드완료 [순환-2] 지연",
+              "lazyRegistryLen": "2",
+              "lazyBg": "rgb(240, 249, 255)",
+              "lazyBorderTopColor": "rgb(14, 165, 233)",
+              "lazyAfterContent": "\"끝\"",
+              "mainLoadedCount": 1,
+              "mainLoadedStatuses": [
+                {
+                  "family": "SpikePretendard",
+                  "status": "loaded"
+                }
+              ],
+              "lazyLoadedCount": 1,
+              "lazyLoadedStatuses": [
+                {
+                  "family": "SpikePretendardLazy",
+                  "status": "loaded"
+                }
+              ],
+              "allFonts": [
+                {
+                  "family": "SpikePretendard",
+                  "status": "loaded"
+                },
+                {
+                  "family": "SpikePretendardLazy",
+                  "status": "loaded"
+                }
+              ]
+            },
+            "consoleErrors": [],
+            "pageErrors": [],
+            "badResponses": [],
+            "otsErrors": [],
+            "requestFailed": [],
+            "cdnRequestsCount": 0,
+            "cdnFontRequests": [],
+            "cdnCssRequests": []
+          },
+          "manifestStage": "generateBundle",
+          "approachASccs": [
+            [
+              "assets/LazyPanel-BN5blJUf.css"
+            ],
+            [
+              "assets/LazyPanel-Cf7vxhVz.js",
+              "assets/index-lg0y0rz4.js"
+            ],
+            [
+              "assets/index-DTKEMRJu.css"
+            ]
+          ],
+          "approachARenameLog": [
+            {
+              "oldKey": "assets/LazyPanel-BN5blJUf.css",
+              "newKey": "assets/LazyPanel-7556272f.css",
+              "kind": "css",
+              "contentHash": "7556272f"
+            },
+            {
+              "oldKey": "assets/LazyPanel-Cf7vxhVz.js",
+              "newKey": "assets/LazyPanel-3fa54c1b.js",
+              "kind": "js",
+              "contentHash": "3fa54c1b"
+            },
+            {
+              "oldKey": "assets/index-DTKEMRJu.css",
+              "newKey": "assets/index-c9d746cb.css",
+              "kind": "css",
+              "contentHash": "c9d746cb"
+            },
+            {
+              "oldKey": "assets/index-lg0y0rz4.js",
+              "newKey": "assets/index-0daed7d7.js",
+              "kind": "js",
+              "contentHash": "0daed7d7"
+            }
+          ]
+        },
+        "subpath": {
+          "pass": true,
+          "circularGraph": {
+            "jsFiles": [
+              "assets/LazyPanel-3fa54c1b.js",
+              "assets/index-56035bbc.js"
+            ],
+            "edges": {
+              "assets/LazyPanel-3fa54c1b.js": [
+                "assets/index-56035bbc.js"
+              ],
+              "assets/index-56035bbc.js": [
+                "assets/LazyPanel-3fa54c1b.js"
+              ]
+            },
+            "mutualPairs": [
+              [
+                "assets/LazyPanel-3fa54c1b.js",
+                "assets/index-56035bbc.js"
+              ]
+            ],
+            "hasMutualCycle": true
+          },
+          "approachACycleDetected": true,
+          "chrome": {
+            "pass": true,
+            "fontsLoadedOk": true,
+            "lazyCssOk": true,
+            "circularOk": true,
+            "probe": {
+              "circularCount": 2,
+              "mainBadge": "[순환-1] 메인",
+              "mainText": "안녕하세요반갑습니다 [순환-1] 메인",
+              "mainFontFamily": "SpikePretendard, sans-serif",
+              "extraText": "가나다똠똡",
+              "lazyMounted": true,
+              "lazyText": "지연패널로드완료 [순환-2] 지연",
+              "lazyRegistryLen": "2",
+              "lazyBg": "rgb(240, 249, 255)",
+              "lazyBorderTopColor": "rgb(14, 165, 233)",
+              "lazyAfterContent": "\"끝\"",
+              "mainLoadedCount": 1,
+              "mainLoadedStatuses": [
+                {
+                  "family": "SpikePretendard",
+                  "status": "loaded"
+                }
+              ],
+              "lazyLoadedCount": 1,
+              "lazyLoadedStatuses": [
+                {
+                  "family": "SpikePretendardLazy",
+                  "status": "loaded"
+                }
+              ],
+              "allFonts": [
+                {
+                  "family": "SpikePretendard",
+                  "status": "loaded"
+                },
+                {
+                  "family": "SpikePretendardLazy",
+                  "status": "loaded"
+                }
+              ]
+            },
+            "consoleErrors": [],
+            "pageErrors": [],
+            "badResponses": [],
+            "otsErrors": [],
+            "requestFailed": [],
+            "cdnRequestsCount": 0,
+            "cdnFontRequests": [],
+            "cdnCssRequests": []
+          },
+          "manifestStage": "generateBundle"
+        }
+      },
+      "B": {
+        "root": {
+          "pass": true,
+          "circularGraph": {
+            "jsFiles": [
+              "assets/LazyPanel-D3dDb2eL.js",
+              "assets/index-EhXgErVH.js"
+            ],
+            "edges": {
+              "assets/LazyPanel-D3dDb2eL.js": [
+                "assets/index-EhXgErVH.js"
+              ],
+              "assets/index-EhXgErVH.js": [
+                "assets/LazyPanel-D3dDb2eL.js"
+              ]
+            },
+            "mutualPairs": [
+              [
+                "assets/LazyPanel-D3dDb2eL.js",
+                "assets/index-EhXgErVH.js"
+              ]
+            ],
+            "hasMutualCycle": true
+          },
+          "approachACycleDetected": null,
+          "chrome": {
+            "pass": true,
+            "fontsLoadedOk": true,
+            "lazyCssOk": true,
+            "circularOk": true,
+            "probe": {
+              "circularCount": 2,
+              "mainBadge": "[순환-1] 메인",
+              "mainText": "안녕하세요반갑습니다 [순환-1] 메인",
+              "mainFontFamily": "SpikePretendard, sans-serif",
+              "extraText": "가나다똠똡",
+              "lazyMounted": true,
+              "lazyText": "지연패널로드완료 [순환-2] 지연",
+              "lazyRegistryLen": "2",
+              "lazyBg": "rgb(240, 249, 255)",
+              "lazyBorderTopColor": "rgb(14, 165, 233)",
+              "lazyAfterContent": "\"끝\"",
+              "mainLoadedCount": 1,
+              "mainLoadedStatuses": [
+                {
+                  "family": "SpikePretendard",
+                  "status": "loaded"
+                }
+              ],
+              "lazyLoadedCount": 1,
+              "lazyLoadedStatuses": [
+                {
+                  "family": "SpikePretendardLazy",
+                  "status": "loaded"
+                }
+              ],
+              "allFonts": [
+                {
+                  "family": "SpikePretendard",
+                  "status": "loaded"
+                },
+                {
+                  "family": "SpikePretendardLazy",
+                  "status": "loaded"
+                }
+              ]
+            },
+            "consoleErrors": [],
+            "pageErrors": [],
+            "badResponses": [],
+            "otsErrors": [],
+            "requestFailed": [],
+            "cdnRequestsCount": 0,
+            "cdnFontRequests": [],
+            "cdnCssRequests": []
+          },
+          "manifestStage": "generateBundle"
+        },
+        "subpath": {
+          "pass": true,
+          "circularGraph": {
+            "jsFiles": [
+              "assets/LazyPanel-DQ_hqbRY.js",
+              "assets/index-DogkmA-N.js"
+            ],
+            "edges": {
+              "assets/LazyPanel-DQ_hqbRY.js": [
+                "assets/index-DogkmA-N.js"
+              ],
+              "assets/index-DogkmA-N.js": [
+                "assets/LazyPanel-DQ_hqbRY.js"
+              ]
+            },
+            "mutualPairs": [
+              [
+                "assets/LazyPanel-DQ_hqbRY.js",
+                "assets/index-DogkmA-N.js"
+              ]
+            ],
+            "hasMutualCycle": true
+          },
+          "approachACycleDetected": null,
+          "chrome": {
+            "pass": true,
+            "fontsLoadedOk": true,
+            "lazyCssOk": true,
+            "circularOk": true,
+            "probe": {
+              "circularCount": 2,
+              "mainBadge": "[순환-1] 메인",
+              "mainText": "안녕하세요반갑습니다 [순환-1] 메인",
+              "mainFontFamily": "SpikePretendard, sans-serif",
+              "extraText": "가나다똠똡",
+              "lazyMounted": true,
+              "lazyText": "지연패널로드완료 [순환-2] 지연",
+              "lazyRegistryLen": "2",
+              "lazyBg": "rgb(240, 249, 255)",
+              "lazyBorderTopColor": "rgb(14, 165, 233)",
+              "lazyAfterContent": "\"끝\"",
+              "mainLoadedCount": 1,
+              "mainLoadedStatuses": [
+                {
+                  "family": "SpikePretendard",
+                  "status": "loaded"
+                }
+              ],
+              "lazyLoadedCount": 1,
+              "lazyLoadedStatuses": [
+                {
+                  "family": "SpikePretendardLazy",
+                  "status": "loaded"
+                }
+              ],
+              "allFonts": [
+                {
+                  "family": "SpikePretendard",
+                  "status": "loaded"
+                },
+                {
+                  "family": "SpikePretendardLazy",
+                  "status": "loaded"
+                }
+              ]
+            },
+            "consoleErrors": [],
+            "pageErrors": [],
+            "badResponses": [],
+            "otsErrors": [],
+            "requestFailed": [],
+            "cdnRequestsCount": 0,
+            "cdnFontRequests": [],
+            "cdnCssRequests": []
+          },
+          "manifestStage": "generateBundle"
+        }
+      }
+    },
+    "vite8": {
+      "A": {
+        "root": {
+          "pass": true,
+          "circularGraph": {
+            "jsFiles": [
+              "assets/LazyPanel-8c073629.js",
+              "assets/index-bf180e36.js"
+            ],
+            "edges": {
+              "assets/LazyPanel-8c073629.js": [
+                "assets/index-bf180e36.js"
+              ],
+              "assets/index-bf180e36.js": [
+                "assets/LazyPanel-8c073629.js"
+              ]
+            },
+            "mutualPairs": [
+              [
+                "assets/LazyPanel-8c073629.js",
+                "assets/index-bf180e36.js"
+              ]
+            ],
+            "hasMutualCycle": true
+          },
+          "approachACycleDetected": true,
+          "chrome": {
+            "pass": true,
+            "fontsLoadedOk": true,
+            "lazyCssOk": true,
+            "circularOk": true,
+            "probe": {
+              "circularCount": 2,
+              "mainBadge": "[순환-1] 메인",
+              "mainText": "안녕하세요반갑습니다 [순환-1] 메인",
+              "mainFontFamily": "SpikePretendard, sans-serif",
+              "extraText": "가나다똠똡",
+              "lazyMounted": true,
+              "lazyText": "지연패널로드완료 [순환-2] 지연",
+              "lazyRegistryLen": "2",
+              "lazyBg": "rgb(240, 249, 255)",
+              "lazyBorderTopColor": "rgb(14, 165, 233)",
+              "lazyAfterContent": "\"끝\"",
+              "mainLoadedCount": 1,
+              "mainLoadedStatuses": [
+                {
+                  "family": "SpikePretendard",
+                  "status": "loaded"
+                }
+              ],
+              "lazyLoadedCount": 1,
+              "lazyLoadedStatuses": [
+                {
+                  "family": "SpikePretendardLazy",
+                  "status": "loaded"
+                }
+              ],
+              "allFonts": [
+                {
+                  "family": "SpikePretendard",
+                  "status": "loaded"
+                },
+                {
+                  "family": "SpikePretendardLazy",
+                  "status": "loaded"
+                }
+              ]
+            },
+            "consoleErrors": [],
+            "pageErrors": [],
+            "badResponses": [],
+            "otsErrors": [],
+            "requestFailed": [],
+            "cdnRequestsCount": 0,
+            "cdnFontRequests": [],
+            "cdnCssRequests": []
+          },
+          "manifestStage": "generateBundle",
+          "approachASccs": [
+            [
+              "assets/LazyPanel-bph66siJ.css"
+            ],
+            [
+              "assets/LazyPanel-CiVGdI-E.js",
+              "assets/index-CKaag0XY.js"
+            ],
+            [
+              "assets/index-C0MofrWc.css"
+            ]
+          ],
+          "approachARenameLog": [
+            {
+              "oldKey": "assets/LazyPanel-CiVGdI-E.js",
+              "newKey": "assets/LazyPanel-8c073629.js",
+              "kind": "js",
+              "contentHash": "8c073629"
+            },
+            {
+              "oldKey": "assets/LazyPanel-bph66siJ.css",
+              "newKey": "assets/LazyPanel-4e05bd08.css",
+              "kind": "css",
+              "contentHash": "4e05bd08"
+            },
+            {
+              "oldKey": "assets/index-C0MofrWc.css",
+              "newKey": "assets/index-dfdb055a.css",
+              "kind": "css",
+              "contentHash": "dfdb055a"
+            },
+            {
+              "oldKey": "assets/index-CKaag0XY.js",
+              "newKey": "assets/index-bf180e36.js",
+              "kind": "js",
+              "contentHash": "bf180e36"
+            }
+          ]
+        },
+        "subpath": {
+          "pass": true,
+          "circularGraph": {
+            "jsFiles": [
+              "assets/LazyPanel-8c073629.js",
+              "assets/index-a53d03bd.js"
+            ],
+            "edges": {
+              "assets/LazyPanel-8c073629.js": [
+                "assets/index-a53d03bd.js"
+              ],
+              "assets/index-a53d03bd.js": [
+                "assets/LazyPanel-8c073629.js"
+              ]
+            },
+            "mutualPairs": [
+              [
+                "assets/LazyPanel-8c073629.js",
+                "assets/index-a53d03bd.js"
+              ]
+            ],
+            "hasMutualCycle": true
+          },
+          "approachACycleDetected": true,
+          "chrome": {
+            "pass": true,
+            "fontsLoadedOk": true,
+            "lazyCssOk": true,
+            "circularOk": true,
+            "probe": {
+              "circularCount": 2,
+              "mainBadge": "[순환-1] 메인",
+              "mainText": "안녕하세요반갑습니다 [순환-1] 메인",
+              "mainFontFamily": "SpikePretendard, sans-serif",
+              "extraText": "가나다똠똡",
+              "lazyMounted": true,
+              "lazyText": "지연패널로드완료 [순환-2] 지연",
+              "lazyRegistryLen": "2",
+              "lazyBg": "rgb(240, 249, 255)",
+              "lazyBorderTopColor": "rgb(14, 165, 233)",
+              "lazyAfterContent": "\"끝\"",
+              "mainLoadedCount": 1,
+              "mainLoadedStatuses": [
+                {
+                  "family": "SpikePretendard",
+                  "status": "loaded"
+                }
+              ],
+              "lazyLoadedCount": 1,
+              "lazyLoadedStatuses": [
+                {
+                  "family": "SpikePretendardLazy",
+                  "status": "loaded"
+                }
+              ],
+              "allFonts": [
+                {
+                  "family": "SpikePretendard",
+                  "status": "loaded"
+                },
+                {
+                  "family": "SpikePretendardLazy",
+                  "status": "loaded"
+                }
+              ]
+            },
+            "consoleErrors": [],
+            "pageErrors": [],
+            "badResponses": [],
+            "otsErrors": [],
+            "requestFailed": [],
+            "cdnRequestsCount": 0,
+            "cdnFontRequests": [],
+            "cdnCssRequests": []
+          },
+          "manifestStage": "generateBundle"
+        }
+      },
+      "B": {
+        "root": {
+          "pass": true,
+          "circularGraph": {
+            "jsFiles": [
+              "assets/LazyPanel-Czk64ohM.js",
+              "assets/index-Dq3CtFJw.js"
+            ],
+            "edges": {
+              "assets/LazyPanel-Czk64ohM.js": [
+                "assets/index-Dq3CtFJw.js"
+              ],
+              "assets/index-Dq3CtFJw.js": [
+                "assets/LazyPanel-Czk64ohM.js"
+              ]
+            },
+            "mutualPairs": [
+              [
+                "assets/LazyPanel-Czk64ohM.js",
+                "assets/index-Dq3CtFJw.js"
+              ]
+            ],
+            "hasMutualCycle": true
+          },
+          "approachACycleDetected": null,
+          "chrome": {
+            "pass": true,
+            "fontsLoadedOk": true,
+            "lazyCssOk": true,
+            "circularOk": true,
+            "probe": {
+              "circularCount": 2,
+              "mainBadge": "[순환-1] 메인",
+              "mainText": "안녕하세요반갑습니다 [순환-1] 메인",
+              "mainFontFamily": "SpikePretendard, sans-serif",
+              "extraText": "가나다똠똡",
+              "lazyMounted": true,
+              "lazyText": "지연패널로드완료 [순환-2] 지연",
+              "lazyRegistryLen": "2",
+              "lazyBg": "rgb(240, 249, 255)",
+              "lazyBorderTopColor": "rgb(14, 165, 233)",
+              "lazyAfterContent": "\"끝\"",
+              "mainLoadedCount": 1,
+              "mainLoadedStatuses": [
+                {
+                  "family": "SpikePretendard",
+                  "status": "loaded"
+                }
+              ],
+              "lazyLoadedCount": 1,
+              "lazyLoadedStatuses": [
+                {
+                  "family": "SpikePretendardLazy",
+                  "status": "loaded"
+                }
+              ],
+              "allFonts": [
+                {
+                  "family": "SpikePretendard",
+                  "status": "loaded"
+                },
+                {
+                  "family": "SpikePretendardLazy",
+                  "status": "loaded"
+                }
+              ]
+            },
+            "consoleErrors": [],
+            "pageErrors": [],
+            "badResponses": [],
+            "otsErrors": [],
+            "requestFailed": [],
+            "cdnRequestsCount": 0,
+            "cdnFontRequests": [],
+            "cdnCssRequests": []
+          },
+          "manifestStage": "generateBundle"
+        },
+        "subpath": {
+          "pass": true,
+          "circularGraph": {
+            "jsFiles": [
+              "assets/LazyPanel-C5uxRYbD.js",
+              "assets/index-CJNzt4EQ.js"
+            ],
+            "edges": {
+              "assets/LazyPanel-C5uxRYbD.js": [
+                "assets/index-CJNzt4EQ.js"
+              ],
+              "assets/index-CJNzt4EQ.js": [
+                "assets/LazyPanel-C5uxRYbD.js"
+              ]
+            },
+            "mutualPairs": [
+              [
+                "assets/LazyPanel-C5uxRYbD.js",
+                "assets/index-CJNzt4EQ.js"
+              ]
+            ],
+            "hasMutualCycle": true
+          },
+          "approachACycleDetected": null,
+          "chrome": {
+            "pass": true,
+            "fontsLoadedOk": true,
+            "lazyCssOk": true,
+            "circularOk": true,
+            "probe": {
+              "circularCount": 2,
+              "mainBadge": "[순환-1] 메인",
+              "mainText": "안녕하세요반갑습니다 [순환-1] 메인",
+              "mainFontFamily": "SpikePretendard, sans-serif",
+              "extraText": "가나다똠똡",
+              "lazyMounted": true,
+              "lazyText": "지연패널로드완료 [순환-2] 지연",
+              "lazyRegistryLen": "2",
+              "lazyBg": "rgb(240, 249, 255)",
+              "lazyBorderTopColor": "rgb(14, 165, 233)",
+              "lazyAfterContent": "\"끝\"",
+              "mainLoadedCount": 1,
+              "mainLoadedStatuses": [
+                {
+                  "family": "SpikePretendard",
+                  "status": "loaded"
+                }
+              ],
+              "lazyLoadedCount": 1,
+              "lazyLoadedStatuses": [
+                {
+                  "family": "SpikePretendardLazy",
+                  "status": "loaded"
+                }
+              ],
+              "allFonts": [
+                {
+                  "family": "SpikePretendard",
+                  "status": "loaded"
+                },
+                {
+                  "family": "SpikePretendardLazy",
+                  "status": "loaded"
+                }
+              ]
+            },
+            "consoleErrors": [],
+            "pageErrors": [],
+            "badResponses": [],
+            "otsErrors": [],
+            "requestFailed": [],
+            "cdnRequestsCount": 0,
+            "cdnFontRequests": [],
+            "cdnCssRequests": []
+          },
+          "manifestStage": "generateBundle"
+        }
+      }
+    }
+  },
+  "suite4RenderBuiltUrlAndSsr": {
+    "spaRenderBuiltUrl": {
+      "vite7": {
+        "A": {
+          "pass": true,
+          "integrity": {
+            "pass": true,
+            "entryCount": 3,
+            "brokenRefs": [],
+            "hasRawFonts": false
+          },
+          "allCssUrlsUseCdn": true,
+          "cssUrls": [
+            {
+              "cssFile": "assets/LazyPanel-71ea9275.css",
+              "url": "https://cdn.example.com/static/assets/Pretendard-Regular-6c02085f.woff2"
+            },
+            {
+              "cssFile": "assets/index-fd26eb83.css",
+              "url": "https://cdn.example.com/static/assets/Pretendard-Regular-6c02085f.woff2"
+            }
+          ],
+          "allHtmlRefsUseCdn": true,
+          "htmlRefs": [
+            "https://cdn.example.com/static/assets/index-4035b608.js",
+            "https://cdn.example.com/static/assets/index-fd26eb83.css"
+          ],
+          "manifestContainsCdnPrefix": false,
+          "chrome": {
+            "pass": true,
+            "fontsLoadedOk": true,
+            "lazyCssOk": true,
+            "circularOk": true,
+            "probe": {
+              "circularCount": 2,
+              "mainBadge": "[순환-1] 메인",
+              "mainText": "안녕하세요반갑습니다 [순환-1] 메인",
+              "mainFontFamily": "SpikePretendard, sans-serif",
+              "extraText": "가나다똠똡",
+              "lazyMounted": true,
+              "lazyText": "지연패널로드완료 [순환-2] 지연",
+              "lazyRegistryLen": "2",
+              "lazyBg": "rgb(240, 249, 255)",
+              "lazyBorderTopColor": "rgb(14, 165, 233)",
+              "lazyAfterContent": "\"끝\"",
+              "mainLoadedCount": 1,
+              "mainLoadedStatuses": [
+                {
+                  "family": "SpikePretendard",
+                  "status": "loaded"
+                }
+              ],
+              "lazyLoadedCount": 1,
+              "lazyLoadedStatuses": [
+                {
+                  "family": "SpikePretendardLazy",
+                  "status": "loaded"
+                }
+              ],
+              "allFonts": [
+                {
+                  "family": "SpikePretendard",
+                  "status": "loaded"
+                },
+                {
+                  "family": "SpikePretendardLazy",
+                  "status": "loaded"
+                }
+              ]
+            },
+            "consoleErrors": [],
+            "pageErrors": [],
+            "badResponses": [],
+            "otsErrors": [],
+            "requestFailed": [],
+            "cdnRequestsCount": 5,
+            "cdnFontRequests": [
+              "assets/Pretendard-Regular-6c02085f.woff2"
+            ],
+            "cdnCssRequests": [
+              "assets/index-fd26eb83.css",
+              "assets/LazyPanel-71ea9275.css"
+            ]
+          }
+        },
+        "B": {
+          "pass": true,
+          "integrity": {
+            "pass": true,
+            "entryCount": 2,
+            "brokenRefs": [],
+            "hasRawFonts": false
+          },
+          "allCssUrlsUseCdn": true,
+          "cssUrls": [
+            {
+              "cssFile": "assets/fonts-627f5e64.css",
+              "url": "https://cdn.example.com/static/assets/Pretendard-Regular-f0192292.woff2"
+            },
+            {
+              "cssFile": "assets/fonts-627f5e64.css",
+              "url": "https://cdn.example.com/static/assets/Pretendard-Regular-f0192292.woff2"
+            }
+          ],
+          "allHtmlRefsUseCdn": true,
+          "htmlRefs": [
+            "https://cdn.example.com/static/assets/index-BhRGdUbX.js",
+            "https://cdn.example.com/static/assets/index-CK_TZd1A.css",
+            "https://cdn.example.com/static/assets/fonts-627f5e64.css"
+          ],
+          "manifestContainsCdnPrefix": false,
+          "chrome": {
+            "pass": true,
+            "fontsLoadedOk": true,
+            "lazyCssOk": true,
+            "circularOk": true,
+            "probe": {
+              "circularCount": 2,
+              "mainBadge": "[순환-1] 메인",
+              "mainText": "안녕하세요반갑습니다 [순환-1] 메인",
+              "mainFontFamily": "SpikePretendard, sans-serif",
+              "extraText": "가나다똠똡",
+              "lazyMounted": true,
+              "lazyText": "지연패널로드완료 [순환-2] 지연",
+              "lazyRegistryLen": "2",
+              "lazyBg": "rgb(240, 249, 255)",
+              "lazyBorderTopColor": "rgb(14, 165, 233)",
+              "lazyAfterContent": "\"끝\"",
+              "mainLoadedCount": 1,
+              "mainLoadedStatuses": [
+                {
+                  "family": "SpikePretendard",
+                  "status": "loaded"
+                }
+              ],
+              "lazyLoadedCount": 1,
+              "lazyLoadedStatuses": [
+                {
+                  "family": "SpikePretendardLazy",
+                  "status": "loaded"
+                }
+              ],
+              "allFonts": [
+                {
+                  "family": "SpikePretendard",
+                  "status": "loaded"
+                },
+                {
+                  "family": "SpikePretendardLazy",
+                  "status": "loaded"
+                }
+              ]
+            },
+            "consoleErrors": [],
+            "pageErrors": [],
+            "badResponses": [],
+            "otsErrors": [],
+            "requestFailed": [],
+            "cdnRequestsCount": 6,
+            "cdnFontRequests": [
+              "assets/Pretendard-Regular-f0192292.woff2"
+            ],
+            "cdnCssRequests": [
+              "assets/index-CK_TZd1A.css",
+              "assets/fonts-627f5e64.css",
+              "assets/LazyPanel-Ds8EQaOl.css"
+            ]
+          }
+        }
+      },
+      "vite8": {
+        "A": {
+          "pass": true,
+          "integrity": {
+            "pass": true,
+            "entryCount": 3,
+            "brokenRefs": [],
+            "hasRawFonts": false
+          },
+          "allCssUrlsUseCdn": true,
+          "cssUrls": [
+            {
+              "cssFile": "assets/LazyPanel-31d5e8f0.css",
+              "url": "https://cdn.example.com/static/assets/Pretendard-Regular-36cbd0c0.woff2"
+            },
+            {
+              "cssFile": "assets/index-4b1bee8a.css",
+              "url": "https://cdn.example.com/static/assets/Pretendard-Regular-36cbd0c0.woff2"
+            }
+          ],
+          "allHtmlRefsUseCdn": true,
+          "htmlRefs": [
+            "https://cdn.example.com/static/assets/index-96489d06.js",
+            "https://cdn.example.com/static/assets/index-4b1bee8a.css"
+          ],
+          "manifestContainsCdnPrefix": false,
+          "chrome": {
+            "pass": true,
+            "fontsLoadedOk": true,
+            "lazyCssOk": true,
+            "circularOk": true,
+            "probe": {
+              "circularCount": 2,
+              "mainBadge": "[순환-1] 메인",
+              "mainText": "안녕하세요반갑습니다 [순환-1] 메인",
+              "mainFontFamily": "SpikePretendard, sans-serif",
+              "extraText": "가나다똠똡",
+              "lazyMounted": true,
+              "lazyText": "지연패널로드완료 [순환-2] 지연",
+              "lazyRegistryLen": "2",
+              "lazyBg": "rgb(240, 249, 255)",
+              "lazyBorderTopColor": "rgb(14, 165, 233)",
+              "lazyAfterContent": "\"끝\"",
+              "mainLoadedCount": 1,
+              "mainLoadedStatuses": [
+                {
+                  "family": "SpikePretendard",
+                  "status": "loaded"
+                }
+              ],
+              "lazyLoadedCount": 1,
+              "lazyLoadedStatuses": [
+                {
+                  "family": "SpikePretendardLazy",
+                  "status": "loaded"
+                }
+              ],
+              "allFonts": [
+                {
+                  "family": "SpikePretendard",
+                  "status": "loaded"
+                },
+                {
+                  "family": "SpikePretendardLazy",
+                  "status": "loaded"
+                }
+              ]
+            },
+            "consoleErrors": [],
+            "pageErrors": [],
+            "badResponses": [],
+            "otsErrors": [],
+            "requestFailed": [],
+            "cdnRequestsCount": 5,
+            "cdnFontRequests": [
+              "assets/Pretendard-Regular-36cbd0c0.woff2"
+            ],
+            "cdnCssRequests": [
+              "assets/index-4b1bee8a.css",
+              "assets/LazyPanel-31d5e8f0.css"
+            ]
+          }
+        },
+        "B": {
+          "pass": true,
+          "integrity": {
+            "pass": true,
+            "entryCount": 2,
+            "brokenRefs": [],
+            "hasRawFonts": false
+          },
+          "allCssUrlsUseCdn": true,
+          "cssUrls": [
+            {
+              "cssFile": "assets/fonts-28b6ce44.css",
+              "url": "https://cdn.example.com/static/assets/Pretendard-Regular-ca96ff2b.woff2"
+            },
+            {
+              "cssFile": "assets/fonts-28b6ce44.css",
+              "url": "https://cdn.example.com/static/assets/Pretendard-Regular-ca96ff2b.woff2"
+            }
+          ],
+          "allHtmlRefsUseCdn": true,
+          "htmlRefs": [
+            "https://cdn.example.com/static/assets/index-CmAPb27s.js",
+            "https://cdn.example.com/static/assets/index-CK_TZd1A.css",
+            "https://cdn.example.com/static/assets/fonts-28b6ce44.css"
+          ],
+          "manifestContainsCdnPrefix": false,
+          "chrome": {
+            "pass": true,
+            "fontsLoadedOk": true,
+            "lazyCssOk": true,
+            "circularOk": true,
+            "probe": {
+              "circularCount": 2,
+              "mainBadge": "[순환-1] 메인",
+              "mainText": "안녕하세요반갑습니다 [순환-1] 메인",
+              "mainFontFamily": "SpikePretendard, sans-serif",
+              "extraText": "가나다똠똡",
+              "lazyMounted": true,
+              "lazyText": "지연패널로드완료 [순환-2] 지연",
+              "lazyRegistryLen": "2",
+              "lazyBg": "rgb(240, 249, 255)",
+              "lazyBorderTopColor": "rgb(14, 165, 233)",
+              "lazyAfterContent": "\"끝\"",
+              "mainLoadedCount": 1,
+              "mainLoadedStatuses": [
+                {
+                  "family": "SpikePretendard",
+                  "status": "loaded"
+                }
+              ],
+              "lazyLoadedCount": 1,
+              "lazyLoadedStatuses": [
+                {
+                  "family": "SpikePretendardLazy",
+                  "status": "loaded"
+                }
+              ],
+              "allFonts": [
+                {
+                  "family": "SpikePretendard",
+                  "status": "loaded"
+                },
+                {
+                  "family": "SpikePretendardLazy",
+                  "status": "loaded"
+                }
+              ]
+            },
+            "consoleErrors": [],
+            "pageErrors": [],
+            "badResponses": [],
+            "otsErrors": [],
+            "requestFailed": [],
+            "cdnRequestsCount": 6,
+            "cdnFontRequests": [
+              "assets/Pretendard-Regular-ca96ff2b.woff2"
+            ],
+            "cdnCssRequests": [
+              "assets/index-CK_TZd1A.css",
+              "assets/fonts-28b6ce44.css",
+              "assets/LazyPanel-Clb5g1VE.css"
+            ]
+          }
+        }
+      }
+    },
+    "ssrHtmlLess": {
+      "vite7": {
+        "A-manifest": {
+          "approach": "A",
+          "manifestEnabled": true,
+          "patchManifest": true,
+          "hasIndexHtml": false,
+          "circularGraph": {
+            "jsFiles": [
+              "assets/LazyPanel-3fa54c1b.js",
+              "assets/entry-app-9ea84894.js"
+            ],
+            "edges": {
+              "assets/LazyPanel-3fa54c1b.js": [
+                "assets/entry-app-9ea84894.js"
+              ],
+              "assets/entry-app-9ea84894.js": [
+                "assets/LazyPanel-3fa54c1b.js"
+              ]
+            },
+            "mutualPairs": [
+              [
+                "assets/LazyPanel-3fa54c1b.js",
+                "assets/entry-app-9ea84894.js"
+              ]
+            ],
+            "hasMutualCycle": true
+          },
+          "allCssUrlsUseCdn": true,
+          "cssUrls": [
+            {
+              "cssFile": "assets/LazyPanel-0d54ff70.css",
+              "url": "https://cdn.example.com/static/assets/Pretendard-Regular-1b016798.woff2"
+            },
+            {
+              "cssFile": "assets/entry-app-707b075a.css",
+              "url": "https://cdn.example.com/static/assets/Pretendard-Regular-1b016798.woff2"
+            }
+          ],
+          "extractionCheck": {
+            "pass": true,
+            "deadCodeLeaked": false,
+            "commentsLeaked": false,
+            "ssrTemplateExtracted": false,
+            "details": {
+              "htmlOnly": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "제",
+                  "목",
+                  "표",
+                  "시",
+                  "영",
+                  "역"
+                ],
+                "missingFromCmap": [
+                  "제",
+                  "목",
+                  "표",
+                  "시",
+                  "영",
+                  "역"
+                ]
+              },
+              "mainJs": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "lazyJs": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "cssContent": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "extraB2Delta": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "deadCode": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "끅",
+                  "늣",
+                  "댇",
+                  "땟",
+                  "뚸",
+                  "랃",
+                  "뢨"
+                ],
+                "missingFromCmap": [
+                  "끅",
+                  "늣",
+                  "댇",
+                  "땟",
+                  "뚸",
+                  "랃",
+                  "뢨"
+                ]
+              },
+              "comments": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "릫",
+                  "몺",
+                  "뮼",
+                  "벶",
+                  "붸",
+                  "뺪",
+                  "뾷"
+                ],
+                "missingFromCmap": [
+                  "릫",
+                  "몺",
+                  "뮼",
+                  "벶",
+                  "붸",
+                  "뺪",
+                  "뾷"
+                ]
+              },
+              "ssrTemplateOnly": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "서",
+                  "버",
+                  "전",
+                  "용",
+                  "문",
+                  "자"
+                ],
+                "missingFromCmap": [
+                  "서",
+                  "버",
+                  "전",
+                  "용",
+                  "문",
+                  "자"
+                ]
+              }
+            }
+          },
+          "ssrTemplateOnlyExtracted": false,
+          "manifestIntegrity": {
+            "pass": true,
+            "entryCount": 3,
+            "brokenRefs": [],
+            "hasRawFonts": false
+          },
+          "manifestSyncStage": "generateBundle",
+          "rawManifestContainsFontsCss": null,
+          "rawManifestContainsWoff2": null,
+          "fontsCssDiscoverableInManifest": null,
+          "fontsCssFileName": null,
+          "emittedCssFiles": [
+            "assets/LazyPanel-0d54ff70.css",
+            "assets/entry-app-707b075a.css"
+          ],
+          "emittedWoff2Files": [
+            "assets/Pretendard-Regular-1b016798.woff2"
+          ],
+          "chrome": {
+            "pass": true,
+            "fontsLoadedOk": true,
+            "lazyCssOk": true,
+            "circularOk": true,
+            "probe": {
+              "circularCount": 2,
+              "mainBadge": "[순환-1] 메인",
+              "mainText": "안녕하세요반갑습니다 [순환-1] 메인",
+              "mainFontFamily": "SpikePretendard, sans-serif",
+              "extraText": "가나다똠똡",
+              "lazyMounted": true,
+              "lazyText": "지연패널로드완료 [순환-2] 지연",
+              "lazyRegistryLen": "2",
+              "lazyBg": "rgb(240, 249, 255)",
+              "lazyBorderTopColor": "rgb(14, 165, 233)",
+              "lazyAfterContent": "\"끝\"",
+              "mainLoadedCount": 1,
+              "mainLoadedStatuses": [
+                {
+                  "family": "SpikePretendard",
+                  "status": "loaded"
+                }
+              ],
+              "lazyLoadedCount": 1,
+              "lazyLoadedStatuses": [
+                {
+                  "family": "SpikePretendardLazy",
+                  "status": "loaded"
+                }
+              ],
+              "allFonts": [
+                {
+                  "family": "SpikePretendard",
+                  "status": "loaded"
+                },
+                {
+                  "family": "SpikePretendardLazy",
+                  "status": "loaded"
+                }
+              ]
+            },
+            "consoleErrors": [],
+            "pageErrors": [],
+            "badResponses": [],
+            "otsErrors": [],
+            "requestFailed": [],
+            "cdnRequestsCount": 5,
+            "cdnFontRequests": [
+              "assets/Pretendard-Regular-1b016798.woff2"
+            ],
+            "cdnCssRequests": [
+              "assets/entry-app-707b075a.css",
+              "assets/LazyPanel-0d54ff70.css"
+            ]
+          }
+        },
+        "A-no-manifest": {
+          "approach": "A",
+          "manifestEnabled": false,
+          "patchManifest": false,
+          "hasIndexHtml": false,
+          "circularGraph": {
+            "jsFiles": [
+              "assets/LazyPanel-3fa54c1b.js",
+              "assets/entry-app-9ea84894.js"
+            ],
+            "edges": {
+              "assets/LazyPanel-3fa54c1b.js": [
+                "assets/entry-app-9ea84894.js"
+              ],
+              "assets/entry-app-9ea84894.js": [
+                "assets/LazyPanel-3fa54c1b.js"
+              ]
+            },
+            "mutualPairs": [
+              [
+                "assets/LazyPanel-3fa54c1b.js",
+                "assets/entry-app-9ea84894.js"
+              ]
+            ],
+            "hasMutualCycle": true
+          },
+          "allCssUrlsUseCdn": true,
+          "cssUrls": [
+            {
+              "cssFile": "assets/LazyPanel-0d54ff70.css",
+              "url": "https://cdn.example.com/static/assets/Pretendard-Regular-1b016798.woff2"
+            },
+            {
+              "cssFile": "assets/entry-app-707b075a.css",
+              "url": "https://cdn.example.com/static/assets/Pretendard-Regular-1b016798.woff2"
+            }
+          ],
+          "extractionCheck": {
+            "pass": true,
+            "deadCodeLeaked": false,
+            "commentsLeaked": false,
+            "ssrTemplateExtracted": false,
+            "details": {
+              "htmlOnly": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "제",
+                  "목",
+                  "표",
+                  "시",
+                  "영",
+                  "역"
+                ],
+                "missingFromCmap": [
+                  "제",
+                  "목",
+                  "표",
+                  "시",
+                  "영",
+                  "역"
+                ]
+              },
+              "mainJs": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "lazyJs": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "cssContent": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "extraB2Delta": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "deadCode": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "끅",
+                  "늣",
+                  "댇",
+                  "땟",
+                  "뚸",
+                  "랃",
+                  "뢨"
+                ],
+                "missingFromCmap": [
+                  "끅",
+                  "늣",
+                  "댇",
+                  "땟",
+                  "뚸",
+                  "랃",
+                  "뢨"
+                ]
+              },
+              "comments": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "릫",
+                  "몺",
+                  "뮼",
+                  "벶",
+                  "붸",
+                  "뺪",
+                  "뾷"
+                ],
+                "missingFromCmap": [
+                  "릫",
+                  "몺",
+                  "뮼",
+                  "벶",
+                  "붸",
+                  "뺪",
+                  "뾷"
+                ]
+              },
+              "ssrTemplateOnly": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "서",
+                  "버",
+                  "전",
+                  "용",
+                  "문",
+                  "자"
+                ],
+                "missingFromCmap": [
+                  "서",
+                  "버",
+                  "전",
+                  "용",
+                  "문",
+                  "자"
+                ]
+              }
+            }
+          },
+          "ssrTemplateOnlyExtracted": false,
+          "manifestIntegrity": null,
+          "manifestSyncStage": "none",
+          "rawManifestContainsFontsCss": null,
+          "rawManifestContainsWoff2": null,
+          "fontsCssDiscoverableInManifest": null,
+          "fontsCssFileName": null,
+          "emittedCssFiles": [
+            "assets/LazyPanel-0d54ff70.css",
+            "assets/entry-app-707b075a.css"
+          ],
+          "emittedWoff2Files": [
+            "assets/Pretendard-Regular-1b016798.woff2"
+          ],
+          "chrome": null
+        },
+        "B-manifest-unpatched": {
+          "approach": "B",
+          "manifestEnabled": true,
+          "patchManifest": false,
+          "hasIndexHtml": false,
+          "circularGraph": {
+            "jsFiles": [
+              "assets/LazyPanel-BBvh213Q.js",
+              "assets/entry-app-BNUqrU00.js"
+            ],
+            "edges": {
+              "assets/LazyPanel-BBvh213Q.js": [
+                "assets/entry-app-BNUqrU00.js"
+              ],
+              "assets/entry-app-BNUqrU00.js": [
+                "assets/LazyPanel-BBvh213Q.js"
+              ]
+            },
+            "mutualPairs": [
+              [
+                "assets/LazyPanel-BBvh213Q.js",
+                "assets/entry-app-BNUqrU00.js"
+              ]
+            ],
+            "hasMutualCycle": true
+          },
+          "allCssUrlsUseCdn": true,
+          "cssUrls": [
+            {
+              "cssFile": "assets/fonts-7fafbc2c.css",
+              "url": "https://cdn.example.com/static/assets/Pretendard-Regular-93223e6b.woff2"
+            },
+            {
+              "cssFile": "assets/fonts-7fafbc2c.css",
+              "url": "https://cdn.example.com/static/assets/Pretendard-Regular-93223e6b.woff2"
+            }
+          ],
+          "extractionCheck": {
+            "pass": true,
+            "deadCodeLeaked": false,
+            "commentsLeaked": false,
+            "ssrTemplateExtracted": false,
+            "details": {
+              "htmlOnly": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "제",
+                  "목",
+                  "표",
+                  "시",
+                  "영",
+                  "역"
+                ],
+                "missingFromCmap": [
+                  "제",
+                  "목",
+                  "표",
+                  "시",
+                  "영",
+                  "역"
+                ]
+              },
+              "mainJs": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "lazyJs": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "cssContent": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "extraB2Delta": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "deadCode": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "끅",
+                  "늣",
+                  "댇",
+                  "땟",
+                  "뚸",
+                  "랃",
+                  "뢨"
+                ],
+                "missingFromCmap": [
+                  "끅",
+                  "늣",
+                  "댇",
+                  "땟",
+                  "뚸",
+                  "랃",
+                  "뢨"
+                ]
+              },
+              "comments": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "릫",
+                  "몺",
+                  "뮼",
+                  "벶",
+                  "붸",
+                  "뺪",
+                  "뾷"
+                ],
+                "missingFromCmap": [
+                  "릫",
+                  "몺",
+                  "뮼",
+                  "벶",
+                  "붸",
+                  "뺪",
+                  "뾷"
+                ]
+              },
+              "ssrTemplateOnly": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "서",
+                  "버",
+                  "전",
+                  "용",
+                  "문",
+                  "자"
+                ],
+                "missingFromCmap": [
+                  "서",
+                  "버",
+                  "전",
+                  "용",
+                  "문",
+                  "자"
+                ]
+              }
+            }
+          },
+          "ssrTemplateOnlyExtracted": false,
+          "manifestIntegrity": {
+            "pass": true,
+            "entryCount": 2,
+            "brokenRefs": [],
+            "hasRawFonts": false
+          },
+          "manifestSyncStage": "unpatched",
+          "rawManifestContainsFontsCss": false,
+          "rawManifestContainsWoff2": false,
+          "fontsCssDiscoverableInManifest": false,
+          "fontsCssFileName": "assets/fonts-7fafbc2c.css",
+          "emittedCssFiles": [
+            "assets/LazyPanel-Ds8EQaOl.css",
+            "assets/entry-app-CK_TZd1A.css",
+            "assets/fonts-7fafbc2c.css"
+          ],
+          "emittedWoff2Files": [
+            "assets/Pretendard-Regular-93223e6b.woff2"
+          ],
+          "chrome": {
+            "pass": false,
+            "fontsLoadedOk": false,
+            "lazyCssOk": true,
+            "circularOk": true,
+            "probe": {
+              "circularCount": 2,
+              "mainBadge": "[순환-1] 메인",
+              "mainText": "안녕하세요반갑습니다 [순환-1] 메인",
+              "mainFontFamily": "SpikePretendard, sans-serif",
+              "extraText": "가나다똠똡",
+              "lazyMounted": true,
+              "lazyText": "지연패널로드완료 [순환-2] 지연",
+              "lazyRegistryLen": "2",
+              "lazyBg": "rgb(240, 249, 255)",
+              "lazyBorderTopColor": "rgb(14, 165, 233)",
+              "lazyAfterContent": "\"끝\"",
+              "mainLoadedCount": 0,
+              "mainLoadedStatuses": [],
+              "lazyLoadedCount": 0,
+              "lazyLoadedStatuses": [],
+              "allFonts": []
+            },
+            "consoleErrors": [],
+            "pageErrors": [],
+            "badResponses": [],
+            "otsErrors": [],
+            "requestFailed": [],
+            "cdnRequestsCount": 4,
+            "cdnFontRequests": [],
+            "cdnCssRequests": [
+              "assets/entry-app-CK_TZd1A.css",
+              "assets/LazyPanel-Ds8EQaOl.css"
+            ]
+          }
+        },
+        "B-manifest-patched": {
+          "approach": "B",
+          "manifestEnabled": true,
+          "patchManifest": true,
+          "hasIndexHtml": false,
+          "circularGraph": {
+            "jsFiles": [
+              "assets/LazyPanel-BBvh213Q.js",
+              "assets/entry-app-BNUqrU00.js"
+            ],
+            "edges": {
+              "assets/LazyPanel-BBvh213Q.js": [
+                "assets/entry-app-BNUqrU00.js"
+              ],
+              "assets/entry-app-BNUqrU00.js": [
+                "assets/LazyPanel-BBvh213Q.js"
+              ]
+            },
+            "mutualPairs": [
+              [
+                "assets/LazyPanel-BBvh213Q.js",
+                "assets/entry-app-BNUqrU00.js"
+              ]
+            ],
+            "hasMutualCycle": true
+          },
+          "allCssUrlsUseCdn": true,
+          "cssUrls": [
+            {
+              "cssFile": "assets/fonts-7fafbc2c.css",
+              "url": "https://cdn.example.com/static/assets/Pretendard-Regular-93223e6b.woff2"
+            },
+            {
+              "cssFile": "assets/fonts-7fafbc2c.css",
+              "url": "https://cdn.example.com/static/assets/Pretendard-Regular-93223e6b.woff2"
+            }
+          ],
+          "extractionCheck": {
+            "pass": true,
+            "deadCodeLeaked": false,
+            "commentsLeaked": false,
+            "ssrTemplateExtracted": false,
+            "details": {
+              "htmlOnly": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "제",
+                  "목",
+                  "표",
+                  "시",
+                  "영",
+                  "역"
+                ],
+                "missingFromCmap": [
+                  "제",
+                  "목",
+                  "표",
+                  "시",
+                  "영",
+                  "역"
+                ]
+              },
+              "mainJs": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "lazyJs": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "cssContent": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "extraB2Delta": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "deadCode": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "끅",
+                  "늣",
+                  "댇",
+                  "땟",
+                  "뚸",
+                  "랃",
+                  "뢨"
+                ],
+                "missingFromCmap": [
+                  "끅",
+                  "늣",
+                  "댇",
+                  "땟",
+                  "뚸",
+                  "랃",
+                  "뢨"
+                ]
+              },
+              "comments": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "릫",
+                  "몺",
+                  "뮼",
+                  "벶",
+                  "붸",
+                  "뺪",
+                  "뾷"
+                ],
+                "missingFromCmap": [
+                  "릫",
+                  "몺",
+                  "뮼",
+                  "벶",
+                  "붸",
+                  "뺪",
+                  "뾷"
+                ]
+              },
+              "ssrTemplateOnly": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "서",
+                  "버",
+                  "전",
+                  "용",
+                  "문",
+                  "자"
+                ],
+                "missingFromCmap": [
+                  "서",
+                  "버",
+                  "전",
+                  "용",
+                  "문",
+                  "자"
+                ]
+              }
+            }
+          },
+          "ssrTemplateOnlyExtracted": false,
+          "manifestIntegrity": {
+            "pass": true,
+            "entryCount": 2,
+            "brokenRefs": [],
+            "hasRawFonts": false
+          },
+          "manifestSyncStage": "generateBundle",
+          "rawManifestContainsFontsCss": false,
+          "rawManifestContainsWoff2": false,
+          "fontsCssDiscoverableInManifest": true,
+          "fontsCssFileName": "assets/fonts-7fafbc2c.css",
+          "emittedCssFiles": [
+            "assets/LazyPanel-Ds8EQaOl.css",
+            "assets/entry-app-CK_TZd1A.css",
+            "assets/fonts-7fafbc2c.css"
+          ],
+          "emittedWoff2Files": [
+            "assets/Pretendard-Regular-93223e6b.woff2"
+          ],
+          "chrome": {
+            "pass": true,
+            "fontsLoadedOk": true,
+            "lazyCssOk": true,
+            "circularOk": true,
+            "probe": {
+              "circularCount": 2,
+              "mainBadge": "[순환-1] 메인",
+              "mainText": "안녕하세요반갑습니다 [순환-1] 메인",
+              "mainFontFamily": "SpikePretendard, sans-serif",
+              "extraText": "가나다똠똡",
+              "lazyMounted": true,
+              "lazyText": "지연패널로드완료 [순환-2] 지연",
+              "lazyRegistryLen": "2",
+              "lazyBg": "rgb(240, 249, 255)",
+              "lazyBorderTopColor": "rgb(14, 165, 233)",
+              "lazyAfterContent": "\"끝\"",
+              "mainLoadedCount": 1,
+              "mainLoadedStatuses": [
+                {
+                  "family": "SpikePretendard",
+                  "status": "loaded"
+                }
+              ],
+              "lazyLoadedCount": 1,
+              "lazyLoadedStatuses": [
+                {
+                  "family": "SpikePretendardLazy",
+                  "status": "loaded"
+                }
+              ],
+              "allFonts": [
+                {
+                  "family": "SpikePretendard",
+                  "status": "loaded"
+                },
+                {
+                  "family": "SpikePretendardLazy",
+                  "status": "loaded"
+                }
+              ]
+            },
+            "consoleErrors": [],
+            "pageErrors": [],
+            "badResponses": [],
+            "otsErrors": [],
+            "requestFailed": [],
+            "cdnRequestsCount": 6,
+            "cdnFontRequests": [
+              "assets/Pretendard-Regular-93223e6b.woff2"
+            ],
+            "cdnCssRequests": [
+              "assets/entry-app-CK_TZd1A.css",
+              "assets/fonts-7fafbc2c.css",
+              "assets/LazyPanel-Ds8EQaOl.css"
+            ]
+          }
+        },
+        "B-no-manifest": {
+          "approach": "B",
+          "manifestEnabled": false,
+          "patchManifest": false,
+          "hasIndexHtml": false,
+          "circularGraph": {
+            "jsFiles": [
+              "assets/LazyPanel-BBvh213Q.js",
+              "assets/entry-app-BNUqrU00.js"
+            ],
+            "edges": {
+              "assets/LazyPanel-BBvh213Q.js": [
+                "assets/entry-app-BNUqrU00.js"
+              ],
+              "assets/entry-app-BNUqrU00.js": [
+                "assets/LazyPanel-BBvh213Q.js"
+              ]
+            },
+            "mutualPairs": [
+              [
+                "assets/LazyPanel-BBvh213Q.js",
+                "assets/entry-app-BNUqrU00.js"
+              ]
+            ],
+            "hasMutualCycle": true
+          },
+          "allCssUrlsUseCdn": true,
+          "cssUrls": [
+            {
+              "cssFile": "assets/fonts-7fafbc2c.css",
+              "url": "https://cdn.example.com/static/assets/Pretendard-Regular-93223e6b.woff2"
+            },
+            {
+              "cssFile": "assets/fonts-7fafbc2c.css",
+              "url": "https://cdn.example.com/static/assets/Pretendard-Regular-93223e6b.woff2"
+            }
+          ],
+          "extractionCheck": {
+            "pass": true,
+            "deadCodeLeaked": false,
+            "commentsLeaked": false,
+            "ssrTemplateExtracted": false,
+            "details": {
+              "htmlOnly": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "제",
+                  "목",
+                  "표",
+                  "시",
+                  "영",
+                  "역"
+                ],
+                "missingFromCmap": [
+                  "제",
+                  "목",
+                  "표",
+                  "시",
+                  "영",
+                  "역"
+                ]
+              },
+              "mainJs": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "lazyJs": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "cssContent": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "extraB2Delta": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "deadCode": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "끅",
+                  "늣",
+                  "댇",
+                  "땟",
+                  "뚸",
+                  "랃",
+                  "뢨"
+                ],
+                "missingFromCmap": [
+                  "끅",
+                  "늣",
+                  "댇",
+                  "땟",
+                  "뚸",
+                  "랃",
+                  "뢨"
+                ]
+              },
+              "comments": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "릫",
+                  "몺",
+                  "뮼",
+                  "벶",
+                  "붸",
+                  "뺪",
+                  "뾷"
+                ],
+                "missingFromCmap": [
+                  "릫",
+                  "몺",
+                  "뮼",
+                  "벶",
+                  "붸",
+                  "뺪",
+                  "뾷"
+                ]
+              },
+              "ssrTemplateOnly": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "서",
+                  "버",
+                  "전",
+                  "용",
+                  "문",
+                  "자"
+                ],
+                "missingFromCmap": [
+                  "서",
+                  "버",
+                  "전",
+                  "용",
+                  "문",
+                  "자"
+                ]
+              }
+            }
+          },
+          "ssrTemplateOnlyExtracted": false,
+          "manifestIntegrity": null,
+          "manifestSyncStage": "none",
+          "rawManifestContainsFontsCss": null,
+          "rawManifestContainsWoff2": null,
+          "fontsCssDiscoverableInManifest": null,
+          "fontsCssFileName": "assets/fonts-7fafbc2c.css",
+          "emittedCssFiles": [
+            "assets/LazyPanel-Ds8EQaOl.css",
+            "assets/entry-app-CK_TZd1A.css",
+            "assets/fonts-7fafbc2c.css"
+          ],
+          "emittedWoff2Files": [
+            "assets/Pretendard-Regular-93223e6b.woff2"
+          ],
+          "chrome": null
+        }
+      },
+      "vite8": {
+        "A-manifest": {
+          "approach": "A",
+          "manifestEnabled": true,
+          "patchManifest": true,
+          "hasIndexHtml": false,
+          "circularGraph": {
+            "jsFiles": [
+              "assets/LazyPanel-8c073629.js",
+              "assets/entry-app-00e93a00.js"
+            ],
+            "edges": {
+              "assets/LazyPanel-8c073629.js": [
+                "assets/entry-app-00e93a00.js"
+              ],
+              "assets/entry-app-00e93a00.js": [
+                "assets/LazyPanel-8c073629.js"
+              ]
+            },
+            "mutualPairs": [
+              [
+                "assets/LazyPanel-8c073629.js",
+                "assets/entry-app-00e93a00.js"
+              ]
+            ],
+            "hasMutualCycle": true
+          },
+          "allCssUrlsUseCdn": true,
+          "cssUrls": [
+            {
+              "cssFile": "assets/LazyPanel-ce92ffe6.css",
+              "url": "https://cdn.example.com/static/assets/Pretendard-Regular-2cfe6fee.woff2"
+            },
+            {
+              "cssFile": "assets/entry-app-a9bcebfa.css",
+              "url": "https://cdn.example.com/static/assets/Pretendard-Regular-2cfe6fee.woff2"
+            }
+          ],
+          "extractionCheck": {
+            "pass": true,
+            "deadCodeLeaked": false,
+            "commentsLeaked": false,
+            "ssrTemplateExtracted": false,
+            "details": {
+              "htmlOnly": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "제",
+                  "목",
+                  "표",
+                  "시",
+                  "영",
+                  "역"
+                ],
+                "missingFromCmap": [
+                  "제",
+                  "목",
+                  "표",
+                  "시",
+                  "영",
+                  "역"
+                ]
+              },
+              "mainJs": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "lazyJs": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "cssContent": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "extraB2Delta": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "deadCode": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "끅",
+                  "늣",
+                  "댇",
+                  "땟",
+                  "뚸",
+                  "랃",
+                  "뢨"
+                ],
+                "missingFromCmap": [
+                  "끅",
+                  "늣",
+                  "댇",
+                  "땟",
+                  "뚸",
+                  "랃",
+                  "뢨"
+                ]
+              },
+              "comments": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "릫",
+                  "몺",
+                  "뮼",
+                  "벶",
+                  "붸",
+                  "뺪",
+                  "뾷"
+                ],
+                "missingFromCmap": [
+                  "릫",
+                  "몺",
+                  "뮼",
+                  "벶",
+                  "붸",
+                  "뺪",
+                  "뾷"
+                ]
+              },
+              "ssrTemplateOnly": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "서",
+                  "버",
+                  "전",
+                  "용",
+                  "문",
+                  "자"
+                ],
+                "missingFromCmap": [
+                  "서",
+                  "버",
+                  "전",
+                  "용",
+                  "문",
+                  "자"
+                ]
+              }
+            }
+          },
+          "ssrTemplateOnlyExtracted": false,
+          "manifestIntegrity": {
+            "pass": true,
+            "entryCount": 3,
+            "brokenRefs": [],
+            "hasRawFonts": false
+          },
+          "manifestSyncStage": "generateBundle",
+          "rawManifestContainsFontsCss": null,
+          "rawManifestContainsWoff2": null,
+          "fontsCssDiscoverableInManifest": null,
+          "fontsCssFileName": null,
+          "emittedCssFiles": [
+            "assets/LazyPanel-ce92ffe6.css",
+            "assets/entry-app-a9bcebfa.css"
+          ],
+          "emittedWoff2Files": [
+            "assets/Pretendard-Regular-2cfe6fee.woff2"
+          ],
+          "chrome": {
+            "pass": true,
+            "fontsLoadedOk": true,
+            "lazyCssOk": true,
+            "circularOk": true,
+            "probe": {
+              "circularCount": 2,
+              "mainBadge": "[순환-1] 메인",
+              "mainText": "안녕하세요반갑습니다 [순환-1] 메인",
+              "mainFontFamily": "SpikePretendard, sans-serif",
+              "extraText": "가나다똠똡",
+              "lazyMounted": true,
+              "lazyText": "지연패널로드완료 [순환-2] 지연",
+              "lazyRegistryLen": "2",
+              "lazyBg": "rgb(240, 249, 255)",
+              "lazyBorderTopColor": "rgb(14, 165, 233)",
+              "lazyAfterContent": "\"끝\"",
+              "mainLoadedCount": 1,
+              "mainLoadedStatuses": [
+                {
+                  "family": "SpikePretendard",
+                  "status": "loaded"
+                }
+              ],
+              "lazyLoadedCount": 1,
+              "lazyLoadedStatuses": [
+                {
+                  "family": "SpikePretendardLazy",
+                  "status": "loaded"
+                }
+              ],
+              "allFonts": [
+                {
+                  "family": "SpikePretendard",
+                  "status": "loaded"
+                },
+                {
+                  "family": "SpikePretendardLazy",
+                  "status": "loaded"
+                }
+              ]
+            },
+            "consoleErrors": [],
+            "pageErrors": [],
+            "badResponses": [],
+            "otsErrors": [],
+            "requestFailed": [],
+            "cdnRequestsCount": 5,
+            "cdnFontRequests": [
+              "assets/Pretendard-Regular-2cfe6fee.woff2"
+            ],
+            "cdnCssRequests": [
+              "assets/entry-app-a9bcebfa.css",
+              "assets/LazyPanel-ce92ffe6.css"
+            ]
+          }
+        },
+        "A-no-manifest": {
+          "approach": "A",
+          "manifestEnabled": false,
+          "patchManifest": false,
+          "hasIndexHtml": false,
+          "circularGraph": {
+            "jsFiles": [
+              "assets/LazyPanel-8c073629.js",
+              "assets/entry-app-00e93a00.js"
+            ],
+            "edges": {
+              "assets/LazyPanel-8c073629.js": [
+                "assets/entry-app-00e93a00.js"
+              ],
+              "assets/entry-app-00e93a00.js": [
+                "assets/LazyPanel-8c073629.js"
+              ]
+            },
+            "mutualPairs": [
+              [
+                "assets/LazyPanel-8c073629.js",
+                "assets/entry-app-00e93a00.js"
+              ]
+            ],
+            "hasMutualCycle": true
+          },
+          "allCssUrlsUseCdn": true,
+          "cssUrls": [
+            {
+              "cssFile": "assets/LazyPanel-ce92ffe6.css",
+              "url": "https://cdn.example.com/static/assets/Pretendard-Regular-2cfe6fee.woff2"
+            },
+            {
+              "cssFile": "assets/entry-app-a9bcebfa.css",
+              "url": "https://cdn.example.com/static/assets/Pretendard-Regular-2cfe6fee.woff2"
+            }
+          ],
+          "extractionCheck": {
+            "pass": true,
+            "deadCodeLeaked": false,
+            "commentsLeaked": false,
+            "ssrTemplateExtracted": false,
+            "details": {
+              "htmlOnly": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "제",
+                  "목",
+                  "표",
+                  "시",
+                  "영",
+                  "역"
+                ],
+                "missingFromCmap": [
+                  "제",
+                  "목",
+                  "표",
+                  "시",
+                  "영",
+                  "역"
+                ]
+              },
+              "mainJs": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "lazyJs": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "cssContent": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "extraB2Delta": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "deadCode": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "끅",
+                  "늣",
+                  "댇",
+                  "땟",
+                  "뚸",
+                  "랃",
+                  "뢨"
+                ],
+                "missingFromCmap": [
+                  "끅",
+                  "늣",
+                  "댇",
+                  "땟",
+                  "뚸",
+                  "랃",
+                  "뢨"
+                ]
+              },
+              "comments": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "릫",
+                  "몺",
+                  "뮼",
+                  "벶",
+                  "붸",
+                  "뺪",
+                  "뾷"
+                ],
+                "missingFromCmap": [
+                  "릫",
+                  "몺",
+                  "뮼",
+                  "벶",
+                  "붸",
+                  "뺪",
+                  "뾷"
+                ]
+              },
+              "ssrTemplateOnly": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "서",
+                  "버",
+                  "전",
+                  "용",
+                  "문",
+                  "자"
+                ],
+                "missingFromCmap": [
+                  "서",
+                  "버",
+                  "전",
+                  "용",
+                  "문",
+                  "자"
+                ]
+              }
+            }
+          },
+          "ssrTemplateOnlyExtracted": false,
+          "manifestIntegrity": null,
+          "manifestSyncStage": "none",
+          "rawManifestContainsFontsCss": null,
+          "rawManifestContainsWoff2": null,
+          "fontsCssDiscoverableInManifest": null,
+          "fontsCssFileName": null,
+          "emittedCssFiles": [
+            "assets/LazyPanel-ce92ffe6.css",
+            "assets/entry-app-a9bcebfa.css"
+          ],
+          "emittedWoff2Files": [
+            "assets/Pretendard-Regular-2cfe6fee.woff2"
+          ],
+          "chrome": null
+        },
+        "B-manifest-unpatched": {
+          "approach": "B",
+          "manifestEnabled": true,
+          "patchManifest": false,
+          "hasIndexHtml": false,
+          "circularGraph": {
+            "jsFiles": [
+              "assets/LazyPanel-DMgvmPiz.js",
+              "assets/entry-app-DbeNCLuI.js"
+            ],
+            "edges": {
+              "assets/LazyPanel-DMgvmPiz.js": [
+                "assets/entry-app-DbeNCLuI.js"
+              ],
+              "assets/entry-app-DbeNCLuI.js": [
+                "assets/LazyPanel-DMgvmPiz.js"
+              ]
+            },
+            "mutualPairs": [
+              [
+                "assets/LazyPanel-DMgvmPiz.js",
+                "assets/entry-app-DbeNCLuI.js"
+              ]
+            ],
+            "hasMutualCycle": true
+          },
+          "allCssUrlsUseCdn": true,
+          "cssUrls": [
+            {
+              "cssFile": "assets/fonts-9233c28a.css",
+              "url": "https://cdn.example.com/static/assets/Pretendard-Regular-2e7177e0.woff2"
+            },
+            {
+              "cssFile": "assets/fonts-9233c28a.css",
+              "url": "https://cdn.example.com/static/assets/Pretendard-Regular-2e7177e0.woff2"
+            }
+          ],
+          "extractionCheck": {
+            "pass": true,
+            "deadCodeLeaked": false,
+            "commentsLeaked": false,
+            "ssrTemplateExtracted": false,
+            "details": {
+              "htmlOnly": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "제",
+                  "목",
+                  "표",
+                  "시",
+                  "영",
+                  "역"
+                ],
+                "missingFromCmap": [
+                  "제",
+                  "목",
+                  "표",
+                  "시",
+                  "영",
+                  "역"
+                ]
+              },
+              "mainJs": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "lazyJs": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "cssContent": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "extraB2Delta": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "deadCode": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "끅",
+                  "늣",
+                  "댇",
+                  "땟",
+                  "뚸",
+                  "랃",
+                  "뢨"
+                ],
+                "missingFromCmap": [
+                  "끅",
+                  "늣",
+                  "댇",
+                  "땟",
+                  "뚸",
+                  "랃",
+                  "뢨"
+                ]
+              },
+              "comments": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "릫",
+                  "몺",
+                  "뮼",
+                  "벶",
+                  "붸",
+                  "뺪",
+                  "뾷"
+                ],
+                "missingFromCmap": [
+                  "릫",
+                  "몺",
+                  "뮼",
+                  "벶",
+                  "붸",
+                  "뺪",
+                  "뾷"
+                ]
+              },
+              "ssrTemplateOnly": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "서",
+                  "버",
+                  "전",
+                  "용",
+                  "문",
+                  "자"
+                ],
+                "missingFromCmap": [
+                  "서",
+                  "버",
+                  "전",
+                  "용",
+                  "문",
+                  "자"
+                ]
+              }
+            }
+          },
+          "ssrTemplateOnlyExtracted": false,
+          "manifestIntegrity": {
+            "pass": true,
+            "entryCount": 2,
+            "brokenRefs": [],
+            "hasRawFonts": false
+          },
+          "manifestSyncStage": "unpatched",
+          "rawManifestContainsFontsCss": false,
+          "rawManifestContainsWoff2": false,
+          "fontsCssDiscoverableInManifest": false,
+          "fontsCssFileName": "assets/fonts-9233c28a.css",
+          "emittedCssFiles": [
+            "assets/LazyPanel-Clb5g1VE.css",
+            "assets/entry-app-CK_TZd1A.css",
+            "assets/fonts-9233c28a.css"
+          ],
+          "emittedWoff2Files": [
+            "assets/Pretendard-Regular-2e7177e0.woff2"
+          ],
+          "chrome": {
+            "pass": false,
+            "fontsLoadedOk": false,
+            "lazyCssOk": true,
+            "circularOk": true,
+            "probe": {
+              "circularCount": 2,
+              "mainBadge": "[순환-1] 메인",
+              "mainText": "안녕하세요반갑습니다 [순환-1] 메인",
+              "mainFontFamily": "SpikePretendard, sans-serif",
+              "extraText": "가나다똠똡",
+              "lazyMounted": true,
+              "lazyText": "지연패널로드완료 [순환-2] 지연",
+              "lazyRegistryLen": "2",
+              "lazyBg": "rgb(240, 249, 255)",
+              "lazyBorderTopColor": "rgb(14, 165, 233)",
+              "lazyAfterContent": "\"끝\"",
+              "mainLoadedCount": 0,
+              "mainLoadedStatuses": [],
+              "lazyLoadedCount": 0,
+              "lazyLoadedStatuses": [],
+              "allFonts": []
+            },
+            "consoleErrors": [],
+            "pageErrors": [],
+            "badResponses": [],
+            "otsErrors": [],
+            "requestFailed": [],
+            "cdnRequestsCount": 4,
+            "cdnFontRequests": [],
+            "cdnCssRequests": [
+              "assets/entry-app-CK_TZd1A.css",
+              "assets/LazyPanel-Clb5g1VE.css"
+            ]
+          }
+        },
+        "B-manifest-patched": {
+          "approach": "B",
+          "manifestEnabled": true,
+          "patchManifest": true,
+          "hasIndexHtml": false,
+          "circularGraph": {
+            "jsFiles": [
+              "assets/LazyPanel-DMgvmPiz.js",
+              "assets/entry-app-DbeNCLuI.js"
+            ],
+            "edges": {
+              "assets/LazyPanel-DMgvmPiz.js": [
+                "assets/entry-app-DbeNCLuI.js"
+              ],
+              "assets/entry-app-DbeNCLuI.js": [
+                "assets/LazyPanel-DMgvmPiz.js"
+              ]
+            },
+            "mutualPairs": [
+              [
+                "assets/LazyPanel-DMgvmPiz.js",
+                "assets/entry-app-DbeNCLuI.js"
+              ]
+            ],
+            "hasMutualCycle": true
+          },
+          "allCssUrlsUseCdn": true,
+          "cssUrls": [
+            {
+              "cssFile": "assets/fonts-9233c28a.css",
+              "url": "https://cdn.example.com/static/assets/Pretendard-Regular-2e7177e0.woff2"
+            },
+            {
+              "cssFile": "assets/fonts-9233c28a.css",
+              "url": "https://cdn.example.com/static/assets/Pretendard-Regular-2e7177e0.woff2"
+            }
+          ],
+          "extractionCheck": {
+            "pass": true,
+            "deadCodeLeaked": false,
+            "commentsLeaked": false,
+            "ssrTemplateExtracted": false,
+            "details": {
+              "htmlOnly": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "제",
+                  "목",
+                  "표",
+                  "시",
+                  "영",
+                  "역"
+                ],
+                "missingFromCmap": [
+                  "제",
+                  "목",
+                  "표",
+                  "시",
+                  "영",
+                  "역"
+                ]
+              },
+              "mainJs": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "lazyJs": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "cssContent": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "extraB2Delta": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "deadCode": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "끅",
+                  "늣",
+                  "댇",
+                  "땟",
+                  "뚸",
+                  "랃",
+                  "뢨"
+                ],
+                "missingFromCmap": [
+                  "끅",
+                  "늣",
+                  "댇",
+                  "땟",
+                  "뚸",
+                  "랃",
+                  "뢨"
+                ]
+              },
+              "comments": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "릫",
+                  "몺",
+                  "뮼",
+                  "벶",
+                  "붸",
+                  "뺪",
+                  "뾷"
+                ],
+                "missingFromCmap": [
+                  "릫",
+                  "몺",
+                  "뮼",
+                  "벶",
+                  "붸",
+                  "뺪",
+                  "뾷"
+                ]
+              },
+              "ssrTemplateOnly": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "서",
+                  "버",
+                  "전",
+                  "용",
+                  "문",
+                  "자"
+                ],
+                "missingFromCmap": [
+                  "서",
+                  "버",
+                  "전",
+                  "용",
+                  "문",
+                  "자"
+                ]
+              }
+            }
+          },
+          "ssrTemplateOnlyExtracted": false,
+          "manifestIntegrity": {
+            "pass": true,
+            "entryCount": 2,
+            "brokenRefs": [],
+            "hasRawFonts": false
+          },
+          "manifestSyncStage": "generateBundle",
+          "rawManifestContainsFontsCss": false,
+          "rawManifestContainsWoff2": false,
+          "fontsCssDiscoverableInManifest": true,
+          "fontsCssFileName": "assets/fonts-9233c28a.css",
+          "emittedCssFiles": [
+            "assets/LazyPanel-Clb5g1VE.css",
+            "assets/entry-app-CK_TZd1A.css",
+            "assets/fonts-9233c28a.css"
+          ],
+          "emittedWoff2Files": [
+            "assets/Pretendard-Regular-2e7177e0.woff2"
+          ],
+          "chrome": {
+            "pass": true,
+            "fontsLoadedOk": true,
+            "lazyCssOk": true,
+            "circularOk": true,
+            "probe": {
+              "circularCount": 2,
+              "mainBadge": "[순환-1] 메인",
+              "mainText": "안녕하세요반갑습니다 [순환-1] 메인",
+              "mainFontFamily": "SpikePretendard, sans-serif",
+              "extraText": "가나다똠똡",
+              "lazyMounted": true,
+              "lazyText": "지연패널로드완료 [순환-2] 지연",
+              "lazyRegistryLen": "2",
+              "lazyBg": "rgb(240, 249, 255)",
+              "lazyBorderTopColor": "rgb(14, 165, 233)",
+              "lazyAfterContent": "\"끝\"",
+              "mainLoadedCount": 1,
+              "mainLoadedStatuses": [
+                {
+                  "family": "SpikePretendard",
+                  "status": "loaded"
+                }
+              ],
+              "lazyLoadedCount": 1,
+              "lazyLoadedStatuses": [
+                {
+                  "family": "SpikePretendardLazy",
+                  "status": "loaded"
+                }
+              ],
+              "allFonts": [
+                {
+                  "family": "SpikePretendard",
+                  "status": "loaded"
+                },
+                {
+                  "family": "SpikePretendardLazy",
+                  "status": "loaded"
+                }
+              ]
+            },
+            "consoleErrors": [],
+            "pageErrors": [],
+            "badResponses": [],
+            "otsErrors": [],
+            "requestFailed": [],
+            "cdnRequestsCount": 6,
+            "cdnFontRequests": [
+              "assets/Pretendard-Regular-2e7177e0.woff2"
+            ],
+            "cdnCssRequests": [
+              "assets/entry-app-CK_TZd1A.css",
+              "assets/fonts-9233c28a.css",
+              "assets/LazyPanel-Clb5g1VE.css"
+            ]
+          }
+        },
+        "B-no-manifest": {
+          "approach": "B",
+          "manifestEnabled": false,
+          "patchManifest": false,
+          "hasIndexHtml": false,
+          "circularGraph": {
+            "jsFiles": [
+              "assets/LazyPanel-DMgvmPiz.js",
+              "assets/entry-app-DbeNCLuI.js"
+            ],
+            "edges": {
+              "assets/LazyPanel-DMgvmPiz.js": [
+                "assets/entry-app-DbeNCLuI.js"
+              ],
+              "assets/entry-app-DbeNCLuI.js": [
+                "assets/LazyPanel-DMgvmPiz.js"
+              ]
+            },
+            "mutualPairs": [
+              [
+                "assets/LazyPanel-DMgvmPiz.js",
+                "assets/entry-app-DbeNCLuI.js"
+              ]
+            ],
+            "hasMutualCycle": true
+          },
+          "allCssUrlsUseCdn": true,
+          "cssUrls": [
+            {
+              "cssFile": "assets/fonts-9233c28a.css",
+              "url": "https://cdn.example.com/static/assets/Pretendard-Regular-2e7177e0.woff2"
+            },
+            {
+              "cssFile": "assets/fonts-9233c28a.css",
+              "url": "https://cdn.example.com/static/assets/Pretendard-Regular-2e7177e0.woff2"
+            }
+          ],
+          "extractionCheck": {
+            "pass": true,
+            "deadCodeLeaked": false,
+            "commentsLeaked": false,
+            "ssrTemplateExtracted": false,
+            "details": {
+              "htmlOnly": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "제",
+                  "목",
+                  "표",
+                  "시",
+                  "영",
+                  "역"
+                ],
+                "missingFromCmap": [
+                  "제",
+                  "목",
+                  "표",
+                  "시",
+                  "영",
+                  "역"
+                ]
+              },
+              "mainJs": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "lazyJs": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "cssContent": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "extraB2Delta": {
+                "presentInExtract": true,
+                "presentInSubsetCmap": true,
+                "missingFromExtract": [],
+                "missingFromCmap": []
+              },
+              "deadCode": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "끅",
+                  "늣",
+                  "댇",
+                  "땟",
+                  "뚸",
+                  "랃",
+                  "뢨"
+                ],
+                "missingFromCmap": [
+                  "끅",
+                  "늣",
+                  "댇",
+                  "땟",
+                  "뚸",
+                  "랃",
+                  "뢨"
+                ]
+              },
+              "comments": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "릫",
+                  "몺",
+                  "뮼",
+                  "벶",
+                  "붸",
+                  "뺪",
+                  "뾷"
+                ],
+                "missingFromCmap": [
+                  "릫",
+                  "몺",
+                  "뮼",
+                  "벶",
+                  "붸",
+                  "뺪",
+                  "뾷"
+                ]
+              },
+              "ssrTemplateOnly": {
+                "presentInExtract": false,
+                "presentInSubsetCmap": false,
+                "missingFromExtract": [
+                  "서",
+                  "버",
+                  "전",
+                  "용",
+                  "문",
+                  "자"
+                ],
+                "missingFromCmap": [
+                  "서",
+                  "버",
+                  "전",
+                  "용",
+                  "문",
+                  "자"
+                ]
+              }
+            }
+          },
+          "ssrTemplateOnlyExtracted": false,
+          "manifestIntegrity": null,
+          "manifestSyncStage": "none",
+          "rawManifestContainsFontsCss": null,
+          "rawManifestContainsWoff2": null,
+          "fontsCssDiscoverableInManifest": null,
+          "fontsCssFileName": "assets/fonts-9233c28a.css",
+          "emittedCssFiles": [
+            "assets/LazyPanel-Clb5g1VE.css",
+            "assets/entry-app-CK_TZd1A.css",
+            "assets/fonts-9233c28a.css"
+          ],
+          "emittedWoff2Files": [
+            "assets/Pretendard-Regular-2e7177e0.woff2"
+          ],
+          "chrome": null
+        }
+      }
+    }
+  },
+  "summary": {
+    "suite1AllPass": true,
+    "suite2AllPass": false,
+    "suite3AllPass": true,
+    "suite4aSpaRenderBuiltUrlAllPass": true,
+    "suite4bSsrManifestPatchedAllPass": true,
+    "suite4bSsrUnpatchedBAllPass": false,
+    "ssrTemplateExtractedAny": false
+  }
+}
