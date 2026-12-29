@@ -10,5 +10,13 @@ repository.workspace = true
 [lib]
 crate-type = ["rlib"]
 
+[dependencies]
+read-fonts.workspace = true
+serde.workspace = true
+skera.workspace = true
+skrifa.workspace = true
+thiserror.workspace = true
+wuff.workspace = true
+
 [lints]
 workspace = true

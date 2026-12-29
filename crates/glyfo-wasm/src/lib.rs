@@ -1,11 +1,99 @@
-//! Internal `wasm-bindgen` adapter exposing the `glyfo` core crate to JS/TS.
+//! Minimal internal `wasm-bindgen` adapter exposing `glyfo::FontSession` to JS/TS.
 
-use wasm_bindgen::prelude::wasm_bindgen;
+use std::fmt::Display;
 
-/// Returns the current `glyfo` core crate version.
+use glyfo::SubsetOptions;
+use wasm_bindgen::prelude::*;
+
+fn to_js_err(err: impl Display) -> JsValue {
+    JsValue::from_str(&err.to_string())
+}
+
+fn parse_options(options_json: Option<&str>) -> Result<SubsetOptions, String> {
+    let Some(raw) = options_json
+        .map(str::trim)
+        .filter(|value| !value.is_empty())
+    else {
+        return Ok(SubsetOptions::default());
+    };
+    if !raw.starts_with('{') {
+        return Err("Invalid subset options JSON: expected a JSON object".to_owned());
+    }
+    serde_json::from_str(raw).map_err(|err| format!("Invalid subset options JSON: {err}"))
+}
+
+/// Subset result bundling SFNT bytes and serialized diagnostic metadata.
 #[wasm_bindgen]
-pub fn version() -> String {
-    glyfo::version().to_owned()
+pub struct SubsetOutput {
+    diagnostics_json: String,
+    sfnt_bytes: Vec<u8>,
+}
+
+#[wasm_bindgen]
+impl SubsetOutput {
+    /// Returns a copy of the emitted subset SFNT bytes.
+    pub fn sfnt_bytes(&self) -> Vec<u8> {
+        self.sfnt_bytes.clone()
+    }
+
+    /// Returns serialized [`glyfo::SubsetDiagnostics`] JSON.
+    pub fn diagnostics_json(&self) -> String {
+        self.diagnostics_json.clone()
+    }
+}
+
+/// Stateful font session that decodes WOFF2 once and reuses cached SFNT and `cmap` state.
+#[wasm_bindgen]
+pub struct FontSession {
+    inner: glyfo::FontSession,
+}
+
+#[wasm_bindgen]
+impl FontSession {
+    /// Constructs a font session from SFNT or WOFF2 bytes.
+    #[wasm_bindgen(constructor)]
+    pub fn new(font_bytes: &[u8]) -> Result<FontSession, JsValue> {
+        let inner = glyfo::FontSession::new(font_bytes).map_err(to_js_err)?;
+        Ok(Self { inner })
+    }
+
+    /// Returns the lowercase input container format (`"sfnt"` or `"woff2"`).
+    pub fn input_format(&self) -> String {
+        self.inner.input_format().as_str().to_owned()
+    }
+
+    /// Lists all mapped Unicode codepoints in ascending order.
+    pub fn mapped_codepoints(&self) -> Vec<u32> {
+        self.inner.mapped_codepoints()
+    }
+
+    /// Extracts minimal OpenType metadata as JSON.
+    pub fn metadata_json(&self) -> Result<String, JsValue> {
+        let metadata = self.inner.metadata().map_err(to_js_err)?;
+        serde_json::to_string(&metadata).map_err(to_js_err)
+    }
+
+    /// Measures unscaled horizontal advance widths as JSON for `codepoints`.
+    pub fn glyph_advances_json(&self, codepoints: &[u32]) -> Result<String, JsValue> {
+        let advances = self.inner.glyph_advances(codepoints).map_err(to_js_err)?;
+        serde_json::to_string(&advances).map_err(to_js_err)
+    }
+
+    /// Subsets the font and returns SFNT bytes alongside diagnostics JSON.
+    #[allow(clippy::needless_pass_by_value)]
+    pub fn subset(
+        &self,
+        codepoints: &[u32],
+        options_json: Option<String>,
+    ) -> Result<SubsetOutput, JsValue> {
+        let options = parse_options(options_json.as_deref()).map_err(to_js_err)?;
+        let result = self.inner.subset(codepoints, &options).map_err(to_js_err)?;
+        let diagnostics_json = serde_json::to_string(&result.diagnostics).map_err(to_js_err)?;
+        Ok(SubsetOutput {
+            diagnostics_json,
+            sfnt_bytes: result.sfnt_bytes,
+        })
+    }
 }
 
 #[cfg(test)]
@@ -13,7 +101,63 @@ mod tests {
     use super::*;
 
     #[test]
-    fn matches_core_version() {
-        assert_eq!(version(), glyfo::version());
+    fn parses_default_and_empty_options() {
+        assert_eq!(parse_options(None).unwrap(), SubsetOptions::default());
+        assert_eq!(parse_options(Some("")).unwrap(), SubsetOptions::default());
+        assert_eq!(
+            parse_options(Some("   ")).unwrap(),
+            SubsetOptions::default()
+        );
+        assert_eq!(parse_options(Some("{}")).unwrap(), SubsetOptions::default());
+    }
+
+    #[test]
+    fn rejects_non_object_options_json() {
+        for raw in [
+            "[]",
+            "[true]",
+            r#"[true,["ss02"]]"#,
+            "null",
+            "123",
+            "true",
+            r#""str""#,
+        ] {
+            let err = parse_options(Some(raw)).unwrap_err();
+            assert!(
+                err.contains("expected a JSON object"),
+                "expected object rejection for {raw}, got: {err}"
+            );
+        }
+    }
+
+    #[test]
+    fn parses_custom_options() {
+        let parsed = parse_options(Some(
+            r#"{"preserveAllFeatures":true,"extraFeatures":["ss02"]}"#,
+        ))
+        .unwrap();
+        assert!(parsed.preserve_all_features);
+        assert_eq!(parsed.extra_features, vec!["ss02"]);
+    }
+
+    #[test]
+    fn rejects_unknown_option_fields() {
+        let err = parse_options(Some(r#"{"retainGids":true}"#)).unwrap_err();
+        assert!(err.contains("Invalid subset options JSON"));
+    }
+
+    #[test]
+    fn rejects_invalid_options_json() {
+        let err = parse_options(Some("{not valid json")).unwrap_err();
+        assert!(err.contains("Invalid subset options JSON"));
+    }
+
+    #[test]
+    fn rejects_duplicate_option_keys() {
+        let err = parse_options(Some(
+            r#"{"preserveAllFeatures":true,"preserveAllFeatures":false}"#,
+        ))
+        .unwrap_err();
+        assert!(err.contains("duplicate field"));
     }
 }

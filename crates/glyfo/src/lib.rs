@@ -1,20 +1,16 @@
-//! Pure Rust font subsetting and optimization core for glyfo.
+//! Pure Rust font subsetting and optimization core for `glyfo`.
 
-/// Current crate version.
-pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+mod cmap;
+mod decode;
+mod error;
+mod metadata;
+mod session;
+mod subset;
 
-/// Returns the current `glyfo` core crate version.
-pub const fn version() -> &'static str {
-    VERSION
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn returns_package_version() {
-        assert_eq!(version(), env!("CARGO_PKG_VERSION"));
-        assert_ne!(version(), "");
-    }
-}
+pub use decode::InputFormat;
+pub use error::{GlyfoError, Result};
+pub use metadata::{
+    FontMetadata, FontMetrics, FontNames, GlyphAdvance, OutlineFormat, VariationAxis,
+};
+pub use session::FontSession;
+pub use subset::{SubsetDiagnostics, SubsetOptions, SubsetResult};

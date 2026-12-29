@@ -82,3 +82,6 @@ jobs:
 
       - name: Build and optimize WASM
         run: node scripts/build-wasm.mjs
+
+      - name: Test compiled WASM
+        run: node scripts/test-wasm.mjs
