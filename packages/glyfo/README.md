@@ -17,6 +17,7 @@ pnpm add -D glyfo
 
 ```ts
 import { defineConfig } from 'vite';
+import { UnicodeRange } from 'glyfo';
 import { glyfo } from 'glyfo/vite';
 
 export default defineConfig({
@@ -31,7 +32,7 @@ export default defineConfig({
         },
       ],
       extraChars: '0123456789',
-      unicodeRanges: ['U+0020-007E'],
+      unicodeRanges: [UnicodeRange.ascii],
     }),
   ],
 });
@@ -39,15 +40,15 @@ export default defineConfig({
 
 ### Options
 
-| Option                | Type                                            | Default     | Description                                                                                                                  |
-| --------------------- | ----------------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `fonts`               | `FontFace[]`                                    | required    | Font faces (`family`, `src`, optional `weight`, `style`, `display`, `unicodeRange`, `preserveAllFeatures`, `extraFeatures`). |
-| `extraChars`          | `string`                                        | `undefined` | Extra characters always included alongside extracted bundle text.                                                            |
-| `unicodeRanges`       | `string \| string[]`                            | `undefined` | CSS-style `U+...` ranges always included.                                                                                    |
-| `preserveAllFeatures` | `boolean`                                       | `false`     | Retain all OpenType layout features instead of the default web subset.                                                       |
-| `extraFeatures`       | `string[]`                                      | `[]`        | Additional 4-byte OpenType feature tags to keep (e.g. `['ss02']`).                                                           |
-| `cache`               | `boolean \| { dir?: string; version?: string }` | `true`      | Content-addressed disk cache under `node_modules/.cache/glyfo`.                                                              |
-| `manifest`            | `boolean`                                       | `true`      | Patch `.vite/manifest.json` entry `css`/`assets` when `build.manifest` is enabled.                                           |
+| Option                | Type                                            | Default     | Description                                                                                                                                       |
+| --------------------- | ----------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fonts`               | `FontFace[]`                                    | required    | Font faces (`family`, `src`, optional `weight`, `style`, `display`, `unicodeRange`, `preserveAllFeatures`, `extraFeatures`).                      |
+| `extraChars`          | `string`                                        | `undefined` | Extra characters always included alongside extracted bundle text.                                                                                 |
+| `unicodeRanges`       | `string \| string[]`                            | `undefined` | CSS-style `U+...` ranges always included (also available as `UnicodeRange` presets: `ascii`, `latin`, `hangulSyllables`, `hangulJamo`, `hangul`). |
+| `preserveAllFeatures` | `boolean`                                       | `false`     | Retain all OpenType layout features instead of the default web subset.                                                                            |
+| `extraFeatures`       | `string[]`                                      | `[]`        | Additional 4-byte OpenType feature tags to keep (e.g. `['ss02']`).                                                                                |
+| `cache`               | `boolean \| { dir?: string; version?: string }` | `true`      | Content-addressed disk cache under `node_modules/.cache/glyfo`.                                                                                   |
+| `manifest`            | `boolean`                                       | `true`      | Patch `.vite/manifest.json` entry `css`/`assets` when `build.manifest` is enabled.                                                                |
 
 Production builds emit hashed `.woff2` files and a standalone `assets/fonts-<hash>.css` linked from HTML assets without mutating existing JS or CSS chunks, respecting `base` and `experimental.renderBuiltUrl`. Dev mode serves original fonts with `Cache-Control: no-store` and matching `@font-face` rules.
 

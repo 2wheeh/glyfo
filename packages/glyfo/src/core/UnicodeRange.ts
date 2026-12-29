@@ -2,6 +2,21 @@ import * as Scalar from '../internal/Scalar.ts';
 
 export type Input = string | readonly string[];
 
+/** Printable Basic Latin / ASCII characters (`U+0020-007E`). */
+export const ascii = 'U+0020-007E';
+
+/** Printable Basic Latin and Latin-1 Supplement characters (`U+0020-007E, U+00A0-00FF`). */
+export const latin = `${ascii}, U+00A0-00FF`;
+
+/** Modern Hangul Syllables block (`U+AC00-D7A3`). */
+export const hangulSyllables = 'U+AC00-D7A3';
+
+/** Modern Hangul Compatibility Jamo (`U+3131-3163`, ㄱ–ㅎ and ㅏ–ㅣ). */
+export const hangulJamo = 'U+3131-3163';
+
+/** Modern Hangul syllables and compatibility jamo (`U+AC00-D7A3, U+3131-3163`). */
+export const hangul = `${hangulSyllables}, ${hangulJamo}`;
+
 function parseSingleToken(rawToken: string): { start: number; end: number } | { error: string } {
   const token = rawToken.trim();
   if (token.length === 0) {

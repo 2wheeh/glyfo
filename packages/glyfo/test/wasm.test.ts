@@ -1,11 +1,11 @@
 import { existsSync } from 'node:fs';
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 
-import { Font } from '../src/index.ts';
+import { Font, UnicodeRange } from '../src/index.ts';
 import {
   ALL_CODEPOINTS,
   createTempDirTracker,
@@ -16,6 +16,7 @@ import {
 const testDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(testDir, '../../..');
 const wasmJsPath = path.join(repoRoot, 'crates', 'glyfo-wasm', 'pkg', 'glyfo_wasm.js');
+const pretendardPath = path.join(repoRoot, '.fixtures', 'fonts', 'PretendardVariable.ttf');
 
 function buildTruncatedMaxpSfnt(): Uint8Array {
   const head = Buffer.alloc(54);
@@ -293,4 +294,34 @@ describe('WASM integration', () => {
       recovery.free();
     }
   });
+
+  it.skipIf(!existsSync(pretendardPath))(
+    'covers all UnicodeRange presets on PretendardVariable.ttf without missing-glyph warnings',
+    async () => {
+      const fontBytes = await readFile(pretendardPath);
+      const session = await Font.open(fontBytes);
+      try {
+        const mapped = new Set(session.mappedCodepoints());
+        for (const preset of [
+          UnicodeRange.ascii,
+          UnicodeRange.latin,
+          UnicodeRange.hangulSyllables,
+          UnicodeRange.hangulJamo,
+          UnicodeRange.hangul,
+        ]) {
+          expect(UnicodeRange.parse(preset).every((cp) => mapped.has(cp))).toBe(true);
+        }
+
+        const result = await session.subset({
+          codepoints: UnicodeRange.parse([UnicodeRange.latin, UnicodeRange.hangul]),
+          format: 'sfnt',
+        });
+        expect(result.diagnostics.missingCount).toBe(0);
+        expect(result.diagnostics.matchedCount).toBe(191 + 11_223);
+        expect(result.diagnostics.warning).toBeNull();
+      } finally {
+        session.free();
+      }
+    },
+  );
 });
