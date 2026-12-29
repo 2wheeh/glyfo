@@ -8,3 +8,5 @@ dist/
 .DS_Store
 spikes/**/out/
 spikes/**/tmp/
+coverage/
+pnpm-debug.log*
