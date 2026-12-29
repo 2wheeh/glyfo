@@ -473,44 +473,16 @@ pub fn synthetic_ttf() -> Vec<u8> {
 }
 
 pub fn synthetic_ttf_with_truncated_maxp() -> Vec<u8> {
-    let mut tables = base_tables();
-    for (tag, data) in &mut tables {
-        if *tag == b"maxp" {
-            *data = vec![0x00, 0x01];
-        }
-    }
-    assemble_sfnt(tables)
+    with_replaced_table(*b"maxp", vec![0x00, 0x01])
 }
 
 pub fn synthetic_ttf_with_v1_short_maxp() -> Vec<u8> {
-    let mut tables = base_tables();
-    for (tag, data) in &mut tables {
-        if *tag == b"maxp" {
-            *data = vec![0x00, 0x01, 0x00, 0x00, 0x00, 0x05];
-        }
-    }
-    assemble_sfnt(tables)
+    with_replaced_table(*b"maxp", vec![0x00, 0x01, 0x00, 0x00, 0x00, 0x05])
 }
 
 pub fn synthetic_ttf_with_truncated_cmap() -> Vec<u8> {
-    let mut cmap = Vec::new();
-    push_u16(&mut cmap, 0);
-    push_u16(&mut cmap, 1);
-    push_u16(&mut cmap, 3);
-    push_u16(&mut cmap, 1);
-    push_u32(&mut cmap, 12);
     // Truncated Format 4 subtable header (only 4 bytes instead of 14+).
-    push_u16(&mut cmap, 4);
-    push_u16(&mut cmap, 32);
-
-    let mut tables = base_tables();
-    for (tag, data) in &mut tables {
-        if *tag == b"cmap" {
-            *data = cmap;
-            break;
-        }
-    }
-    assemble_sfnt(tables)
+    with_replaced_table(*b"cmap", build_single_subtable_cmap(3, 1, &[0, 4, 0, 32]))
 }
 
 pub fn synthetic_ttf_with_oob_cmap_gid() -> Vec<u8> {
@@ -541,24 +513,7 @@ pub fn synthetic_ttf_with_oob_cmap_gid() -> Vec<u8> {
     for _ in 0..seg_count {
         push_u16(&mut fmt4, 0);
     }
-
-    let fmt4_off = 4_u32 + 8;
-    let mut cmap = Vec::new();
-    push_u16(&mut cmap, 0);
-    push_u16(&mut cmap, 1);
-    push_u16(&mut cmap, 3);
-    push_u16(&mut cmap, 1);
-    push_u32(&mut cmap, fmt4_off);
-    cmap.extend_from_slice(&fmt4);
-
-    let mut tables = base_tables();
-    for (tag, data) in &mut tables {
-        if *tag == b"cmap" {
-            *data = cmap;
-            break;
-        }
-    }
-    assemble_sfnt(tables)
+    with_replaced_table(*b"cmap", build_single_subtable_cmap(3, 1, &fmt4))
 }
 
 pub fn synthetic_ttf_with_mac_roman_names() -> Vec<u8> {
@@ -579,23 +534,11 @@ pub fn synthetic_ttf_without_table(removed_tag: [u8; 4]) -> Vec<u8> {
 }
 
 pub fn synthetic_ttf_with_uvs() -> Vec<u8> {
-    let mut tables = base_tables();
-    for (tag, data) in &mut tables {
-        if *tag == b"cmap" {
-            *data = build_cmap_table(true);
-        }
-    }
-    assemble_sfnt(tables)
+    with_replaced_table(*b"cmap", build_cmap_table(true))
 }
 
 pub fn synthetic_ttf_with_custom_names(records: &[(u16, u16, u16, u16, &str)]) -> Vec<u8> {
-    let mut tables = base_tables();
-    for (tag, data) in &mut tables {
-        if *tag == b"name" {
-            *data = build_name_table(records);
-        }
-    }
-    assemble_sfnt(tables)
+    with_replaced_table(*b"name", build_name_table(records))
 }
 
 pub fn synthetic_ttf_with_gsub() -> Vec<u8> {
@@ -608,89 +551,33 @@ pub fn synthetic_ttf_with_oob_format12_gid() -> Vec<u8> {
     // Format 12 cmap mapping '(' -> gid 1 and bidi mirror ')' -> out-of-range gid 99.
     let groups = [(0x0028_u32, 0x0028_u32, 1_u32), (0x0029, 0x0029, 99)];
     let mut fmt12 = Vec::new();
-    let fmt12_len = 16 + u32::try_from(groups.len()).expect("group count fits u32") * 12;
+    let count = u32::try_from(groups.len()).expect("group count fits u32");
     push_u16(&mut fmt12, 12);
     push_u16(&mut fmt12, 0);
-    push_u32(&mut fmt12, fmt12_len);
+    push_u32(&mut fmt12, 16 + count * 12);
     push_u32(&mut fmt12, 0);
-    push_u32(
-        &mut fmt12,
-        u32::try_from(groups.len()).expect("group count fits u32"),
-    );
+    push_u32(&mut fmt12, count);
     for (start, end, gid) in groups {
         push_u32(&mut fmt12, start);
         push_u32(&mut fmt12, end);
         push_u32(&mut fmt12, gid);
     }
-
-    let mut cmap = Vec::new();
-    push_u16(&mut cmap, 0);
-    push_u16(&mut cmap, 1);
-    push_u16(&mut cmap, 3);
-    push_u16(&mut cmap, 10);
-    push_u32(&mut cmap, 12);
-    cmap.extend_from_slice(&fmt12);
-
-    let mut tables = base_tables();
-    for (tag, data) in &mut tables {
-        if *tag == b"cmap" {
-            *data = cmap;
-            break;
-        }
-    }
-    assemble_sfnt(tables)
+    with_replaced_table(*b"cmap", build_single_subtable_cmap(3, 10, &fmt12))
 }
 
 pub fn synthetic_ttf_with_truncated_format12_cmap() -> Vec<u8> {
     // Format 12 cmap declaring numGroups = 1 with no group bytes.
-    let mut cmap = Vec::new();
-    push_u16(&mut cmap, 0);
-    push_u16(&mut cmap, 1);
-    push_u16(&mut cmap, 3);
-    push_u16(&mut cmap, 10);
-    push_u32(&mut cmap, 12);
-    push_u16(&mut cmap, 12);
-    push_u16(&mut cmap, 0);
-    push_u32(&mut cmap, 16);
-    push_u32(&mut cmap, 0);
-    push_u32(&mut cmap, 1);
-
-    let mut tables = base_tables();
-    for (tag, data) in &mut tables {
-        if *tag == b"cmap" {
-            *data = cmap;
-            break;
-        }
-    }
-    assemble_sfnt(tables)
+    let mut fmt12 = Vec::new();
+    push_u16(&mut fmt12, 12);
+    push_u16(&mut fmt12, 0);
+    push_u32(&mut fmt12, 16);
+    push_u32(&mut fmt12, 0);
+    push_u32(&mut fmt12, 1);
+    with_replaced_table(*b"cmap", build_single_subtable_cmap(3, 10, &fmt12))
 }
 
 pub fn synthetic_ttf_with_fvar_and_custom_names(records: &[(u16, u16, u16, u16, &str)]) -> Vec<u8> {
-    // Minimal spec-valid 36-byte fvar table: wght [100, 400, 900], axisNameID = 256.
-    let mut fvar = Vec::new();
-    push_u16(&mut fvar, 1);
-    push_u16(&mut fvar, 0);
-    push_u16(&mut fvar, 16);
-    push_u16(&mut fvar, 2);
-    push_u16(&mut fvar, 1);
-    push_u16(&mut fvar, 20);
-    push_u16(&mut fvar, 0);
-    push_u16(&mut fvar, 8);
-    fvar.extend_from_slice(b"wght");
-    push_u32(&mut fvar, 100 << 16);
-    push_u32(&mut fvar, 400 << 16);
-    push_u32(&mut fvar, 900 << 16);
-    push_u16(&mut fvar, 0);
-    push_u16(&mut fvar, 256);
-
-    let mut tables = base_tables();
-    for (tag, data) in &mut tables {
-        if *tag == b"name" {
-            *data = build_name_table(records);
-        }
-    }
-    tables.push((b"fvar", fvar));
-    assemble_sfnt(tables)
+    with_name_and_fvar(build_name_table(records))
 }
 
 pub fn synthetic_ttf_with_oob_uvs_gid() -> Vec<u8> {
@@ -705,41 +592,7 @@ pub fn synthetic_ttf_with_oob_uvs_gid() -> Vec<u8> {
     push_u32(&mut uvs_table, 1);
     push_u24(&mut uvs_table, 0x0000_0041);
     push_u16(&mut uvs_table, 99);
-
-    let mut cmap = build_cmap_table(false);
-    let record_count = 5_u16;
-    let delta = 8_u32;
-    cmap[2..4].copy_from_slice(&record_count.to_be_bytes());
-    let mut new_cmap = cmap[..4].to_vec();
-    for i in 0..4_usize {
-        let base = 4 + i * 8;
-        let plat = u16::from_be_bytes([cmap[base], cmap[base + 1]]);
-        let enc = u16::from_be_bytes([cmap[base + 2], cmap[base + 3]]);
-        let off = u32::from_be_bytes([
-            cmap[base + 4],
-            cmap[base + 5],
-            cmap[base + 6],
-            cmap[base + 7],
-        ]);
-        push_u16(&mut new_cmap, plat);
-        push_u16(&mut new_cmap, enc);
-        push_u32(&mut new_cmap, off + delta);
-    }
-    let uvs_off = u32::try_from(cmap.len()).expect("cmap len fits u32") + delta;
-    push_u16(&mut new_cmap, 0);
-    push_u16(&mut new_cmap, 5);
-    push_u32(&mut new_cmap, uvs_off);
-    new_cmap.extend_from_slice(&cmap[36..]);
-    new_cmap.extend_from_slice(&uvs_table);
-
-    let mut tables = base_tables();
-    for (tag, data) in &mut tables {
-        if *tag == b"cmap" {
-            *data = new_cmap;
-            break;
-        }
-    }
-    assemble_sfnt(tables)
+    with_replaced_table(*b"cmap", build_cmap_with_uvs_subtable(&uvs_table))
 }
 
 fn build_format13_subtable(groups: &[(u32, u32, u32)]) -> Vec<u8> {
@@ -769,7 +622,11 @@ fn build_single_subtable_cmap(platform: u16, encoding: u16, subtable: &[u8]) -> 
     cmap
 }
 
-fn with_replaced_table(target_tag: [u8; 4], new_data: Vec<u8>) -> Vec<u8> {
+fn with_replaced_and_added(
+    target_tag: [u8; 4],
+    new_data: Vec<u8>,
+    additions: Vec<(&'static [u8; 4], Vec<u8>)>,
+) -> Vec<u8> {
     let mut tables = base_tables();
     for (tag, data) in &mut tables {
         if **tag == target_tag {
@@ -777,7 +634,16 @@ fn with_replaced_table(target_tag: [u8; 4], new_data: Vec<u8>) -> Vec<u8> {
             break;
         }
     }
+    tables.extend(additions);
     assemble_sfnt(tables)
+}
+
+fn with_replaced_table(target_tag: [u8; 4], new_data: Vec<u8>) -> Vec<u8> {
+    with_replaced_and_added(target_tag, new_data, Vec::new())
+}
+
+fn with_name_and_fvar(name: Vec<u8>) -> Vec<u8> {
+    with_replaced_and_added(*b"name", name, vec![(b"fvar", build_wght_fvar())])
 }
 
 fn build_format4_two_seg(seg0_range_offset: u16, glyph_array: &[u16], extra_len: u16) -> Vec<u8> {
@@ -891,15 +757,7 @@ pub fn synthetic_ttf_with_format12_and_dmap_override() -> Vec<u8> {
     };
     let cmap = build_single_subtable_cmap(3, 10, &build_fmt12(1));
     let dmap = build_single_subtable_cmap(3, 10, &build_fmt12(2));
-    let mut tables = base_tables();
-    for (tag, data) in &mut tables {
-        if *tag == b"cmap" {
-            *data = cmap;
-            break;
-        }
-    }
-    tables.push((b"DMAP", dmap));
-    assemble_sfnt(tables)
+    with_replaced_and_added(*b"cmap", cmap, vec![(b"DMAP", dmap)])
 }
 
 pub fn synthetic_ttf_with_format4_missing_glyph_array_entry() -> Vec<u8> {
@@ -1064,16 +922,11 @@ pub fn synthetic_ttf_with_stat_and_gsub_feature_params_names(
     push_u16(&mut gsub, 1);
     push_u16(&mut gsub, 1);
 
-    let mut tables = base_tables();
-    for (tag, data) in &mut tables {
-        if *tag == b"name" {
-            *data = build_name_table(records);
-            break;
-        }
-    }
-    tables.push((b"GSUB", gsub));
-    tables.push((b"STAT", stat));
-    assemble_sfnt(tables)
+    with_replaced_and_added(
+        *b"name",
+        build_name_table(records),
+        vec![(b"GSUB", gsub), (b"STAT", stat)],
+    )
 }
 
 pub fn synthetic_ttf_with_duplicate_uvs_subtables(format14_first: bool) -> Vec<u8> {
@@ -1126,68 +979,16 @@ pub fn synthetic_ttf_with_duplicate_uvs_subtables(format14_first: bool) -> Vec<u
 }
 
 pub fn synthetic_ttf_with_corrupt_preferred_name() -> Vec<u8> {
-    let valid_records = [
-        (3_u16, 1_u16, 0x0409_u16, 1_u16, "Var Family"),
-        (3, 1, 0x0409, 2, "Regular"),
-        (3, 1, 0x0409, 4, "Var Family Regular"),
-        (3, 1, 0x0409, 6, "VarFamily-Regular"),
-        (3, 1, 0x0411, 256, "ウェイト"),
-    ];
-    let mut rows: Vec<(u16, u16, u16, u16, u16, u16)> = Vec::new();
-    let mut string_data = Vec::new();
-    for (plat, enc, lang, id, text) in valid_records {
-        let off = u16::try_from(string_data.len()).expect("offset fits u16");
-        for unit in text.encode_utf16() {
-            push_u16(&mut string_data, unit);
-        }
-        let len = u16::try_from(string_data.len()).expect("len fits u16") - off;
-        rows.push((plat, enc, lang, id, len, off));
-    }
-    // Corrupt English ID 256 record pointing out of bounds (0xFFFE).
-    rows.push((3, 1, 0x0409, 256, 4, 0xFFFE));
-    rows.sort_by_key(|(plat, enc, lang, id, _, _)| (*plat, *enc, *lang, *id));
-
-    let count = u16::try_from(rows.len()).expect("count fits u16");
-    let storage_offset = 6 + count * 12;
-    let mut name = Vec::new();
-    push_u16(&mut name, 0);
-    push_u16(&mut name, count);
-    push_u16(&mut name, storage_offset);
-    for (plat, enc, lang, id, len, off) in rows {
-        push_u16(&mut name, plat);
-        push_u16(&mut name, enc);
-        push_u16(&mut name, lang);
-        push_u16(&mut name, id);
-        push_u16(&mut name, len);
-        push_u16(&mut name, off);
-    }
-    name.extend_from_slice(&string_data);
-
-    let mut fvar = Vec::new();
-    push_u16(&mut fvar, 1);
-    push_u16(&mut fvar, 0);
-    push_u16(&mut fvar, 16);
-    push_u16(&mut fvar, 2);
-    push_u16(&mut fvar, 1);
-    push_u16(&mut fvar, 20);
-    push_u16(&mut fvar, 0);
-    push_u16(&mut fvar, 8);
-    fvar.extend_from_slice(b"wght");
-    push_u32(&mut fvar, 100 << 16);
-    push_u32(&mut fvar, 400 << 16);
-    push_u32(&mut fvar, 900 << 16);
-    push_u16(&mut fvar, 0);
-    push_u16(&mut fvar, 256);
-
-    let mut tables = base_tables();
-    for (tag, data) in &mut tables {
-        if *tag == b"name" {
-            *data = name;
-            break;
-        }
-    }
-    tables.push((b"fvar", fvar));
-    assemble_sfnt(tables)
+    let name = build_raw_name_table(&[
+        (3, 1, 0x0409, 1, Some("Var Family"), 0, 0),
+        (3, 1, 0x0409, 2, Some("Regular"), 0, 0),
+        (3, 1, 0x0409, 4, Some("Var Family Regular"), 0, 0),
+        (3, 1, 0x0409, 6, Some("VarFamily-Regular"), 0, 0),
+        // Corrupt English ID 256 record pointing out of bounds (0xFFFE).
+        (3, 1, 0x0409, 256, None, 4, 0xFFFE),
+        (3, 1, 0x0411, 256, Some("ウェイト"), 0, 0),
+    ]);
+    with_name_and_fvar(name)
 }
 
 fn build_wght_fvar() -> Vec<u8> {
@@ -1258,15 +1059,7 @@ pub fn synthetic_ttf_with_duplicate_name_keys_fvar() -> Vec<u8> {
         (3, 1, 0x0411, 1, Some("重複"), 0, 0),
         (3, 1, 0x0411, 256, Some("ウェイト"), 0, 0),
     ]);
-    let mut tables = base_tables();
-    for (tag, data) in &mut tables {
-        if *tag == b"name" {
-            *data = name;
-            break;
-        }
-    }
-    tables.push((b"fvar", build_wght_fvar()));
-    assemble_sfnt(tables)
+    with_name_and_fvar(name)
 }
 
 pub fn synthetic_ttf_with_duplicate_corrupt_name_key_fvar() -> Vec<u8> {
@@ -1279,15 +1072,7 @@ pub fn synthetic_ttf_with_duplicate_corrupt_name_key_fvar() -> Vec<u8> {
         (3, 1, 0x0409, 256, Some("Weight"), 0, 0),
         (3, 1, 0x0411, 256, Some("ウェイト"), 0, 0),
     ]);
-    let mut tables = base_tables();
-    for (tag, data) in &mut tables {
-        if *tag == b"name" {
-            *data = name;
-            break;
-        }
-    }
-    tables.push((b"fvar", build_wght_fvar()));
-    assemble_sfnt(tables)
+    with_name_and_fvar(name)
 }
 
 #[derive(Clone, Copy)]

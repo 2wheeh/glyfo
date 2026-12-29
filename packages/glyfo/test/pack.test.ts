@@ -1,15 +1,14 @@
 import { execFile } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, stat, symlink, writeFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
-import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 
-import { SYNTHETIC_WOFF2 } from './fixtures.ts';
+import { createTempDirTracker, SYNTHETIC_WOFF2 } from './fixtures.ts';
 
 const execFileAsync = promisify(execFile);
 
@@ -48,17 +47,9 @@ try {
 assert.equal(glyfo({ fonts: [] }).name, 'glyfo');
 `;
 
-const tempDirs: string[] = [];
+const { makeTempDir, cleanup } = createTempDirTracker('glyfo-pack-test-');
 
-async function makeTempDir(): Promise<string> {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'glyfo-pack-test-'));
-  tempDirs.push(dir);
-  return dir;
-}
-
-afterEach(async () => {
-  await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
-});
+afterEach(cleanup);
 
 describe('packed tarball smoke test', () => {
   it('packs glyfo and runs cleanly from an isolated consumer directory', async () => {
@@ -83,12 +74,11 @@ describe('packed tarball smoke test', () => {
 
     const tgzFiles = (await readdir(packDir)).filter((name) => name.endsWith('.tgz'));
     expect(tgzFiles).toHaveLength(1);
-    const tgzName = tgzFiles[0];
-    expect(tgzName).toBeDefined();
+    const tgzName = tgzFiles[0] as string;
 
     await execFileAsync('tar', [
       '-xzf',
-      path.join(packDir, tgzName as string),
+      path.join(packDir, tgzName),
       '-C',
       installedGlyfoDir,
       '--strip-components=1',
@@ -104,7 +94,6 @@ describe('packed tarball smoke test', () => {
 
     for (const file of REQUIRED_WASM_FILES) {
       const filePath = path.join(installedGlyfoDir, 'dist', 'wasm', file);
-      expect(existsSync(filePath)).toBe(true);
       expect((await stat(filePath)).size).toBeGreaterThan(0);
     }
 

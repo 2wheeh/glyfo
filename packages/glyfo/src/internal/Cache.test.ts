@@ -1,9 +1,9 @@
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import os from 'node:os';
+import { readdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
 import { afterEach, describe, expect, it } from 'vite-plus/test';
 
+import { createTempDirTracker } from '../../test/fixtures.ts';
 import type * as Font from '../core/Font.ts';
 import * as Cache from './Cache.ts';
 
@@ -29,17 +29,9 @@ function makeDiagnostics(overrides: Partial<Font.Diagnostics> = {}): Font.Diagno
   };
 }
 
-const tempDirs: string[] = [];
+const { makeTempDir, cleanup } = createTempDirTracker('glyfo-cache-');
 
-async function makeTempDir(): Promise<string> {
-  const dir = await mkdtemp(path.join(os.tmpdir(), 'glyfo-cache-'));
-  tempDirs.push(dir);
-  return dir;
-}
-
-afterEach(async () => {
-  await Promise.all(tempDirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
-});
+afterEach(cleanup);
 
 describe('Cache', () => {
   it('computes canonical keys sensitive to inputs and options', () => {
@@ -153,15 +145,5 @@ describe('Cache', () => {
 
     // Corrupt file should have been unlinked.
     expect(await readdir(dir)).toEqual([]);
-
-    // Sanity check that a valid entry survives untouched.
-    await Cache.write(
-      dir,
-      'good',
-      validBytes,
-      makeDiagnostics({ outputFormat: 'woff2', outputBytes: validBytes.length }),
-    );
-    const saved = await readFile(path.join(dir, 'good.glyfo'));
-    expect(saved.byteLength).toBeGreaterThan(9);
   });
 });
