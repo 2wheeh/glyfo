@@ -1,5 +1,7 @@
 //! Font format detection and WOFF2-to-SFNT normalization.
 
+use std::fmt;
+
 use serde::Serialize;
 
 use crate::error::{GlyfoError, Result};
@@ -25,6 +27,18 @@ impl InputFormat {
     }
 }
 
+impl AsRef<str> for InputFormat {
+    fn as_ref(&self) -> &str {
+        self.as_str()
+    }
+}
+
+impl fmt::Display for InputFormat {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
 /// Decoded SFNT bytes paired with original container metadata.
 pub(crate) struct DecodedFont {
     pub(crate) sfnt_bytes: Vec<u8>,
@@ -34,7 +48,7 @@ pub(crate) struct DecodedFont {
 
 /// Detects the font container format from the leading 4-byte signature.
 pub(crate) fn detect_format(bytes: &[u8]) -> Result<InputFormat> {
-    let Some(header) = bytes.get(0..4) else {
+    let Some(header) = bytes.first_chunk::<4>() else {
         return Err(GlyfoError::InputTooShort { len: bytes.len() });
     };
 

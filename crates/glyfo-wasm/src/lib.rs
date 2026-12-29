@@ -1,13 +1,7 @@
 //! Minimal internal `wasm-bindgen` adapter exposing `glyfo::FontSession` to JS/TS.
 
-use std::fmt::Display;
-
 use glyfo::SubsetOptions;
 use wasm_bindgen::prelude::*;
-
-fn to_js_err(err: impl Display) -> JsValue {
-    JsValue::from_str(&err.to_string())
-}
 
 fn parse_options(options_json: Option<&str>) -> Result<SubsetOptions, String> {
     let Some(raw) = options_json
@@ -31,14 +25,18 @@ pub struct SubsetOutput {
 
 #[wasm_bindgen]
 impl SubsetOutput {
-    /// Returns a copy of the emitted subset SFNT bytes.
-    pub fn sfnt_bytes(&self) -> Vec<u8> {
-        self.sfnt_bytes.clone()
+    /// Moves the emitted subset SFNT bytes out of WASM memory without cloning.
+    ///
+    /// This is a destructive one-shot read; subsequent calls return an empty buffer.
+    pub fn take_sfnt_bytes(&mut self) -> Vec<u8> {
+        std::mem::take(&mut self.sfnt_bytes)
     }
 
-    /// Returns serialized [`glyfo::SubsetDiagnostics`] JSON.
-    pub fn diagnostics_json(&self) -> String {
-        self.diagnostics_json.clone()
+    /// Moves the serialized [`glyfo::SubsetDiagnostics`] JSON out of WASM memory.
+    ///
+    /// This is a destructive one-shot read; subsequent calls return an empty string.
+    pub fn take_diagnostics_json(&mut self) -> String {
+        std::mem::take(&mut self.diagnostics_json)
     }
 }
 
@@ -52,8 +50,8 @@ pub struct FontSession {
 impl FontSession {
     /// Constructs a font session from SFNT or WOFF2 bytes.
     #[wasm_bindgen(constructor)]
-    pub fn new(font_bytes: &[u8]) -> Result<FontSession, JsValue> {
-        let inner = glyfo::FontSession::new(font_bytes).map_err(to_js_err)?;
+    pub fn new(font_bytes: &[u8]) -> Result<FontSession, JsError> {
+        let inner = glyfo::FontSession::new(font_bytes)?;
         Ok(Self { inner })
     }
 
@@ -68,15 +66,15 @@ impl FontSession {
     }
 
     /// Extracts minimal OpenType metadata as JSON.
-    pub fn metadata_json(&self) -> Result<String, JsValue> {
-        let metadata = self.inner.metadata().map_err(to_js_err)?;
-        serde_json::to_string(&metadata).map_err(to_js_err)
+    pub fn metadata_json(&self) -> Result<String, JsError> {
+        let metadata = self.inner.metadata()?;
+        Ok(serde_json::to_string(&metadata)?)
     }
 
     /// Measures unscaled horizontal advance widths as JSON for `codepoints`.
-    pub fn glyph_advances_json(&self, codepoints: &[u32]) -> Result<String, JsValue> {
-        let advances = self.inner.glyph_advances(codepoints).map_err(to_js_err)?;
-        serde_json::to_string(&advances).map_err(to_js_err)
+    pub fn glyph_advances_json(&self, codepoints: &[u32]) -> Result<String, JsError> {
+        let advances = self.inner.glyph_advances(codepoints)?;
+        Ok(serde_json::to_string(&advances)?)
     }
 
     /// Subsets the font and returns SFNT bytes alongside diagnostics JSON.
@@ -85,13 +83,13 @@ impl FontSession {
         &self,
         codepoints: &[u32],
         options_json: Option<String>,
-    ) -> Result<SubsetOutput, JsValue> {
-        let options = parse_options(options_json.as_deref()).map_err(to_js_err)?;
-        let result = self.inner.subset(codepoints, &options).map_err(to_js_err)?;
-        let diagnostics_json = serde_json::to_string(&result.diagnostics).map_err(to_js_err)?;
+    ) -> Result<SubsetOutput, JsError> {
+        let options = parse_options(options_json.as_deref()).map_err(|msg| JsError::new(&msg))?;
+        let result = self.inner.subset(codepoints, &options)?;
+        let diagnostics_json = serde_json::to_string(&result.diagnostics)?;
         Ok(SubsetOutput {
             diagnostics_json,
-            sfnt_bytes: result.sfnt_bytes,
+            sfnt_bytes: result.sfnt_bytes.unwrap_or_default(),
         })
     }
 }

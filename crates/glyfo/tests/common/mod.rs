@@ -5,7 +5,7 @@
 
 /// `SYNTHETIC_WOFF2` is `synthetic_ttf()` compressed once with `wawoff2`.
 #[allow(dead_code)]
-pub const SYNTHETIC_WOFF2: &[u8] = &[
+pub(crate) const SYNTHETIC_WOFF2: &[u8] = &[
     0x77, 0x4f, 0x46, 0x32, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x01, 0xb8, 0x00, 0x0a, 0x00, 0x00,
     0x00, 0x00, 0x04, 0x18, 0x00, 0x00, 0x01, 0x70, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
@@ -64,8 +64,8 @@ fn pad4(mut buf: Vec<u8>) -> Vec<u8> {
 fn table_checksum(data: &[u8]) -> u32 {
     let padded = pad4(data.to_vec());
     let mut sum = 0_u32;
-    for chunk in padded.chunks_exact(4) {
-        let word = u32::from_be_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]);
+    for &chunk in padded.as_chunks::<4>().0 {
+        let word = u32::from_be_bytes(chunk);
         sum = sum.wrapping_add(word);
     }
     sum
@@ -468,24 +468,24 @@ fn assemble_sfnt(mut tables: Vec<(&'static [u8; 4], Vec<u8>)>) -> Vec<u8> {
     font
 }
 
-pub fn synthetic_ttf() -> Vec<u8> {
+pub(crate) fn synthetic_ttf() -> Vec<u8> {
     assemble_sfnt(base_tables())
 }
 
-pub fn synthetic_ttf_with_truncated_maxp() -> Vec<u8> {
+pub(crate) fn synthetic_ttf_with_truncated_maxp() -> Vec<u8> {
     with_replaced_table(*b"maxp", vec![0x00, 0x01])
 }
 
-pub fn synthetic_ttf_with_v1_short_maxp() -> Vec<u8> {
+pub(crate) fn synthetic_ttf_with_v1_short_maxp() -> Vec<u8> {
     with_replaced_table(*b"maxp", vec![0x00, 0x01, 0x00, 0x00, 0x00, 0x05])
 }
 
-pub fn synthetic_ttf_with_truncated_cmap() -> Vec<u8> {
+pub(crate) fn synthetic_ttf_with_truncated_cmap() -> Vec<u8> {
     // Truncated Format 4 subtable header (only 4 bytes instead of 14+).
     with_replaced_table(*b"cmap", build_single_subtable_cmap(3, 1, &[0, 4, 0, 32]))
 }
 
-pub fn synthetic_ttf_with_oob_cmap_gid() -> Vec<u8> {
+pub(crate) fn synthetic_ttf_with_oob_cmap_gid() -> Vec<u8> {
     // Map U+0028 '(' -> gid 1 and bidi mirror U+0029 ')' -> out-of-range gid 99.
     let seg_count = 3_u16;
     let mut fmt4 = Vec::new();
@@ -516,7 +516,7 @@ pub fn synthetic_ttf_with_oob_cmap_gid() -> Vec<u8> {
     with_replaced_table(*b"cmap", build_single_subtable_cmap(3, 1, &fmt4))
 }
 
-pub fn synthetic_ttf_with_mac_roman_names() -> Vec<u8> {
+pub(crate) fn synthetic_ttf_with_mac_roman_names() -> Vec<u8> {
     synthetic_ttf_with_custom_names(&[
         (1, 0, 0x0000, 1, "Mac Roman"),
         (1, 0, 0x0000, 2, "Regular"),
@@ -525,7 +525,7 @@ pub fn synthetic_ttf_with_mac_roman_names() -> Vec<u8> {
     ])
 }
 
-pub fn synthetic_ttf_without_table(removed_tag: [u8; 4]) -> Vec<u8> {
+pub(crate) fn synthetic_ttf_without_table(removed_tag: [u8; 4]) -> Vec<u8> {
     let tables = base_tables()
         .into_iter()
         .filter(|(tag, _)| **tag != removed_tag)
@@ -533,21 +533,21 @@ pub fn synthetic_ttf_without_table(removed_tag: [u8; 4]) -> Vec<u8> {
     assemble_sfnt(tables)
 }
 
-pub fn synthetic_ttf_with_uvs() -> Vec<u8> {
+pub(crate) fn synthetic_ttf_with_uvs() -> Vec<u8> {
     with_replaced_table(*b"cmap", build_cmap_table(true))
 }
 
-pub fn synthetic_ttf_with_custom_names(records: &[(u16, u16, u16, u16, &str)]) -> Vec<u8> {
+pub(crate) fn synthetic_ttf_with_custom_names(records: &[(u16, u16, u16, u16, &str)]) -> Vec<u8> {
     with_replaced_table(*b"name", build_name_table(records))
 }
 
-pub fn synthetic_ttf_with_gsub() -> Vec<u8> {
+pub(crate) fn synthetic_ttf_with_gsub() -> Vec<u8> {
     let mut tables = base_tables();
     tables.push((b"GSUB", build_gsub_table()));
     assemble_sfnt(tables)
 }
 
-pub fn synthetic_ttf_with_oob_format12_gid() -> Vec<u8> {
+pub(crate) fn synthetic_ttf_with_oob_format12_gid() -> Vec<u8> {
     // Format 12 cmap mapping '(' -> gid 1 and bidi mirror ')' -> out-of-range gid 99.
     let groups = [(0x0028_u32, 0x0028_u32, 1_u32), (0x0029, 0x0029, 99)];
     let mut fmt12 = Vec::new();
@@ -565,7 +565,7 @@ pub fn synthetic_ttf_with_oob_format12_gid() -> Vec<u8> {
     with_replaced_table(*b"cmap", build_single_subtable_cmap(3, 10, &fmt12))
 }
 
-pub fn synthetic_ttf_with_truncated_format12_cmap() -> Vec<u8> {
+pub(crate) fn synthetic_ttf_with_truncated_format12_cmap() -> Vec<u8> {
     // Format 12 cmap declaring numGroups = 1 with no group bytes.
     let mut fmt12 = Vec::new();
     push_u16(&mut fmt12, 12);
@@ -576,11 +576,13 @@ pub fn synthetic_ttf_with_truncated_format12_cmap() -> Vec<u8> {
     with_replaced_table(*b"cmap", build_single_subtable_cmap(3, 10, &fmt12))
 }
 
-pub fn synthetic_ttf_with_fvar_and_custom_names(records: &[(u16, u16, u16, u16, &str)]) -> Vec<u8> {
+pub(crate) fn synthetic_ttf_with_fvar_and_custom_names(
+    records: &[(u16, u16, u16, u16, &str)],
+) -> Vec<u8> {
     with_name_and_fvar(build_name_table(records))
 }
 
-pub fn synthetic_ttf_with_oob_uvs_gid() -> Vec<u8> {
+pub(crate) fn synthetic_ttf_with_oob_uvs_gid() -> Vec<u8> {
     // Format 14 mapping (U+0041 'A', U+FE00 VS1) -> out-of-range gid 99 (numGlyphs = 5).
     let mut uvs_table = Vec::new();
     push_u16(&mut uvs_table, 14);
@@ -673,12 +675,12 @@ fn build_format4_two_seg(seg0_range_offset: u16, glyph_array: &[u16], extra_len:
     fmt4
 }
 
-pub fn synthetic_ttf_with_format13_only() -> Vec<u8> {
+pub(crate) fn synthetic_ttf_with_format13_only() -> Vec<u8> {
     let fmt13 = build_format13_subtable(&[(0x0041, 0x0041, 1)]);
     with_replaced_table(*b"cmap", build_single_subtable_cmap(3, 10, &fmt13))
 }
 
-pub fn synthetic_ttf_with_format4_and_format13() -> Vec<u8> {
+pub(crate) fn synthetic_ttf_with_format4_and_format13() -> Vec<u8> {
     // (3, 1) Format 4 maps only U+0041 -> gid 1; (3, 10) Format 13 maps U+0041..=U+0042 -> gid 1.
     let mut fmt4 = Vec::new();
     let seg_count = 2_u16;
@@ -717,7 +719,7 @@ pub fn synthetic_ttf_with_format4_and_format13() -> Vec<u8> {
     with_replaced_table(*b"cmap", cmap)
 }
 
-pub fn synthetic_ttf_with_windows_symbol_cmap() -> Vec<u8> {
+pub(crate) fn synthetic_ttf_with_windows_symbol_cmap() -> Vec<u8> {
     let mut fmt4 = Vec::new();
     let seg_count = 2_u16;
     push_u16(&mut fmt4, 4);
@@ -742,7 +744,7 @@ pub fn synthetic_ttf_with_windows_symbol_cmap() -> Vec<u8> {
     with_replaced_table(*b"cmap", build_single_subtable_cmap(3, 0, &fmt4))
 }
 
-pub fn synthetic_ttf_with_format12_and_dmap_override() -> Vec<u8> {
+pub(crate) fn synthetic_ttf_with_format12_and_dmap_override() -> Vec<u8> {
     let build_fmt12 = |gid: u32| {
         let mut fmt12 = Vec::new();
         push_u16(&mut fmt12, 12);
@@ -760,22 +762,22 @@ pub fn synthetic_ttf_with_format12_and_dmap_override() -> Vec<u8> {
     with_replaced_and_added(*b"cmap", cmap, vec![(b"DMAP", dmap)])
 }
 
-pub fn synthetic_ttf_with_format4_missing_glyph_array_entry() -> Vec<u8> {
+pub(crate) fn synthetic_ttf_with_format4_missing_glyph_array_entry() -> Vec<u8> {
     let fmt4 = build_format4_two_seg(4, &[], 0);
     with_replaced_table(*b"cmap", build_single_subtable_cmap(3, 1, &fmt4))
 }
 
-pub fn synthetic_ttf_with_format4_before_glyph_array_offset() -> Vec<u8> {
+pub(crate) fn synthetic_ttf_with_format4_before_glyph_array_offset() -> Vec<u8> {
     let fmt4 = build_format4_two_seg(2, &[1], 0);
     with_replaced_table(*b"cmap", build_single_subtable_cmap(3, 1, &fmt4))
 }
 
-pub fn synthetic_ttf_with_format4_unaligned_offset() -> Vec<u8> {
+pub(crate) fn synthetic_ttf_with_format4_unaligned_offset() -> Vec<u8> {
     let fmt4 = build_format4_two_seg(5, &[1], 0);
     with_replaced_table(*b"cmap", build_single_subtable_cmap(3, 1, &fmt4))
 }
 
-pub fn synthetic_ttf_with_truncated_format4_followed_by_format2() -> Vec<u8> {
+pub(crate) fn synthetic_ttf_with_truncated_format4_followed_by_format2() -> Vec<u8> {
     // Format 4 declares length 32 (0 glyphIdArray entries) with idRangeOffset = 4.
     // The adjacent Format 2 subtable starts with u16(2), which would be misread as GID 2.
     let fmt4 = build_format4_two_seg(4, &[], 0);
@@ -830,7 +832,7 @@ fn build_cmap_with_uvs_subtable(uvs_table: &[u8]) -> Vec<u8> {
     new_cmap
 }
 
-pub fn synthetic_ttf_with_format15_uvs() -> Vec<u8> {
+pub(crate) fn synthetic_ttf_with_format15_uvs() -> Vec<u8> {
     // Format 15 mapping (U+0041 'A', U+FE00 VS1) -> 24-bit gid 2.
     let mut uvs = Vec::new();
     push_u16(&mut uvs, 15);
@@ -845,7 +847,7 @@ pub fn synthetic_ttf_with_format15_uvs() -> Vec<u8> {
     with_replaced_table(*b"cmap", build_cmap_with_uvs_subtable(&uvs))
 }
 
-pub fn synthetic_ttf_with_truncated_format15_uvs() -> Vec<u8> {
+pub(crate) fn synthetic_ttf_with_truncated_format15_uvs() -> Vec<u8> {
     // Format 15 NonDefaultUvs declares 1 mapping with no mapping bytes.
     let mut uvs = Vec::new();
     push_u16(&mut uvs, 15);
@@ -858,7 +860,7 @@ pub fn synthetic_ttf_with_truncated_format15_uvs() -> Vec<u8> {
     with_replaced_table(*b"cmap", build_cmap_with_uvs_subtable(&uvs))
 }
 
-pub fn synthetic_ttf_with_stat_and_gsub_feature_params_names(
+pub(crate) fn synthetic_ttf_with_stat_and_gsub_feature_params_names(
     records: &[(u16, u16, u16, u16, &str)],
 ) -> Vec<u8> {
     // STAT v1.1: axis nameID=257, axisValue nameID=258, elidedFallbackNameID=259.
@@ -929,7 +931,7 @@ pub fn synthetic_ttf_with_stat_and_gsub_feature_params_names(
     )
 }
 
-pub fn synthetic_ttf_with_duplicate_uvs_subtables(format14_first: bool) -> Vec<u8> {
+pub(crate) fn synthetic_ttf_with_duplicate_uvs_subtables(format14_first: bool) -> Vec<u8> {
     let mut fmt12 = Vec::new();
     push_u16(&mut fmt12, 12);
     push_u16(&mut fmt12, 0);
@@ -978,7 +980,7 @@ pub fn synthetic_ttf_with_duplicate_uvs_subtables(format14_first: bool) -> Vec<u
     with_replaced_table(*b"cmap", cmap)
 }
 
-pub fn synthetic_ttf_with_corrupt_preferred_name() -> Vec<u8> {
+pub(crate) fn synthetic_ttf_with_corrupt_preferred_name() -> Vec<u8> {
     let name = build_raw_name_table(&[
         (3, 1, 0x0409, 1, Some("Var Family"), 0, 0),
         (3, 1, 0x0409, 2, Some("Regular"), 0, 0),
@@ -1047,7 +1049,7 @@ fn build_raw_name_table(records: &[RawNameSpec<'_>]) -> Vec<u8> {
     name
 }
 
-pub fn synthetic_ttf_with_duplicate_name_keys_fvar() -> Vec<u8> {
+pub(crate) fn synthetic_ttf_with_duplicate_name_keys_fvar() -> Vec<u8> {
     let name = build_raw_name_table(&[
         (3, 1, 0x0409, 1, Some(""), 0, 0),
         (3, 1, 0x0409, 1, Some("Dup Family"), 0, 0),
@@ -1062,7 +1064,7 @@ pub fn synthetic_ttf_with_duplicate_name_keys_fvar() -> Vec<u8> {
     with_name_and_fvar(name)
 }
 
-pub fn synthetic_ttf_with_duplicate_corrupt_name_key_fvar() -> Vec<u8> {
+pub(crate) fn synthetic_ttf_with_duplicate_corrupt_name_key_fvar() -> Vec<u8> {
     let name = build_raw_name_table(&[
         (3, 1, 0x0409, 1, Some("Dup Family"), 0, 0),
         (3, 1, 0x0409, 2, Some("Regular"), 0, 0),
@@ -1129,7 +1131,10 @@ fn build_format1_name_table(
     with_replaced_table(*b"name", name)
 }
 
-pub fn synthetic_ttf_with_format1_lang_tag_names(include_english: bool, lang_tag: &str) -> Vec<u8> {
+pub(crate) fn synthetic_ttf_with_format1_lang_tag_names(
+    include_english: bool,
+    lang_tag: &str,
+) -> Vec<u8> {
     let mut entries = vec![(
         3_u16,
         1_u16,
@@ -1148,7 +1153,7 @@ pub fn synthetic_ttf_with_format1_lang_tag_names(include_english: bool, lang_tag
     build_format1_name_table(&entries, lang_tag)
 }
 
-pub fn synthetic_ttf_with_format1_and_opaque_mac_japanese(lang_tag: &str) -> Vec<u8> {
+pub(crate) fn synthetic_ttf_with_format1_and_opaque_mac_japanese(lang_tag: &str) -> Vec<u8> {
     build_format1_name_table(
         &[
             (1, 1, 11, 1, Format1Payload::Raw(b"MacJP")),
@@ -1161,7 +1166,7 @@ pub fn synthetic_ttf_with_format1_and_opaque_mac_japanese(lang_tag: &str) -> Vec
     )
 }
 
-pub fn synthetic_ttf_with_format1_ko_and_windows_ucs4_ko() -> Vec<u8> {
+pub(crate) fn synthetic_ttf_with_format1_ko_and_windows_ucs4_ko() -> Vec<u8> {
     build_format1_name_table(
         &[
             (3, 1, 0x0409, 1, Format1Payload::Utf16("Glyfo Test")),
@@ -1175,7 +1180,7 @@ pub fn synthetic_ttf_with_format1_ko_and_windows_ucs4_ko() -> Vec<u8> {
     )
 }
 
-pub fn synthetic_ttf_with_mixed_case_format1_ko_id16(lang_tag: &str) -> Vec<u8> {
+pub(crate) fn synthetic_ttf_with_mixed_case_format1_ko_id16(lang_tag: &str) -> Vec<u8> {
     build_format1_name_table(
         &[
             (3, 1, 0x0409, 1, Format1Payload::Utf16("Glyfo Test")),

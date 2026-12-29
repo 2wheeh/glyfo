@@ -5,8 +5,8 @@ use std::collections::BTreeSet;
 use read_fonts::{
     FontRef, ReadError, TableProvider,
     collections::IntSet,
-    tables::cmap::{Cmap, CmapSubtable},
-    types::Tag,
+    tables::cmap::{Cmap, CmapSubtable, DefaultUvs, MapVariant},
+    types::{GlyphId, Tag},
 };
 use skrifa::MetadataProvider;
 
@@ -22,8 +22,22 @@ pub(crate) struct CmapCoverage {
     pub(crate) variation_selectors: IntSet<u32>,
 }
 
+/// Checks whether a UVS variation mapping resolves to the default glyph or a valid in-range glyph.
+pub(crate) const fn is_valid_variation_mapping(
+    variant: Option<MapVariant>,
+    font_num_glyphs: u32,
+) -> bool {
+    match variant {
+        Some(MapVariant::UseDefault) => true,
+        Some(MapVariant::Variant(gid)) => {
+            gid.to_u32() != GlyphId::NOTDEF.to_u32() && gid.to_u32() < font_num_glyphs
+        }
+        None => false,
+    }
+}
+
 fn cmap_err(table: &'static str, message: impl Into<String>) -> GlyfoError {
-    GlyfoError::MissingTable {
+    GlyfoError::InvalidTable {
         table,
         message: message.into(),
     }
@@ -65,23 +79,32 @@ fn checked_header_plus_entries(
         })
 }
 
+struct NonDefaultUvsBounds {
+    declared_maps: u32,
+    actual_maps: usize,
+}
+
+struct UvsRecordBounds<'a> {
+    default_offset: u32,
+    default_subtable: Option<std::result::Result<DefaultUvs<'a>, ReadError>>,
+    non_default_offset: u32,
+    non_default_subtable: Option<std::result::Result<NonDefaultUvsBounds, ReadError>>,
+}
+
 fn validate_uvs_subtables(
     table_name: &'static str,
     format: u16,
     declared_len: usize,
-    default_offset: u32,
-    default_res: Option<std::result::Result<read_fonts::tables::cmap::DefaultUvs<'_>, ReadError>>,
-    non_default_offset: u32,
-    non_default_check: Option<(usize, usize, bool)>,
+    bounds: UvsRecordBounds<'_>,
 ) -> Result<()> {
-    if let Some(res) = default_res {
+    if let Some(res) = bounds.default_subtable {
         let def = res.map_err(|err| {
             cmap_err(
                 table_name,
                 format!("format {format} default UVS table invalid: {err}"),
             )
         })?;
-        let offset = usize::try_from(default_offset)
+        let offset = usize::try_from(bounds.default_offset)
             .map_err(|_| cmap_err(table_name, "default UVS offset overflow"))?;
         let num_ranges = usize::try_from(def.num_unicode_value_ranges())
             .map_err(|_| cmap_err(table_name, "default UVS range count overflow"))?;
@@ -97,21 +120,28 @@ fn validate_uvs_subtables(
         }
     }
 
-    if let Some((num_maps, actual_maps, parse_ok)) = non_default_check {
-        if !parse_ok {
-            return Err(cmap_err(
+    if let Some(res) = bounds.non_default_subtable {
+        let non_def = res.map_err(|err| {
+            cmap_err(
                 table_name,
-                format!("format {format} non-default UVS table invalid"),
-            ));
-        }
+                format!("format {format} non-default UVS table invalid: {err}"),
+            )
+        })?;
+        let declared_maps = usize::try_from(non_def.declared_maps).map_err(|_| {
+            cmap_err(
+                table_name,
+                format!("format {format} non-default UVS mapping count overflow"),
+            )
+        })?;
         let entry_size = if format == 15 { 6 } else { 5 };
-        let offset = usize::try_from(non_default_offset)
+        let offset = usize::try_from(bounds.non_default_offset)
             .map_err(|_| cmap_err(table_name, "non-default UVS offset overflow"))?;
-        let sub_len = checked_header_plus_entries(table_name, format, 4, num_maps, entry_size)?;
+        let sub_len =
+            checked_header_plus_entries(table_name, format, 4, declared_maps, entry_size)?;
         let end = offset
             .checked_add(sub_len)
             .ok_or_else(|| cmap_err(table_name, "non-default UVS bounds overflow"))?;
-        if end > declared_len || actual_maps != num_maps {
+        if end > declared_len || non_def.actual_maps != declared_maps {
             return Err(cmap_err(
                 table_name,
                 format!("format {format} non-default UVS table truncated or out of bounds"),
@@ -137,7 +167,7 @@ fn validate_format4_segment(ctx: &Format4Context<'_>, seg_index: usize) -> Resul
     let table_name = ctx.table_name;
     let start = ctx.start_codes[seg_index].get();
     let end = ctx.end_codes[seg_index].get();
-    let delta_u16 = u16::from_ne_bytes(ctx.id_deltas[seg_index].get().to_ne_bytes());
+    let delta_u16 = ctx.id_deltas[seg_index].get().cast_unsigned();
     let range_offset = usize::from(ctx.id_range_offsets[seg_index].get());
     let font_num_glyphs = ctx.font_num_glyphs;
 
@@ -161,7 +191,7 @@ fn validate_format4_segment(ctx: &Format4Context<'_>, seg_index: usize) -> Resul
         }
         return Ok(());
     }
-    if range_offset % 2 != 0 {
+    if !range_offset.is_multiple_of(2) {
         return Err(cmap_err(
             table_name,
             format!(
@@ -219,7 +249,7 @@ fn validate_format4(
 ) -> Result<()> {
     let declared_len = usize::from(table.length());
     let seg_count_x2 = table.seg_count_x2();
-    if seg_count_x2 < 2 || seg_count_x2 % 2 != 0 {
+    if seg_count_x2 < 2 || !seg_count_x2.is_multiple_of(2) {
         return Err(cmap_err(
             table_name,
             format!("format 4 segCountX2 {seg_count_x2} is invalid"),
@@ -230,7 +260,7 @@ fn validate_format4(
     validate_declared_len(table_name, 4, declared_len, array_start, data_len)?;
 
     let array_bytes_len = declared_len - array_start;
-    if array_bytes_len % 2 != 0 {
+    if !array_bytes_len.is_multiple_of(2) {
         return Err(cmap_err(
             table_name,
             format!("format 4 glyphIdArray byte length {array_bytes_len} is not 2-byte aligned"),
@@ -351,13 +381,6 @@ fn validate_format13(
     Ok(())
 }
 
-struct UvsRecordBounds<'a> {
-    default_offset: u32,
-    default_res: Option<std::result::Result<read_fonts::tables::cmap::DefaultUvs<'a>, ReadError>>,
-    non_default_offset: u32,
-    non_default_check: Option<(usize, usize, bool)>,
-}
-
 fn validate_uvs_format<'a, R>(
     table_name: &'static str,
     format: u16,
@@ -365,7 +388,7 @@ fn validate_uvs_format<'a, R>(
     num_recs_raw: u32,
     data_len: usize,
     selectors: &'a [R],
-    inspect: impl Fn(&'a R) -> Result<UvsRecordBounds<'a>>,
+    inspect: impl Fn(&'a R) -> UvsRecordBounds<'a>,
 ) -> Result<()> {
     let declared_len = usize::try_from(declared_len_raw)
         .map_err(|_| cmap_err(table_name, format!("format {format} length overflow")))?;
@@ -380,16 +403,7 @@ fn validate_uvs_format<'a, R>(
         ));
     }
     for sel in selectors {
-        let bounds = inspect(sel)?;
-        validate_uvs_subtables(
-            table_name,
-            format,
-            declared_len,
-            bounds.default_offset,
-            bounds.default_res,
-            bounds.non_default_offset,
-            bounds.non_default_check,
-        )?;
+        validate_uvs_subtables(table_name, format, declared_len, inspect(sel))?;
     }
     Ok(())
 }
@@ -407,26 +421,16 @@ fn validate_format14(
         table.num_var_selector_records(),
         data_len,
         table.var_selector(),
-        |sel| {
-            let non_default_check = match sel.non_default_uvs(offset_data) {
-                None => None,
-                Some(Ok(non_def)) => {
-                    let num_maps = usize::try_from(non_def.num_uvs_mappings()).map_err(|_| {
-                        cmap_err(
-                            table_name,
-                            "format 14 non-default UVS mapping count overflow",
-                        )
-                    })?;
-                    Some((num_maps, non_def.uvs_mapping().len(), true))
-                }
-                Some(Err(_)) => Some((0, 0, false)),
-            };
-            Ok(UvsRecordBounds {
-                default_offset: sel.default_uvs_offset().offset().to_u32(),
-                default_res: sel.default_uvs(offset_data),
-                non_default_offset: sel.non_default_uvs_offset().offset().to_u32(),
-                non_default_check,
-            })
+        |sel| UvsRecordBounds {
+            default_offset: sel.default_uvs_offset().offset().to_u32(),
+            default_subtable: sel.default_uvs(offset_data),
+            non_default_offset: sel.non_default_uvs_offset().offset().to_u32(),
+            non_default_subtable: sel.non_default_uvs(offset_data).map(|res| {
+                res.map(|non_def| NonDefaultUvsBounds {
+                    declared_maps: non_def.num_uvs_mappings(),
+                    actual_maps: non_def.uvs_mapping().len(),
+                })
+            }),
         },
     )
 }
@@ -444,26 +448,16 @@ fn validate_format15(
         table.num_var_selector_records(),
         data_len,
         table.var_selector(),
-        |sel| {
-            let non_default_check = match sel.non_default_uvs(offset_data) {
-                None => None,
-                Some(Ok(non_def)) => {
-                    let num_maps = usize::try_from(non_def.num_uvs_mappings()).map_err(|_| {
-                        cmap_err(
-                            table_name,
-                            "format 15 non-default UVS mapping count overflow",
-                        )
-                    })?;
-                    Some((num_maps, non_def.uvs_mapping().len(), true))
-                }
-                Some(Err(_)) => Some((0, 0, false)),
-            };
-            Ok(UvsRecordBounds {
-                default_offset: sel.default_uvs_offset().offset().to_u32(),
-                default_res: sel.default_uvs(offset_data),
-                non_default_offset: sel.non_default_uvs_offset().offset().to_u32(),
-                non_default_check,
-            })
+        |sel| UvsRecordBounds {
+            default_offset: sel.default_uvs_offset().offset().to_u32(),
+            default_subtable: sel.default_uvs(offset_data),
+            non_default_offset: sel.non_default_uvs_offset().offset().to_u32(),
+            non_default_subtable: sel.non_default_uvs(offset_data).map(|res| {
+                res.map(|non_def| NonDefaultUvsBounds {
+                    declared_maps: non_def.num_uvs_mappings(),
+                    actual_maps: non_def.uvs_mapping().len(),
+                })
+            }),
         },
     )
 }
