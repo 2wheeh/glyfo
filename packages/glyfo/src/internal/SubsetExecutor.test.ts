@@ -18,14 +18,18 @@ function makeFakeSession(options: {
   ) => Promise<Font.subset.Result> | Font.subset.Result;
   readonly onFree: () => void;
   readonly mappedCodepoints?: () => Uint32Array;
+  readonly metadata?: () => Font.Metadata;
+  readonly glyphAdvances?: (cps: Iterable<number>) => Font.GlyphAdvance[];
 }): Font.Session {
   return {
     inputFormat: 'woff2',
     mappedCodepoints: options.mappedCodepoints ?? (() => new Uint32Array()),
-    metadata: () => {
-      throw new Error('not used');
-    },
-    glyphAdvances: () => [],
+    metadata:
+      options.metadata ??
+      (() => {
+        throw new Error('not used');
+      }),
+    glyphAdvances: options.glyphAdvances ?? (() => []),
     subset: (subsetOpts: Font.subset.Options = {}) => Promise.resolve(options.onSubset(subsetOpts)),
     free: () => options.onFree(),
     [Symbol.dispose]: () => options.onFree(),
@@ -113,6 +117,8 @@ describe('SubsetExecutor', () => {
       cacheMisses: 2,
       coverageCacheHits: 0,
       coverageCacheMisses: 0,
+      measurementsCacheHits: 0,
+      measurementsCacheMisses: 0,
       deduplicatedRequests: 1,
     });
 
@@ -148,8 +154,76 @@ describe('SubsetExecutor', () => {
       cacheMisses: 0,
       coverageCacheHits: 0,
       coverageCacheMisses: 0,
+      measurementsCacheHits: 0,
+      measurementsCacheMisses: 0,
       deduplicatedRequests: 0,
     });
+  });
+
+  it('caches source measurements on disk independently so warm runs open zero sessions', async () => {
+    const cacheDir = await makeTempDir();
+    let opens = 0;
+
+    const createExecutor = () =>
+      new SubsetExecutor({
+        cache: { dir: cacheDir, version: 'v1' },
+        readFontBytes: async () => new TextEncoder().encode('font-for-metrics'),
+        openSession: async () => {
+          opens += 1;
+          return makeFakeSession({
+            onSubset: () => {
+              throw new Error('not called');
+            },
+            onFree: () => {},
+            metadata: () => ({
+              format: 'glyf',
+              glyphCount: 10,
+              names: {
+                family: 'MetricFont',
+                familyKo: null,
+                subfamily: 'Regular',
+                fullName: 'MetricFont Regular',
+                postscriptName: 'MetricFont-Regular',
+              },
+              metrics: {
+                unitsPerEm: 1000,
+                ascent: 900,
+                descent: -200,
+                lineGap: 0,
+                weightClass: 400,
+                widthClass: 5,
+                isItalic: false,
+                isMonospace: false,
+                useTypoMetrics: true,
+              },
+              axes: [],
+            }),
+            glyphAdvances: (cps) =>
+              Array.from(cps, (codepoint) => ({ codepoint, advanceWidth: 500 })),
+          });
+        },
+      });
+
+    const cold = createExecutor();
+    let coldMeasurements;
+    try {
+      coldMeasurements = await cold.getMeasurements('/fonts/m.ttf');
+      expect(opens).toBe(1);
+      expect(cold.stats.measurementsCacheMisses).toBe(1);
+    } finally {
+      await cold.dispose();
+    }
+
+    const warm = createExecutor();
+    try {
+      const warmMeasurements = await warm.getMeasurements('/fonts/m.ttf');
+      expect(warmMeasurements).toEqual(coldMeasurements);
+      expect(opens).toBe(1);
+      expect(warm.stats.measurementsCacheHits).toBe(1);
+      expect(warm.stats.sessionsOpened).toBe(0);
+    } finally {
+      await warm.dispose();
+    }
   });
 
   it('caches font coverage on disk so warm split builds open zero sessions and attaches applicable UVS', async () => {

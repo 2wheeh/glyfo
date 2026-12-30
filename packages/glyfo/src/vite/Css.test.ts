@@ -51,4 +51,69 @@ describe('Vite CSS helpers', () => {
       expect(() => Css.validateDescriptors(input)).toThrow(pattern);
     }
   });
+
+  it('formats fallback @font-face rules and :root custom properties with escaping and validation', () => {
+    expect(Css.formatPercent(0)).toBe('0%');
+    expect(Css.formatPercent(100)).toBe('100%');
+    expect(Css.formatPercent(99.91424)).toBe('99.9142%');
+    expect(Css.formatPercent(95.3)).toBe('95.3%');
+    expect(() => Css.formatPercent(-1)).toThrow(/Invalid CSS percentage/);
+
+    const fallbackRule = Css.fallbackFontFace({
+      family: 'Brand</style> Fallback Apple',
+      localNames: ['Apple SD Gothic Neo Regular', 'AppleSDGothicNeo-Regular'],
+      weight: 400,
+      style: 'normal',
+      unicodeRange: 'U+AC00-D7A3',
+      sizeAdjust: 99.91424,
+      ascentOverride: 95.2966,
+      descentOverride: 24.1418,
+      lineGapOverride: 0,
+    });
+    expect(fallbackRule).toContain('font-family: "Brand\\3c /style\\3e  Fallback Apple";');
+    expect(fallbackRule).toContain(
+      'src: local("Apple SD Gothic Neo Regular"), local("AppleSDGothicNeo-Regular");',
+    );
+    expect(fallbackRule).toContain('size-adjust: 99.9142%;');
+    expect(fallbackRule).toContain('ascent-override: 95.2966%;');
+    expect(fallbackRule).toContain('descent-override: 24.1418%;');
+    expect(fallbackRule).toContain('line-gap-override: 0%;');
+
+    const rootCss = Css.rootCustomProperties([
+      {
+        variable: '--glyfo-pretendard',
+        families: ['Pretendard', 'Pretendard Fallback Apple SD Gothic Neo'],
+      },
+    ]);
+    expect(rootCss).toBe(
+      ':root {\n  --glyfo-pretendard: "Pretendard", "Pretendard Fallback Apple SD Gothic Neo";\n}',
+    );
+
+    expect(() => Css.validateCustomPropertyName('--glyfo-프리텐다드')).not.toThrow();
+    expect(() => Css.validateCustomPropertyName('--font_body-2')).not.toThrow();
+    expect(() => Css.validateCustomPropertyName('no-prefix')).toThrow(
+      /Invalid CSS custom property/,
+    );
+    expect(() => Css.validateCustomPropertyName('--bad;color:red')).toThrow(
+      /Invalid CSS custom property/,
+    );
+    expect(() => Css.validateCustomPropertyName('--foo:red')).toThrow(
+      /Invalid CSS custom property/,
+    );
+    expect(() => Css.validateCustomPropertyName('--body.main')).toThrow(
+      /Invalid CSS custom property/,
+    );
+    expect(() => Css.validateCustomPropertyName('--body!important')).toThrow(
+      /Invalid CSS custom property/,
+    );
+    expect(() => Css.validateCustomPropertyName('--body+bar')).toThrow(
+      /Invalid CSS custom property/,
+    );
+    expect(() => Css.validateCustomPropertyName('--body\x01bar')).toThrow(
+      /Invalid CSS custom property/,
+    );
+    expect(() => Css.validateCustomPropertyName('--bad space')).toThrow(
+      /Invalid CSS custom property/,
+    );
+  });
 });

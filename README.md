@@ -21,6 +21,7 @@ export default defineConfig({
   plugins: [
     glyfo({
       split: 'ko', // or { profile: 'ko', critical: false } for large multi-route SPAs
+      fallback: true, // auto-detects 'ko' / 'ja' / 'latin' from emitted glyphs, or pin 'ko' | ['ko', 'ja']
       fonts: [
         {
           family: 'Pretendard',
@@ -43,6 +44,7 @@ export default defineConfig({
 - **Manifest, CSP & URLs:** Respects `base` (`'/'`, `'/subpath/'`, `'./'`), `experimental.renderBuiltUrl`, and `html.cspNonce` for CSS font URLs, preload links, and inline/external style tags. When `build.manifest` is enabled, `.vite/manifest.json` entry `css` (when external CSS is emitted) and `assets` arrays are patched while remaining bundle-relative.
 - **Dev Server (`vite dev`):** Serves raw font files from `/@glyfo/fonts/...` (`Cache-Control: no-store`) and injects matching `@font-face` declarations via `<style data-glyfo-dev>` so `font-family` names stay consistent between dev and production builds.
 - **Chunk Splitting (`split`):** Opt into `unicode-range` splitting via `split: 'ko' | 'unicode' | { profile, critical?: boolean } | false` (overridable per face). By default (`critical: true`), stable lazy chunks pair with a bundle-extracted critical subset (`preload` targets only critical); `critical` is extracted from the entire client bundle (not per-route), so large multi-route SPAs can use `{ profile: 'ko', critical: false }`. To cap split coverage, use `font.unicodeRange` rather than `unicodeRanges` (which pulls characters into `critical`).
+- **CLS Fallback Metrics (`fallback`):** Opt into metric-adjusted fallback `@font-face` rules (`size-adjust`, `ascent-override`, `descent-override`, `line-gap-override`) and `:root` family stack custom properties (e.g. `font-family: var(--glyfo-pretendard), sans-serif;`) via `fallback: true | 'ko' | 'ja' | 'latin' | readonly Preset[] | { preset?, fonts?, variable? } | false` (overridable per face). Built-in presets cover Korean (`Apple SD Gothic Neo`, `Malgun Gothic`), Japanese (`Hiragino Sans`, `Hiragino Kaku Gothic ProN`, `Yu Gothic`, `Meiryo`), and Latin (`Arial`, `Helvetica`, `Roboto`), with script-segmented `unicode-range` calibration and disk-cached source measurements.
 - **Scope:** Automatic single-subset extraction targets HTML-based SPA/SSG client builds. For SSR-generated or dynamically rendered content, use `split` or provide characters explicitly with `extraChars` / `unicodeRanges` in the client build; SSR/server-only builds are skipped automatically.
 
 ## Programmatic API (`glyfo`)
@@ -74,7 +76,7 @@ try {
 }
 ```
 
-Built-in CSS `unicode-range` presets and formatting are exported from `UnicodeRange` (`ascii`, `latin`, `hangulSyllables`, `hangulJamo`, `hangul`, `parse`, `format`), and pure chunk planning primitives are exported from `Chunking` (`plan`, `resolveProfile`).
+Built-in CSS `unicode-range` presets and formatting are exported from `UnicodeRange` (`ascii`, `latin`, `hangulSyllables`, `hangulJamo`, `hangul`, `parse`, `format`), pure chunk planning primitives are exported from `Chunking` (`plan`, `resolveProfile`), and CLS fallback metric calculation/detection utilities are exported from `Fallback` (`measure`, `detect`, `calculate`, `compute`, `fromSession`, `familyName`, `variableName`).
 
 ## Monorepo Structure
 

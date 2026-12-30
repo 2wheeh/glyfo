@@ -194,7 +194,7 @@ export class Session implements Disposable {
       extraFeatures,
     });
 
-    if (cacheDir !== null && cacheKey !== null && !result.diagnostics.emptySubset) {
+    if (cacheDir !== null && cacheKey !== null) {
       await Cache.write(
         cacheDir,
         cacheKey,
@@ -295,7 +295,7 @@ export async function subset(
     session.free();
   }
 
-  if (cacheDir !== null && cacheKey !== null && !result.diagnostics.emptySubset) {
+  if (cacheDir !== null && cacheKey !== null) {
     await Cache.write(
       cacheDir,
       cacheKey,

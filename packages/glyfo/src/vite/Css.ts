@@ -17,8 +17,26 @@ export interface FontFace extends Descriptors {
   readonly unicodeRange?: string;
 }
 
+export interface FallbackFontFace {
+  readonly family: string;
+  readonly localNames: readonly string[];
+  readonly weight?: string | number;
+  readonly style?: string;
+  readonly unicodeRange?: string;
+  readonly sizeAdjust: number;
+  readonly ascentOverride: number;
+  readonly descentOverride: number;
+  readonly lineGapOverride: number;
+}
+
+export interface CustomPropertyStack {
+  readonly variable: `--${string}`;
+  readonly families: readonly string[];
+}
+
 const VALID_FONT_DISPLAY = new Set(['auto', 'block', 'swap', 'fallback', 'optional']);
 const UNSAFE_CSS_DESCRIPTOR_RE = /[;{}<>"'\\\0]|\/\*|\*\//;
+const SAFE_CUSTOM_PROPERTY_RE = /^--[\p{L}\p{M}\p{N}_-]+$/u;
 
 function hasBalancedDelimiters(value: string): boolean {
   const stack: string[] = [];
@@ -77,6 +95,27 @@ export function validateDescriptors(input: Descriptors): void {
   }
 }
 
+export function validateCustomPropertyName(
+  value: unknown,
+  family?: string,
+): asserts value is `--${string}` {
+  const ctx = family !== undefined ? ` for "${family}"` : '';
+  if (typeof value !== 'string' || !SAFE_CUSTOM_PROPERTY_RE.test(value)) {
+    throw new Error(
+      `[glyfo] Invalid CSS custom property name${ctx}: "${String(value)}". Expected a valid CSS identifier starting with "--".`,
+    );
+  }
+}
+
+export function formatPercent(value: number): string {
+  if (!Number.isFinite(value) || value < 0) {
+    throw new Error(`[glyfo] Invalid CSS percentage override value: ${value}.`);
+  }
+  const fixed = value.toFixed(4);
+  const trimmed = fixed.replace(/\.?0+$/, '');
+  return `${trimmed.length === 0 ? '0' : trimmed}%`;
+}
+
 export function escape(value: string): string {
   return value
     .replaceAll('\\', '\\\\')
@@ -106,6 +145,53 @@ export function fontFace(input: FontFace): string {
   const trimmedRange = input.unicodeRange?.trim();
   if (trimmedRange !== undefined && trimmedRange.length > 0) {
     lines.push(`  unicode-range: ${trimmedRange};`);
+  }
+  lines.push('}');
+  return lines.join('\n');
+}
+
+export function fallbackFontFace(input: FallbackFontFace): string {
+  validateDescriptors({
+    family: input.family,
+    ...(input.weight !== undefined ? { weight: input.weight } : {}),
+    ...(input.style !== undefined ? { style: input.style } : {}),
+  });
+  if (input.localNames.length === 0) {
+    throw new Error(
+      `[glyfo] Fallback @font-face "${input.family}" requires at least one local() font name.`,
+    );
+  }
+  const localSrc = input.localNames.map((name) => `local("${escape(name)}")`).join(', ');
+  const lines = [
+    '@font-face {',
+    `  font-family: "${escape(input.family)}";`,
+    `  src: ${localSrc};`,
+    `  font-weight: ${input.weight ?? '400'};`,
+    `  font-style: ${input.style ?? 'normal'};`,
+  ];
+  const trimmedRange = input.unicodeRange?.trim();
+  if (trimmedRange !== undefined && trimmedRange.length > 0) {
+    lines.push(`  unicode-range: ${trimmedRange};`);
+  }
+  lines.push(
+    `  size-adjust: ${formatPercent(input.sizeAdjust)};`,
+    `  ascent-override: ${formatPercent(input.ascentOverride)};`,
+    `  descent-override: ${formatPercent(input.descentOverride)};`,
+    `  line-gap-override: ${formatPercent(input.lineGapOverride)};`,
+    '}',
+  );
+  return lines.join('\n');
+}
+
+export function rootCustomProperties(entries: readonly CustomPropertyStack[]): string {
+  if (entries.length === 0) {
+    return '';
+  }
+  const lines = [':root {'];
+  for (const entry of entries) {
+    validateCustomPropertyName(entry.variable);
+    const stack = entry.families.map((fam) => `"${escape(fam)}"`).join(', ');
+    lines.push(`  ${entry.variable}: ${stack};`);
   }
   lines.push('}');
   return lines.join('\n');
