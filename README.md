@@ -1,4 +1,10 @@
-# glyfo
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/logo-lockup-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="./assets/logo-lockup-light.svg" />
+    <img src="./assets/logo-lockup-light.svg" alt="glyfo" height="44" />
+  </picture>
+</p>
 
 Fast, Fontations-powered web font subsetter and Vite plugin (`skera` + `wuff` + `read-fonts`/`skrifa` WebAssembly core paired with transform-only `woff2` WASM preprocessing and native Node.js `node:zlib` Brotli compression).
 

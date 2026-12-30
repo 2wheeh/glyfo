@@ -1,4 +1,10 @@
-# glyfo
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/2wheeh/glyfo/main/assets/logo-lockup-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/2wheeh/glyfo/main/assets/logo-lockup-light.svg" />
+    <img src="https://raw.githubusercontent.com/2wheeh/glyfo/main/assets/logo-lockup-light.svg" alt="glyfo" height="44" />
+  </picture>
+</p>
 
 Fontations-powered web font optimizer (`skera` + `wuff` + `read-fonts`/`skrifa` WASM, transform-only `woff2` WASM, and native `node:zlib` Brotli compression) and Vite 6/7/8 plugin.
 

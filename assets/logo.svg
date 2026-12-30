@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="glyfo-logo-title">
+  <title id="glyfo-logo-title">glyfo</title>
+  <g fill="#2563EB" transform="rotate(45 64 64)">
+    <path d="
+      M6 52Q6 50 8 48L34 22Q38 18 38 24V78A16 16 0 0 1 6 78Z
+      M122 76Q122 78 120 80L94 106Q90 110 90 104V50A16 16 0 0 1 122 50Z"/>
+    <rect x="48" y="8" width="32" height="112" rx="16"/>
+  </g>
+</svg>
