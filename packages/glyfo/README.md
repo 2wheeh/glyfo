@@ -1,12 +1,12 @@
-<p align="center">
-  <img src="https://raw.githubusercontent.com/2wheeh/glyfo/main/assets/logo.svg" alt="glyfo" width="88" height="88" />
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/2wheeh/glyfo/main/assets/logo-lockup-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/2wheeh/glyfo/main/assets/logo-lockup-light.svg" />
+    <img src="https://raw.githubusercontent.com/2wheeh/glyfo/main/assets/logo-lockup-light.svg" alt="glyfo" height="44" />
+  </picture>
 </p>
 
-<h1 align="center">glyfo</h1>
-
-<p align="center">
-  Fontations-powered web font optimizer (<code>skera</code> + <code>wuff</code> + <code>read-fonts</code>/<code>skrifa</code> WASM, transform-only <code>woff2</code> WASM, and native <code>node:zlib</code> Brotli compression) and Vite 6/7/8 plugin.
-</p>
+Fontations-powered web font optimizer (`skera` + `wuff` + `read-fonts`/`skrifa` WASM, transform-only `woff2` WASM, and native `node:zlib` Brotli compression) and Vite 6/7/8 plugin.
 
 ## Requirements
 

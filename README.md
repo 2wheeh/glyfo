@@ -1,12 +1,12 @@
-<p align="center">
-  <img src="./assets/logo.svg" alt="glyfo" width="88" height="88" />
+<p>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/logo-lockup-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="./assets/logo-lockup-light.svg" />
+    <img src="./assets/logo-lockup-light.svg" alt="glyfo" height="44" />
+  </picture>
 </p>
 
-<h1 align="center">glyfo</h1>
-
-<p align="center">
-  Fast, Fontations-powered web font subsetter and Vite plugin (<code>skera</code> + <code>wuff</code> + <code>read-fonts</code>/<code>skrifa</code> WebAssembly core paired with transform-only <code>woff2</code> WASM preprocessing and native Node.js <code>node:zlib</code> Brotli compression).
-</p>
+Fast, Fontations-powered web font subsetter and Vite plugin (`skera` + `wuff` + `read-fonts`/`skrifa` WebAssembly core paired with transform-only `woff2` WASM preprocessing and native Node.js `node:zlib` Brotli compression).
 
 ## Installation
 
