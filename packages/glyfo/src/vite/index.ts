@@ -1491,11 +1491,25 @@ export function glyfo(options: glyfo.Options): Plugin {
       let extractedCodepoints: readonly number[] = [];
       if (needsBundleExtraction) {
         const sources: Codepoints.Source[] = [];
+        const snapshotFileToStrip = usage.hasSnapshotImport
+          ? activeSnapState.snapshotFileName
+          : null;
         for (const [fileName, item] of Object.entries(bundle)) {
-          sources.push({
-            fileName,
-            content: item.type === 'chunk' ? (item.code ?? '') : item.source,
-          });
+          if (item.type === 'chunk') {
+            const rawCode = item.code ?? '';
+            sources.push({
+              fileName,
+              content:
+                snapshotFileToStrip !== null
+                  ? Virtual.stripSnapshotImportSpecifiers(rawCode, snapshotFileToStrip)
+                  : rawCode,
+            });
+          } else {
+            sources.push({
+              fileName,
+              content: item.source,
+            });
+          }
         }
 
         const extraction = Codepoints.extract(sources, {
@@ -2411,6 +2425,7 @@ export function glyfo(options: glyfo.Options): Plugin {
 
       const serverFontMap = new Map<string, DevFontEntry>();
       const watchedAliasesToCacheKeys = new Map<string, Set<string>>();
+      const existedAtStartup = new Set<string>();
       const addedWatchPaths = new Set<string>();
 
       for (const spec of options.fonts) {
@@ -2419,6 +2434,10 @@ export function glyfo(options: glyfo.Options): Plugin {
         const token = devTokenForPath(absPath);
         const { contentType } = Css.fontFormat(absPath);
         serverFontMap.set(`${token}${ext}`, { absPath, contentType });
+
+        if (existsSync(absPath)) {
+          existedAtStartup.add(absPath);
+        }
 
         const registerAlias = (aliasPath: string): void => {
           let keys = watchedAliasesToCacheKeys.get(aliasPath);
@@ -2440,28 +2459,45 @@ export function glyfo(options: glyfo.Options): Plugin {
       }
 
       if (watchedAliasesToCacheKeys.size > 0) {
-        const invalidateDevFont = (changedPath: string): void => {
+        const invalidateDevFont = (
+          event: 'change' | 'unlink' | 'add',
+          changedPath: string,
+        ): void => {
           const resolved = path.resolve(changedPath);
           const real = tryRealpath(resolved);
           const devState = getDevServerState(server);
-          let matched = false;
-          for (const candidate of real !== null ? [resolved, real] : [resolved]) {
+          const matchedKeys = new Set<string>();
+          for (const candidate of real !== null && real !== resolved
+            ? [resolved, real]
+            : [resolved]) {
             const keys = watchedAliasesToCacheKeys.get(candidate);
             if (keys !== undefined) {
-              matched = true;
               for (const cacheKey of keys) {
-                devState.measurementCache.delete(cacheKey);
+                matchedKeys.add(cacheKey);
               }
             }
+          }
+          let matched = false;
+          for (const cacheKey of matchedKeys) {
+            if (event === 'add' && existedAtStartup.delete(cacheKey)) {
+              continue;
+            }
+            existedAtStartup.delete(cacheKey);
+            matched = true;
+            devState.measurementCache.delete(cacheKey);
           }
           if (matched) {
             devState.revision += 1;
             invalidateDevVirtualModules(server);
           }
         };
-        server.watcher.on('change', invalidateDevFont);
-        server.watcher.on('unlink', invalidateDevFont);
-        server.watcher.on('add', invalidateDevFont);
+        server.watcher.on('change', (changedPath: string) =>
+          invalidateDevFont('change', changedPath),
+        );
+        server.watcher.on('unlink', (changedPath: string) =>
+          invalidateDevFont('unlink', changedPath),
+        );
+        server.watcher.on('add', (changedPath: string) => invalidateDevFont('add', changedPath));
       }
 
       server.middlewares.use((req, res, next) => {

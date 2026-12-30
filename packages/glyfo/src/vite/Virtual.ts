@@ -601,3 +601,16 @@ export function htmlReferencesEntryFile(
   }
   return false;
 }
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export function stripSnapshotImportSpecifiers(code: string, snapshotFileName: string): string {
+  const basename = path.posix.basename(snapshotFileName);
+  if (basename.length === 0 || !code.includes(basename)) {
+    return code;
+  }
+  const re = new RegExp(`(['"])[^'"\\r\\n]*${escapeRegExp(basename)}\\1`, 'g');
+  return code.replace(re, '""');
+}

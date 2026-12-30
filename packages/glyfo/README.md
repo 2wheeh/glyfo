@@ -81,8 +81,8 @@ import 'virtual:glyfo/fonts.css';
 import { preloadLinks } from 'virtual:glyfo/manifest';
 
 export const Route = createRootRoute({
-  head: ({ match }) => {
-    const isEn = match.pathname.startsWith('/en');
+  head: ({ matches }) => {
+    const isEn = matches.at(-1)?.pathname.startsWith('/en') ?? false;
     return {
       links: preloadLinks({
         family: isEn ? ['Poppins'] : ['Poppins', 'Pretendard'],
@@ -92,11 +92,12 @@ export const Route = createRootRoute({
 });
 ```
 
-- `virtual:glyfo/fonts.css` (recommended default): registers the content-hashed stylesheet in entry chunk `viteMetadata.importedCss` in production (without mutating JS chunk hashes) and serves live dev `@font-face` + fallback CSS through Vite's module graph during `vite dev`. Import it statically from your root layout/entry (works regardless of plugin order relative to `tanstackStart()`).
+- `virtual:glyfo/fonts.css` (recommended default): registers the content-hashed stylesheet in entry chunk `viteMetadata.importedCss` in production (emitting **no** extra metadata `.mjs` module and keeping JS/CSS chunk hashes deterministic and unchanged across builds) and serves live dev `@font-face` + fallback CSS through Vite's module graph during `vite dev`. Import it statically from your root layout/entry (works regardless of plugin order relative to `tanstackStart()`). If you do not need conditional per-route preloading, prefer importing `virtual:glyfo/fonts.css` alone.
 - `virtual:glyfo/fonts.css?url`: resolves to the public stylesheet URL (`/@glyfo/fonts.css` in dev, hashed `assets/fonts-<hash>.css` in prod) for frameworks that render `<link rel="stylesheet" href={fontsCss}>` explicitly in `head()`.
 - `virtual:glyfo/manifest`: exposes `fonts`, `cssHref`, `variables`, and `preloadLinks(filter?)`.
   - `fonts` includes surviving `single` and `critical` faces (`lazy` split chunks are always excluded).
   - `preloadLinks(filter?)` filters faces configured with `preload: true` by default (`preload: 'configured'`) so route/locale filters such as `{ family: 'Poppins' }` do not unexpectedly preload non-preloaded weights; pass `preload: 'all'` to include all surviving non-lazy faces. Supports `family`, `weight` (including variable font ranges), `style`, and `role`.
+  - On the client, `virtual:glyfo/fonts.css?url` and `virtual:glyfo/manifest` load resolved URLs from a small (<1 KB) per-build metadata module (`assets/glyfo-meta-<id>.mjs`, automatically included in `<link rel="modulepreload">` for direct entry imports in TanStack Start). Its per-build ID ensures immutable-cache safety, with the trade-off of one extra small module request and new hashes on importing JS chunks per rebuild.
 - Client-first SSR builds (the default in Vite `buildApp`, TanStack Start, React Router v7, and SolidStart) share resolved URLs between client and SSR builds automatically. Use an absolute `base` (such as `'/'` or `'/subpath/'`) for SSR apps with nested routes, and set `injectHtml: false` in hybrid SPA/SSR setups to disable `transformIndexHtml` unconditionally.
 
 ## Programmatic API (`glyfo`)

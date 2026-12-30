@@ -10,9 +10,9 @@ import 'virtual:glyfo/fonts.css';
 import { preloadLinks } from 'virtual:glyfo/manifest';
 
 export const Route = createRootRoute({
-  head: ({ match }) => ({
+  head: ({ matches }) => ({
     links: preloadLinks({
-      family: match.pathname.startsWith('/en') ? ['Poppins'] : ['Poppins', 'Pretendard'],
+      family: matches.at(-1)?.pathname.startsWith('/en') ? ['Poppins'] : ['Poppins', 'Pretendard'],
     }),
   }),
 });

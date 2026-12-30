@@ -4068,20 +4068,26 @@ export function getSsrMeta() {
           },
         ]);
 
-        // 4) Edit font on disk -> watcher invalidates fallback cache + virtual modules + bumps ?v=1
+        // 4) Edit font on disk -> watcher invalidates fallback cache + virtual modules + bumps ?v=N
+        // (Linux inotify may fire its own 'change' event on writeFile in addition to manual emit.)
         const ttfV2 = scaleSfntMetricsForClsTest(ttfV1, 1.35, 1.25);
         await writeFile(ttfPath, ttfV2);
         server.watcher.emit('change', ttfPath);
 
         const ssrUrlModV2 = await server.ssrLoadModule('virtual:glyfo/fonts.css?url');
-        expect(ssrUrlModV2['default']).toBe('/dev-app/@glyfo/fonts.css?v=1');
+        const cssUrlV2 = ssrUrlModV2['default'] as string;
+        expect(cssUrlV2).toMatch(/^\/dev-app\/@glyfo\/fonts\.css\?v=[1-9]\d*$/);
+        expect(cssUrlV2).not.toBe(ssrUrlMod['default']);
+        const revQuery = cssUrlV2.slice(cssUrlV2.indexOf('?'));
 
-        const cssBodyV2 = await (await fetch(new URL('@glyfo/fonts.css?v=1', localUrl))).text();
-        expect(cssBodyV2).toContain('?v=1');
+        const cssBodyV2 = await (
+          await fetch(new URL(`@glyfo/fonts.css${revQuery}`, localUrl))
+        ).text();
+        expect(cssBodyV2).toContain(revQuery);
         expect(cssBodyV2).not.toBe(cssBodyV1);
 
         const manifestV2 = await server.ssrLoadModule('virtual:glyfo/manifest');
-        expect(manifestV2['cssHref']).toBe('/dev-app/@glyfo/fonts.css?v=1');
+        expect(manifestV2['cssHref']).toBe(cssUrlV2);
       } finally {
         await server.close();
       }
@@ -4337,6 +4343,11 @@ export function getSsrMeta() {
     };
 
     const run1 = await runBuilder('1');
+    // Identical rebuild keeps WOFF2 and CSS hashes identical (random snapshot ID must not leak into Codepoints.extract).
+    const run1Repeat = await runBuilder('1b');
+    expect(run1Repeat.cssHref).toBe(run1.cssHref);
+    expect(run1Repeat.links).toEqual(run1.links);
+
     await writeFile(
       path.join(rootDir, 'src', 'client.ts'),
       `import { cssHref, preloadLinks } from 'virtual:glyfo/manifest';\nconsole.log('AB가', cssHref, preloadLinks());\n`,

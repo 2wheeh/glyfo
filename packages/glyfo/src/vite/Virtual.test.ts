@@ -305,4 +305,14 @@ describe('Vite virtual module helpers', () => {
       Virtual.htmlReferencesEntryFile(nestedHtml, 'nested/page.html', 'assets/entry-1.js', './'),
     ).toBe(true);
   });
+
+  it('strips random snapshot import specifiers before codepoint extraction without breaking JS syntax', () => {
+    const code = `import r from "../glyfo-meta-a1b2c3d4e5f6.mjs";const u='./assets/glyfo-meta-a1b2c3d4e5f6.mjs';console.log("1234",r.cssHref,u);`;
+    const stripped = Virtual.stripSnapshotImportSpecifiers(
+      code,
+      'assets/glyfo-meta-a1b2c3d4e5f6.mjs',
+    );
+    expect(stripped).toBe(`import r from "";const u="";console.log("1234",r.cssHref,u);`);
+    expect(stripped).not.toContain('a1b2c3d4e5f6');
+  });
 });
