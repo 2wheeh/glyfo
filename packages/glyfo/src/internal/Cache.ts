@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { mkdir, readFile, rename, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
+import type * as Fallback from '../core/Fallback.ts';
 import type * as Font from '../core/Font.ts';
 import * as Scalar from './Scalar.ts';
 import * as Woff2 from './Woff2.ts';
@@ -20,6 +21,13 @@ const COVERAGE_MAGIC_2 = 0x59; // 'Y'
 const COVERAGE_MAGIC_3 = 0x43; // 'C'
 const COVERAGE_DIGEST_BYTES = 32;
 const COVERAGE_HEADER_BYTES = 13 + COVERAGE_DIGEST_BYTES;
+const MEASUREMENTS_SCHEMA_VERSION = 1;
+const MEASUREMENTS_MAGIC_0 = 0x47; // 'G'
+const MEASUREMENTS_MAGIC_1 = 0x4c; // 'L'
+const MEASUREMENTS_MAGIC_2 = 0x59; // 'Y'
+const MEASUREMENTS_MAGIC_3 = 0x4d; // 'M'
+const MEASUREMENTS_DIGEST_BYTES = 32;
+const MEASUREMENTS_HEADER_BYTES = 9 + MEASUREMENTS_DIGEST_BYTES;
 
 const utf8Encoder = new TextEncoder();
 const utf8Decoder = new TextDecoder('utf-8', { fatal: true });
@@ -48,6 +56,11 @@ export interface CoverageData {
 
 export type CoverageReadResult =
   | { readonly status: 'hit'; readonly coverage: CoverageData }
+  | { readonly status: 'miss' }
+  | { readonly status: 'corrupted' };
+
+export type MeasurementsReadResult =
+  | { readonly status: 'hit'; readonly measurements: Fallback.Measurements }
   | { readonly status: 'miss' }
   | { readonly status: 'corrupted' };
 
@@ -356,6 +369,205 @@ export async function writeCoverage(
   digest.copy(envelope, 13);
 
   const cachePath = path.join(cacheDir, `${key}.glycov`);
+  const tmpPath = `${cachePath}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
+
+  try {
+    await writeFile(tmpPath, envelope);
+    await rename(tmpPath, cachePath);
+  } catch (err) {
+    await bestEffortUnlink(tmpPath);
+    throw err;
+  }
+}
+
+function isNullableString(value: unknown): value is string | null {
+  return value === null || typeof value === 'string';
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value);
+}
+
+function isNullableFiniteNumber(value: unknown): value is number | null {
+  return value === null || isFiniteNumber(value);
+}
+
+function isValidMeasurements(value: unknown): value is Fallback.Measurements {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
+    return false;
+  }
+  const obj = value as Record<string, unknown>;
+  if (typeof obj['sampleRevision'] !== 'string' || obj['sampleRevision'].length === 0) {
+    return false;
+  }
+
+  const metrics = obj['metrics'];
+  if (typeof metrics !== 'object' || metrics === null || Array.isArray(metrics)) {
+    return false;
+  }
+  const m = metrics as Record<string, unknown>;
+  if (
+    !isFiniteNumber(m['unitsPerEm']) ||
+    (m['unitsPerEm'] as number) <= 0 ||
+    !isFiniteNumber(m['ascent']) ||
+    !isFiniteNumber(m['descent']) ||
+    !isFiniteNumber(m['lineGap']) ||
+    !isNullableFiniteNumber(m['weightClass']) ||
+    !isNullableFiniteNumber(m['widthClass']) ||
+    typeof m['isItalic'] !== 'boolean' ||
+    typeof m['isMonospace'] !== 'boolean' ||
+    typeof m['useTypoMetrics'] !== 'boolean'
+  ) {
+    return false;
+  }
+
+  const names = obj['names'];
+  if (typeof names !== 'object' || names === null || Array.isArray(names)) {
+    return false;
+  }
+  const n = names as Record<string, unknown>;
+  if (
+    !isNullableString(n['family']) ||
+    !isNullableString(n['familyKo']) ||
+    !isNullableString(n['subfamily']) ||
+    !isNullableString(n['fullName']) ||
+    !isNullableString(n['postscriptName'])
+  ) {
+    return false;
+  }
+
+  const axes = obj['axes'];
+  if (
+    !Array.isArray(axes) ||
+    !axes.every((axis) => {
+      if (typeof axis !== 'object' || axis === null || Array.isArray(axis)) {
+        return false;
+      }
+      const a = axis as Record<string, unknown>;
+      return (
+        typeof a['tag'] === 'string' &&
+        isFiniteNumber(a['minValue']) &&
+        isFiniteNumber(a['defaultValue']) &&
+        isFiniteNumber(a['maxValue'])
+      );
+    })
+  ) {
+    return false;
+  }
+
+  const advances = obj['advances'];
+  if (
+    !Array.isArray(advances) ||
+    !advances.every((entry) => {
+      if (typeof entry !== 'object' || entry === null || Array.isArray(entry)) {
+        return false;
+      }
+      const e = entry as Record<string, unknown>;
+      return (
+        typeof e['codepoint'] === 'number' &&
+        Number.isInteger(e['codepoint']) &&
+        e['codepoint'] >= 0 &&
+        e['codepoint'] <= 0x10ffff &&
+        !Scalar.isSurrogate(e['codepoint']) &&
+        isNullableFiniteNumber(e['advanceWidth'])
+      );
+    })
+  ) {
+    return false;
+  }
+
+  return true;
+}
+
+export function computeMeasurementsKey(
+  fontDigest: string,
+  sampleRevision: string,
+  version?: string,
+): string {
+  const verSegment = `${MEASUREMENTS_SCHEMA_VERSION}:${sampleRevision}:${version ?? VERSION}`;
+  return hashBytes(`${fontDigest}\0measurements\0${verSegment}`);
+}
+
+export async function readMeasurements(
+  cacheDir: string,
+  key: string,
+): Promise<MeasurementsReadResult> {
+  const cachePath = path.join(cacheDir, `${key}.glymet`);
+  let raw: Buffer;
+  try {
+    raw = await readFile(cachePath);
+  } catch (err) {
+    if (isEnoent(err)) {
+      return { status: 'miss' };
+    }
+    throw err;
+  }
+
+  if (
+    raw.byteLength < MEASUREMENTS_HEADER_BYTES ||
+    raw[0] !== MEASUREMENTS_MAGIC_0 ||
+    raw[1] !== MEASUREMENTS_MAGIC_1 ||
+    raw[2] !== MEASUREMENTS_MAGIC_2 ||
+    raw[3] !== MEASUREMENTS_MAGIC_3 ||
+    raw[4] !== MEASUREMENTS_SCHEMA_VERSION
+  ) {
+    await bestEffortUnlink(cachePath);
+    return { status: 'corrupted' };
+  }
+
+  const payloadLen = raw.readUInt32BE(5);
+  if (MEASUREMENTS_HEADER_BYTES + payloadLen !== raw.byteLength) {
+    await bestEffortUnlink(cachePath);
+    return { status: 'corrupted' };
+  }
+
+  const expectedDigest = raw.subarray(9, MEASUREMENTS_HEADER_BYTES);
+  const payload = raw.subarray(MEASUREMENTS_HEADER_BYTES);
+  const actualDigest = createHash('sha256').update(payload).digest();
+  if (!expectedDigest.equals(actualDigest)) {
+    await bestEffortUnlink(cachePath);
+    return { status: 'corrupted' };
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(utf8Decoder.decode(payload));
+  } catch {
+    await bestEffortUnlink(cachePath);
+    return { status: 'corrupted' };
+  }
+
+  if (!isValidMeasurements(parsed)) {
+    await bestEffortUnlink(cachePath);
+    return { status: 'corrupted' };
+  }
+
+  return {
+    status: 'hit',
+    measurements: parsed,
+  };
+}
+
+export async function writeMeasurements(
+  cacheDir: string,
+  key: string,
+  measurements: Fallback.Measurements,
+): Promise<void> {
+  await mkdir(cacheDir, { recursive: true });
+
+  const payload = utf8Encoder.encode(JSON.stringify(measurements));
+  const envelope = Buffer.allocUnsafe(MEASUREMENTS_HEADER_BYTES + payload.byteLength);
+  envelope[0] = MEASUREMENTS_MAGIC_0;
+  envelope[1] = MEASUREMENTS_MAGIC_1;
+  envelope[2] = MEASUREMENTS_MAGIC_2;
+  envelope[3] = MEASUREMENTS_MAGIC_3;
+  envelope[4] = MEASUREMENTS_SCHEMA_VERSION;
+  envelope.writeUInt32BE(payload.byteLength, 5);
+  const digest = createHash('sha256').update(payload).digest();
+  digest.copy(envelope, 9);
+  envelope.set(payload, MEASUREMENTS_HEADER_BYTES);
+
+  const cachePath = path.join(cacheDir, `${key}.glymet`);
   const tmpPath = `${cachePath}.${process.pid}.${randomBytes(6).toString('hex')}.tmp`;
 
   try {

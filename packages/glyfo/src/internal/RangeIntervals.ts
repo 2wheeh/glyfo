@@ -123,3 +123,50 @@ export function contains(intervals: readonly RangeInterval[], cp: number): boole
   }
   return false;
 }
+
+/**
+ * Intersects two sorted, merged scalar interval arrays in O(n + m) without expanding scalars.
+ */
+export function intersect(
+  a: readonly RangeInterval[],
+  b: readonly RangeInterval[],
+): RangeInterval[] {
+  const result: RangeInterval[] = [];
+  let i = 0;
+  let j = 0;
+  while (i < a.length && j < b.length) {
+    const ivA = a[i] as RangeInterval;
+    const ivB = b[j] as RangeInterval;
+    const start = Math.max(ivA.start, ivB.start);
+    const end = Math.min(ivA.end, ivB.end);
+    if (start <= end) {
+      result.push({ start, end });
+    }
+    if (ivA.end < ivB.end) {
+      i += 1;
+    } else {
+      j += 1;
+    }
+  }
+  return result;
+}
+
+function formatHex(cp: number): string {
+  return cp.toString(16).toUpperCase().padStart(4, '0');
+}
+
+/**
+ * Formats sorted, merged scalar intervals into a CSS `unicode-range` descriptor string.
+ */
+export function format(intervals: readonly RangeInterval[]): string {
+  if (intervals.length === 0) {
+    return '';
+  }
+  return intervals
+    .map((iv) =>
+      iv.start === iv.end
+        ? `U+${formatHex(iv.start)}`
+        : `U+${formatHex(iv.start)}-${formatHex(iv.end)}`,
+    )
+    .join(', ');
+}

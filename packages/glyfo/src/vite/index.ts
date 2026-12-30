@@ -1,13 +1,14 @@
 import { createHash } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { existsSync, realpathSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 
-import type { Plugin, ResolvedConfig } from 'vite';
+import type { Plugin, ResolvedConfig, ViteDevServer } from 'vite';
 
 import * as Chunking from '../core/Chunking.ts';
 import * as Codepoints from '../core/Codepoints.ts';
-import type * as Font from '../core/Font.ts';
+import * as Fallback from '../core/Fallback.ts';
+import * as Font from '../core/Font.ts';
 import * as UnicodeRange from '../core/UnicodeRange.ts';
 import * as RangeIntervals from '../internal/RangeIntervals.ts';
 import {
@@ -37,6 +38,17 @@ interface DevFontEntry {
   readonly contentType: string;
 }
 
+interface DevFontMeasurementEntry {
+  readonly measurements: Fallback.Measurements;
+  readonly mappedCodepoints: Uint32Array;
+}
+
+interface NormalizedFallbackOptions {
+  readonly preset: 'auto' | readonly [Fallback.Preset, ...Fallback.Preset[]];
+  readonly fonts?: readonly Fallback.ReferenceFace[];
+  readonly variable?: `--${string}`;
+}
+
 type EmittedFontRole = 'single' | 'critical' | 'lazy';
 
 type EmitPlanEntry =
@@ -49,15 +61,22 @@ type EmitPlanEntry =
       readonly role: EmittedFontRole;
       readonly chunkId?: string;
       readonly cssUnicodeRange?: string;
+      readonly chunkCssCodepoints?: readonly number[];
       readonly jobIndex: number;
     };
 
 interface BuiltFace {
+  readonly faceIndex: number;
   readonly spec: glyfo.FontFace;
   readonly cssUnicodeRange?: string;
   readonly woff2FileName: string;
   readonly role: EmittedFontRole;
   readonly preload: boolean;
+}
+
+interface AssembledFallbackCss {
+  readonly fallbackFaceBlocks: readonly string[];
+  readonly rootStacks: readonly Css.CustomPropertyStack[];
 }
 
 interface OutputDirBuildState {
@@ -70,10 +89,13 @@ interface OutputDirBuildState {
   readonly emittedWoff2Set: Set<string>;
   readonly emittedCssFiles: string[];
   readonly emittedCssSet: Set<string>;
-  readonly deferredFallbackFaces: BuiltFace[];
-  readonly deferredFallbackFaceKeys: Set<string>;
-  deferredFallbackCssHostPlaceholder: string;
-  deferredFallbackAssetsDir: string;
+  readonly deferredExternalFaces: BuiltFace[];
+  readonly deferredExternalFaceKeys: Set<string>;
+  readonly deferredExternalFallbackBlocks: string[];
+  readonly deferredExternalFallbackBlockSet: Set<string>;
+  readonly deferredExternalRootStacks: Map<`--${string}`, string[]>;
+  deferredExternalCssHostPlaceholder: string;
+  deferredExternalAssetsDir: string;
 }
 
 interface PendingManifestPatch {
@@ -278,9 +300,309 @@ function resolveAndValidateSplitOption(
   };
 }
 
+function toAsciiLower(value: string): string {
+  return value.replace(/[A-Z]/g, (ch) => ch.toLowerCase());
+}
+
+function canonicalCssWeightKey(weight: string | number): string {
+  if (typeof weight === 'number') {
+    return String(weight);
+  }
+  const normalized = weight.trim().replace(/\s+/g, ' ').toLowerCase();
+  if (normalized === 'normal') {
+    return '400';
+  }
+  if (normalized === 'bold') {
+    return '700';
+  }
+  return normalized;
+}
+
+function canonicalCssStyleKey(style: string): string {
+  return style.trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+function tryRealpath(filePath: string): string | null {
+  try {
+    return realpathSync(filePath);
+  } catch {
+    return null;
+  }
+}
+
+function resolveAndValidateFallbackOption(
+  pluginFallback: glyfo.FallbackOptions | undefined,
+  faceFallback: glyfo.FallbackOptions | undefined,
+  family: string,
+): NormalizedFallbackOptions | null {
+  const effective: unknown = faceFallback !== undefined ? faceFallback : pluginFallback;
+  if (effective === undefined || effective === false) {
+    return null;
+  }
+  if (effective === true) {
+    return { preset: 'auto' };
+  }
+  if (effective === 'auto') {
+    throw new Error(
+      'Invalid fallback option: use `fallback: true` or `fallback: { preset: "auto" }` instead of string `"auto"`.',
+    );
+  }
+  if (typeof effective === 'string' || Array.isArray(effective)) {
+    return {
+      preset: Fallback.normalizeSelection(effective as Fallback.Selection),
+    };
+  }
+  if (typeof effective !== 'object' || effective === null) {
+    throw new Error(
+      `Invalid fallback option: expected boolean, a preset ("ko" | "ja" | "latin"), a preset array, or a { preset?, fonts?, variable? } object, received ${typeof effective}.`,
+    );
+  }
+
+  const candidate = effective as Record<string, unknown>;
+  const preset = Fallback.normalizeSelection(candidate['preset'] as Fallback.Selection | undefined);
+
+  let fonts: readonly Fallback.ReferenceFace[] | undefined;
+  if (candidate['fonts'] !== undefined) {
+    if (!Array.isArray(candidate['fonts']) || candidate['fonts'].length === 0) {
+      throw new Error(
+        'Invalid fallback option: `fonts` must be a non-empty array of ReferenceFace objects.',
+      );
+    }
+    Fallback.validateCustomFonts(candidate['fonts'] as readonly Fallback.ReferenceFace[]);
+    fonts = candidate['fonts'] as readonly Fallback.ReferenceFace[];
+  }
+
+  let variable: `--${string}` | undefined;
+  if (candidate['variable'] !== undefined) {
+    Css.validateCustomPropertyName(candidate['variable'], family);
+    variable = candidate['variable'];
+  }
+
+  return {
+    preset,
+    ...(fonts !== undefined ? { fonts } : {}),
+    ...(variable !== undefined ? { variable } : {}),
+  };
+}
+
+function resolveFamilyVariables(
+  faces: readonly {
+    readonly spec: glyfo.FontFace;
+    readonly fallback: NormalizedFallbackOptions | null;
+  }[],
+): Map<string, `--${string}`> {
+  const explicitByFamily = new Map<string, `--${string}`>();
+  const familiesWithFallback = new Set<string>();
+
+  for (const face of faces) {
+    if (face.fallback === null) {
+      continue;
+    }
+    familiesWithFallback.add(face.spec.family);
+    if (face.fallback.variable !== undefined) {
+      const existing = explicitByFamily.get(face.spec.family);
+      if (existing !== undefined && existing !== face.fallback.variable) {
+        throw new Error(
+          `[glyfo] Conflicting fallback CSS custom property names for font family "${face.spec.family}": "${existing}" vs "${face.fallback.variable}".`,
+        );
+      }
+      explicitByFamily.set(face.spec.family, face.fallback.variable);
+    }
+  }
+
+  const resolvedByFamily = new Map<string, `--${string}`>();
+  const ownerByVariable = new Map<string, string>();
+  for (const family of familiesWithFallback) {
+    const variable = explicitByFamily.get(family) ?? Fallback.variableName(family);
+    Css.validateCustomPropertyName(variable, family);
+    const existingOwner = ownerByVariable.get(variable);
+    if (existingOwner !== undefined && existingOwner !== family) {
+      throw new Error(
+        `[glyfo] Fallback CSS custom property collision: families "${existingOwner}" and "${family}" both resolve to "${variable}". Specify an explicit \`fallback: { variable: '--...' }\` to disambiguate.`,
+      );
+    }
+    ownerByVariable.set(variable, family);
+    resolvedByFamily.set(family, variable);
+  }
+  return resolvedByFamily;
+}
+
+interface LogicalFallbackInput {
+  readonly spec: glyfo.FontFace;
+  readonly absSrc: string;
+  readonly fallback: NormalizedFallbackOptions | null;
+  readonly emittedCodepoints?: Iterable<number>;
+}
+
+async function assembleFallbackCss(
+  survivingFaces: readonly LogicalFallbackInput[],
+  allDeclaredFamilies: ReadonlySet<string>,
+  variableByFamily: ReadonlyMap<string, `--${string}`>,
+  loaders: {
+    readonly getMeasurements: (absSrc: string) => Promise<Fallback.Measurements>;
+    readonly getMappedCodepoints: (absSrc: string) => Promise<Uint32Array>;
+  },
+  warn: (message: string) => void,
+): Promise<AssembledFallbackCss> {
+  const allDeclaredFamiliesLower = new Set(
+    Array.from(allDeclaredFamilies, (family) => toAsciiLower(family)),
+  );
+  const fallbackFamilyOwner = new Map<
+    string,
+    { readonly targetFamily: string; readonly familyId: string; readonly fallbackFamily: string }
+  >();
+  const fallbackFaceBlocks: string[] = [];
+  const ruleKeyToBlock = new Map<string, string>();
+  const warnedRuleConflict = new Set<string>();
+  const stacksByFamily = new Map<string, string[]>();
+
+  for (const face of survivingFaces) {
+    if (face.fallback === null) {
+      continue;
+    }
+
+    let stack = stacksByFamily.get(face.spec.family);
+    if (stack === undefined) {
+      stack = [face.spec.family];
+      stacksByFamily.set(face.spec.family, stack);
+    }
+
+    let result: Fallback.Result;
+    try {
+      const measurements = await loaders.getMeasurements(face.absSrc);
+      const mappedCodepoints =
+        face.fallback.preset === 'auto'
+          ? await loaders.getMappedCodepoints(face.absSrc)
+          : undefined;
+      result = Fallback.calculate(measurements, {
+        family: face.spec.family,
+        ...(face.spec.weight !== undefined ? { weight: face.spec.weight } : {}),
+        ...(face.spec.style !== undefined ? { style: face.spec.style } : {}),
+        ...(face.spec.unicodeRange !== undefined ? { unicodeRange: face.spec.unicodeRange } : {}),
+        preset: face.fallback.preset,
+        ...(face.fallback.fonts !== undefined ? { fonts: face.fallback.fonts } : {}),
+        ...(mappedCodepoints !== undefined ? { mappedCodepoints } : {}),
+        ...(face.emittedCodepoints !== undefined ? { codepoints: face.emittedCodepoints } : {}),
+      });
+    } catch (err) {
+      throw wrapFaceError(face.spec, face.absSrc, err);
+    }
+
+    if (result.detection?.kind === 'skipped') {
+      warn(`[glyfo] ${face.spec.family}: Skipped automatic fallback (${result.detection.reason}).`);
+    }
+
+    const familyIdsByFallbackName = new Map<string, Set<string>>();
+    for (const adj of result.adjustments) {
+      const key = toAsciiLower(adj.fallbackFamily);
+      let ids = familyIdsByFallbackName.get(key);
+      if (ids === undefined) {
+        ids = new Set();
+        familyIdsByFallbackName.set(key, ids);
+      }
+      ids.add(adj.familyId);
+    }
+
+    for (const fallbackFamily of result.fallbackFamilies) {
+      const normalizedKey = toAsciiLower(fallbackFamily);
+      if (allDeclaredFamiliesLower.has(normalizedKey)) {
+        throw new Error(
+          `[glyfo] Generated fallback font family "${fallbackFamily}" collides with a configured target font family.`,
+        );
+      }
+      const ids = familyIdsByFallbackName.get(normalizedKey);
+      if (ids !== undefined && ids.size > 1) {
+        throw new Error(
+          `[glyfo] Generated fallback font family "${fallbackFamily}" is claimed by multiple reference IDs (${Array.from(ids).join(', ')}). Use distinct \`displayName\` values.`,
+        );
+      }
+      const currentFamilyId = ids?.values().next().value ?? '';
+      const existingOwner = fallbackFamilyOwner.get(normalizedKey);
+      if (
+        existingOwner !== undefined &&
+        (toAsciiLower(existingOwner.targetFamily) !== toAsciiLower(face.spec.family) ||
+          existingOwner.familyId !== currentFamilyId)
+      ) {
+        throw new Error(
+          `[glyfo] Generated fallback font family "${fallbackFamily}" collides with "${existingOwner.fallbackFamily}" owned by "${existingOwner.targetFamily}" (${existingOwner.familyId}).`,
+        );
+      }
+      if (existingOwner === undefined) {
+        fallbackFamilyOwner.set(normalizedKey, {
+          targetFamily: face.spec.family,
+          familyId: currentFamilyId,
+          fallbackFamily,
+        });
+      }
+      if (!stack.includes(fallbackFamily)) {
+        stack.push(fallbackFamily);
+      }
+    }
+
+    for (const adj of result.adjustments) {
+      if (!adj.widthCalibrated) {
+        for (const diag of adj.diagnostics) {
+          if (diag.startsWith('Insufficient ')) {
+            warn(`[glyfo] ${face.spec.family}: ${diag}`);
+          }
+        }
+      }
+      const block = Css.fallbackFontFace({
+        family: adj.fallbackFamily,
+        localNames: adj.localNames,
+        weight: adj.weight,
+        style: adj.style,
+        unicodeRange: adj.unicodeRange,
+        sizeAdjust: adj.sizeAdjust,
+        ascentOverride: adj.ascentOverride,
+        descentOverride: adj.descentOverride,
+        lineGapOverride: adj.lineGapOverride,
+      });
+      const ruleKey = JSON.stringify([
+        toAsciiLower(adj.fallbackFamily),
+        canonicalCssWeightKey(adj.weight),
+        canonicalCssStyleKey(adj.style),
+        adj.unicodeRange,
+      ]);
+      const existing = ruleKeyToBlock.get(ruleKey);
+      if (existing === undefined) {
+        ruleKeyToBlock.set(ruleKey, block);
+        fallbackFaceBlocks.push(block);
+      } else if (existing !== block && !warnedRuleConflict.has(ruleKey)) {
+        warnedRuleConflict.add(ruleKey);
+        warn(
+          `[glyfo] ${face.spec.family}: Overlapping fallback rule for "${adj.fallbackFamily}" (${String(adj.weight)} ${adj.style}, ${adj.unicodeRange}) with differing metrics; keeping the first declared face's calibration.`,
+        );
+      }
+    }
+  }
+
+  const rootStacks: Css.CustomPropertyStack[] = [];
+  for (const [family, families] of stacksByFamily) {
+    const variable = variableByFamily.get(family);
+    if (variable !== undefined) {
+      rootStacks.push({ variable, families });
+    }
+  }
+
+  return { fallbackFaceBlocks, rootStacks };
+}
+
+function appendFallbackCssBlocks(
+  primaryBlocks: readonly string[],
+  fallbackCss: AssembledFallbackCss,
+): string {
+  const allBlocks = [...primaryBlocks, ...fallbackCss.fallbackFaceBlocks];
+  if (fallbackCss.rootStacks.length > 0) {
+    allBlocks.push(Css.rootCustomProperties(fallbackCss.rootStacks));
+  }
+  return `${allBlocks.join('\n\n')}\n`;
+}
+
 function renderExternalFontCss(
   config: ResolvedConfig,
   builtFaces: readonly BuiltFace[],
+  fallbackCss: AssembledFallbackCss,
   cssHostPlaceholder: string,
   assetsDir: string,
 ): {
@@ -305,7 +627,7 @@ function renderExternalFontCss(
     fontFaceBlocks.push(renderSpecFontFace(face.spec, cssUrl, 'woff2', face.cssUnicodeRange));
   }
 
-  const source = `${fontFaceBlocks.join('\n\n')}\n`;
+  const source = appendFallbackCssBlocks(fontFaceBlocks, fallbackCss);
   const hash = sha256Short(source);
   const fileName = assetsDir
     ? path.posix.join(assetsDir, `fonts-${hash}.css`)
@@ -334,10 +656,53 @@ export function glyfo(options: glyfo.Options): Plugin {
   const buildStateByScope = new WeakMap<object, Map<string, OutputDirBuildState>>();
   const pendingByScope = new WeakMap<object, Map<string, PendingManifestPatch>>();
   const executorByScope = new WeakMap<object, SubsetExecutor>();
+  // Key dev measurement caches by `server.watcher` (shared across the Vite Proxy in
+  // configureServer and the underlying server passed to transformIndexHtml).
+  const devCacheByWatcher = new WeakMap<object, Map<string, Promise<DevFontMeasurementEntry>>>();
   const activeExecutors = new Set<{
     readonly scope: object;
     readonly executor: SubsetExecutor;
   }>();
+
+  function getDevServerCache(server: ViteDevServer): Map<string, Promise<DevFontMeasurementEntry>> {
+    const key: object = server.watcher ?? server;
+    let cache = devCacheByWatcher.get(key);
+    if (cache === undefined) {
+      cache = new Map();
+      devCacheByWatcher.set(key, cache);
+    }
+    return cache;
+  }
+
+  function loadDevFontInfo(
+    server: ViteDevServer,
+    absPath: string,
+  ): Promise<DevFontMeasurementEntry> {
+    const cache = getDevServerCache(server);
+    const existing = cache.get(absPath);
+    if (existing !== undefined) {
+      return existing;
+    }
+    const promise = (async () => {
+      const bytes = new Uint8Array(await readFile(absPath));
+      const session = await Font.open(bytes);
+      try {
+        return {
+          measurements: Fallback.measure(session),
+          mappedCodepoints: session.mappedCodepoints(),
+        };
+      } finally {
+        session.free();
+      }
+    })().catch((err) => {
+      if (cache.get(absPath) === promise) {
+        cache.delete(absPath);
+      }
+      throw err;
+    });
+    cache.set(absPath, promise);
+    return promise;
+  }
 
   async function disposeScopeExecutor(scope: object | undefined): Promise<void> {
     if (scope === undefined) {
@@ -421,12 +786,56 @@ export function glyfo(options: glyfo.Options): Plugin {
 
     configureServer(server) {
       const serverFontMap = new Map<string, DevFontEntry>();
+      const watchedAliasesToCacheKeys = new Map<string, Set<string>>();
+      const addedWatchPaths = new Set<string>();
+
       for (const spec of options.fonts) {
         const absPath = path.resolve(server.config.root, spec.src);
         const ext = path.extname(absPath).toLowerCase();
         const token = devTokenForPath(absPath);
         const { contentType } = Css.fontFormat(absPath);
         serverFontMap.set(`${token}${ext}`, { absPath, contentType });
+
+        // Only register filesystem watchers for fonts with fallback enabled.
+        const effectiveFallback = spec.fallback !== undefined ? spec.fallback : options.fallback;
+        if (effectiveFallback !== undefined && effectiveFallback !== false) {
+          const registerAlias = (aliasPath: string): void => {
+            let keys = watchedAliasesToCacheKeys.get(aliasPath);
+            if (keys === undefined) {
+              keys = new Set();
+              watchedAliasesToCacheKeys.set(aliasPath, keys);
+            }
+            keys.add(absPath);
+          };
+          registerAlias(absPath);
+          const real = tryRealpath(absPath);
+          if (real !== null) {
+            registerAlias(real);
+          }
+          if (!addedWatchPaths.has(absPath)) {
+            addedWatchPaths.add(absPath);
+            server.watcher.add(absPath);
+          }
+        }
+      }
+
+      if (watchedAliasesToCacheKeys.size > 0) {
+        const invalidateDevFont = (changedPath: string): void => {
+          const resolved = path.resolve(changedPath);
+          const real = tryRealpath(resolved);
+          const cache = getDevServerCache(server);
+          for (const candidate of real !== null ? [resolved, real] : [resolved]) {
+            const keys = watchedAliasesToCacheKeys.get(candidate);
+            if (keys !== undefined) {
+              for (const cacheKey of keys) {
+                cache.delete(cacheKey);
+              }
+            }
+          }
+        };
+        server.watcher.on('change', invalidateDevFont);
+        server.watcher.on('unlink', invalidateDevFont);
+        server.watcher.on('add', invalidateDevFont);
       }
 
       server.middlewares.use((req, res, next) => {
@@ -470,41 +879,89 @@ export function glyfo(options: glyfo.Options): Plugin {
 
     transformIndexHtml: {
       order: 'pre',
-      handler(html, ctx) {
+      async handler(html, ctx) {
         if (ctx.server === undefined || options.fonts.length === 0) {
           return;
         }
 
-        const activeConfig = ctx.server.config;
+        const server = ctx.server;
+        const activeConfig = server.config;
         const devBase = Url.normalizeDevBase(activeConfig.base);
-        const blocks: string[] = [];
+        const validatedDevFaces: {
+          readonly spec: glyfo.FontFace;
+          readonly absSrc: string;
+          readonly rangeInfo: ResolvedFaceRange;
+          readonly fallback: NormalizedFallbackOptions | null;
+        }[] = [];
+
         for (const spec of options.fonts) {
           Css.validateDescriptors(spec);
-          const rangeInfo = resolveFaceUnicodeRange(spec.unicodeRange);
-          if (rangeInfo.kind === 'empty') {
-            continue;
+          const absSrc = path.resolve(activeConfig.root, spec.src);
+          try {
+            const rangeInfo = resolveFaceUnicodeRange(spec.unicodeRange);
+            const fallback = resolveAndValidateFallbackOption(
+              options.fallback,
+              spec.fallback,
+              spec.family,
+            );
+            validatedDevFaces.push({ spec, absSrc, rangeInfo, fallback });
+          } catch (err) {
+            throw wrapFaceError(spec, absSrc, err);
           }
-          const absPath = path.resolve(activeConfig.root, spec.src);
-          const ext = path.extname(absPath).toLowerCase();
-          const token = devTokenForPath(absPath);
-          const { format } = Css.fontFormat(absPath);
-          blocks.push(
-            renderSpecFontFace(
-              spec,
-              `${devBase}${DEV_FONT_PREFIX}${token}${ext}`,
-              format,
-              rangeInfo.kind === 'active' ? rangeInfo.css : undefined,
-            ),
-          );
         }
 
-        if (blocks.length === 0) {
+        const variableByFamily = resolveFamilyVariables(validatedDevFaces);
+        const allDeclaredFamilies = new Set(validatedDevFaces.map((face) => face.spec.family));
+
+        const primaryBlocks: string[] = [];
+        const activeFallbackInputs: LogicalFallbackInput[] = [];
+        for (const face of validatedDevFaces) {
+          if (face.rangeInfo.kind === 'empty') {
+            continue;
+          }
+          const ext = path.extname(face.absSrc).toLowerCase();
+          const token = devTokenForPath(face.absSrc);
+          const { format } = Css.fontFormat(face.absSrc);
+          primaryBlocks.push(
+            renderSpecFontFace(
+              face.spec,
+              `${devBase}${DEV_FONT_PREFIX}${token}${ext}`,
+              format,
+              face.rangeInfo.kind === 'active' ? face.rangeInfo.css : undefined,
+            ),
+          );
+          if (face.fallback !== null) {
+            activeFallbackInputs.push({
+              spec: face.spec,
+              absSrc: face.absSrc,
+              fallback: face.fallback,
+            });
+          }
+        }
+
+        if (primaryBlocks.length === 0) {
           return;
         }
 
+        const fallbackCss =
+          activeFallbackInputs.length > 0
+            ? await assembleFallbackCss(
+                activeFallbackInputs,
+                allDeclaredFamilies,
+                variableByFamily,
+                {
+                  getMeasurements: async (absSrc) =>
+                    (await loadDevFontInfo(server, absSrc)).measurements,
+                  getMappedCodepoints: async (absSrc) =>
+                    (await loadDevFontInfo(server, absSrc)).mappedCodepoints,
+                },
+                (msg) => activeConfig.logger.warn(msg),
+              )
+            : { fallbackFaceBlocks: [], rootStacks: [] };
+
         return Html.injectHead(html, {
           kind: 'style',
-          css: `${blocks.join('\n\n')}\n`,
+          css: appendFallbackCssBlocks(primaryBlocks, fallbackCss),
           dev: true,
         });
       },
@@ -530,6 +987,7 @@ export function glyfo(options: glyfo.Options): Plugin {
             readonly absSrc: string;
             readonly rangeInfo: ResolvedFaceRange;
             readonly split: NormalizedSplitOptions | null;
+            readonly fallback: NormalizedFallbackOptions | null;
             readonly preserveAllFeatures: boolean;
             readonly extraFeatures: readonly string[];
           }[] = [];
@@ -541,6 +999,11 @@ export function glyfo(options: glyfo.Options): Plugin {
             try {
               const rangeInfo = resolveFaceUnicodeRange(spec.unicodeRange);
               const split = resolveAndValidateSplitOption(options.split, spec.split);
+              const fallback = resolveAndValidateFallbackOption(
+                options.fallback,
+                spec.fallback,
+                spec.family,
+              );
               const preserveAllFeatures =
                 spec.preserveAllFeatures ?? options.preserveAllFeatures ?? false;
               const extraFeatures = mergeFeatures(options.extraFeatures, spec.extraFeatures);
@@ -550,6 +1013,7 @@ export function glyfo(options: glyfo.Options): Plugin {
                 absSrc,
                 rangeInfo,
                 split,
+                fallback,
                 preserveAllFeatures,
                 extraFeatures,
               });
@@ -557,6 +1021,9 @@ export function glyfo(options: glyfo.Options): Plugin {
               throw wrapFaceError(spec, absSrc, err);
             }
           }
+
+          const variableByFamily = resolveFamilyVariables(validatedFaces);
+          const allDeclaredFamilies = new Set(validatedFaces.map((face) => face.spec.family));
 
           const outputDir = resolveOutputDir(activeConfig, outputOptions);
           let stateByDir = buildStateByScope.get(scope);
@@ -577,10 +1044,13 @@ export function glyfo(options: glyfo.Options): Plugin {
               emittedWoff2Set: new Set(),
               emittedCssFiles: [],
               emittedCssSet: new Set(),
-              deferredFallbackFaces: [],
-              deferredFallbackFaceKeys: new Set(),
-              deferredFallbackCssHostPlaceholder: '',
-              deferredFallbackAssetsDir: '',
+              deferredExternalFaces: [],
+              deferredExternalFaceKeys: new Set(),
+              deferredExternalFallbackBlocks: [],
+              deferredExternalFallbackBlockSet: new Set(),
+              deferredExternalRootStacks: new Map(),
+              deferredExternalCssHostPlaceholder: '',
+              deferredExternalAssetsDir: '',
             };
             stateByDir.set(outputDir, dirState);
           }
@@ -592,8 +1062,11 @@ export function glyfo(options: glyfo.Options): Plugin {
           );
           if (htmlEntries.length > 0) {
             dirState.hasHtml = true;
-            dirState.deferredFallbackFaces.length = 0;
-            dirState.deferredFallbackFaceKeys.clear();
+            dirState.deferredExternalFaces.length = 0;
+            dirState.deferredExternalFaceKeys.clear();
+            dirState.deferredExternalFallbackBlocks.length = 0;
+            dirState.deferredExternalFallbackBlockSet.clear();
+            dirState.deferredExternalRootStacks.clear();
           }
 
           const needsBundleExtraction = validatedFaces.some(
@@ -720,6 +1193,9 @@ export function glyfo(options: glyfo.Options): Plugin {
                 role: chunk.role,
                 chunkId: chunk.id,
                 cssUnicodeRange,
+                ...(face.fallback?.preset === 'auto'
+                  ? { chunkCssCodepoints: chunk.cssCodepoints }
+                  : {}),
                 jobIndex,
               });
             }
@@ -728,6 +1204,8 @@ export function glyfo(options: glyfo.Options): Plugin {
           const results = await executor.runBatch(jobs);
 
           const builtFaces: BuiltFace[] = [];
+          const survivingFaceIndices = new Set<number>();
+          const splitCodepointsByFaceIndex = new Map<number, Set<number>>();
           const emittedInOutputSet = new Set<string>();
           const cssHostPlaceholder = assetsDir
             ? path.posix.join(assetsDir, 'fonts.css')
@@ -750,6 +1228,18 @@ export function glyfo(options: glyfo.Options): Plugin {
 
             if (result.diagnostics.emptySubset) {
               continue;
+            }
+
+            survivingFaceIndices.add(entry.faceIndex);
+            if (entry.chunkCssCodepoints !== undefined) {
+              let cpSet = splitCodepointsByFaceIndex.get(entry.faceIndex);
+              if (cpSet === undefined) {
+                cpSet = new Set();
+                splitCodepointsByFaceIndex.set(entry.faceIndex, cpSet);
+              }
+              for (const cp of entry.chunkCssCodepoints) {
+                cpSet.add(cp);
+              }
             }
 
             const posixSrc = entry.absSrc.replaceAll('\\', '/');
@@ -775,6 +1265,7 @@ export function glyfo(options: glyfo.Options): Plugin {
 
             const wantsPreload = entry.spec.preload ?? options.preload ?? false;
             builtFaces.push({
+              faceIndex: entry.faceIndex,
               spec: entry.spec,
               ...(entry.cssUnicodeRange !== undefined
                 ? { cssUnicodeRange: entry.cssUnicodeRange }
@@ -784,6 +1275,35 @@ export function glyfo(options: glyfo.Options): Plugin {
               preload: wantsPreload && entry.role !== 'lazy',
             });
           }
+
+          const survivingLogicalFallbackInputs: LogicalFallbackInput[] = [];
+          for (const face of validatedFaces) {
+            if (face.fallback === null || !survivingFaceIndices.has(face.faceIndex)) {
+              continue;
+            }
+            const splitCps = splitCodepointsByFaceIndex.get(face.faceIndex);
+            survivingLogicalFallbackInputs.push({
+              spec: face.spec,
+              absSrc: face.absSrc,
+              fallback: face.fallback,
+              emittedCodepoints: splitCps !== undefined ? splitCps : extractedCodepoints,
+            });
+          }
+
+          const fallbackCss: AssembledFallbackCss =
+            survivingLogicalFallbackInputs.length > 0
+              ? await assembleFallbackCss(
+                  survivingLogicalFallbackInputs,
+                  allDeclaredFamilies,
+                  variableByFamily,
+                  {
+                    getMeasurements: (absSrc) => executor.getMeasurements(absSrc),
+                    getMappedCodepoints: async (absSrc) =>
+                      (await executor.getCoverage(absSrc)).mappedCodepoints,
+                  },
+                  (msg) => this.warn(msg),
+                )
+              : { fallbackFaceBlocks: [], rootStacks: [] };
 
           const preloadFileNames = new Set<string>();
           for (const face of builtFaces) {
@@ -833,9 +1353,12 @@ export function glyfo(options: glyfo.Options): Plugin {
             }
           };
 
-          const recordDeferredFallbackFaces = (faces: readonly BuiltFace[]): void => {
-            dirState.deferredFallbackCssHostPlaceholder = cssHostPlaceholder;
-            dirState.deferredFallbackAssetsDir = assetsDir;
+          const recordDeferredExternalFaces = (
+            faces: readonly BuiltFace[],
+            fbCss: AssembledFallbackCss,
+          ): void => {
+            dirState.deferredExternalCssHostPlaceholder = cssHostPlaceholder;
+            dirState.deferredExternalAssetsDir = assetsDir;
             for (const face of faces) {
               const key = JSON.stringify([
                 face.spec.family,
@@ -845,25 +1368,53 @@ export function glyfo(options: glyfo.Options): Plugin {
                 face.cssUnicodeRange ?? null,
                 face.woff2FileName,
               ]);
-              if (!dirState.deferredFallbackFaceKeys.has(key)) {
-                dirState.deferredFallbackFaceKeys.add(key);
-                dirState.deferredFallbackFaces.push(face);
+              if (!dirState.deferredExternalFaceKeys.has(key)) {
+                dirState.deferredExternalFaceKeys.add(key);
+                dirState.deferredExternalFaces.push(face);
+              }
+            }
+            for (const block of fbCss.fallbackFaceBlocks) {
+              if (!dirState.deferredExternalFallbackBlockSet.has(block)) {
+                dirState.deferredExternalFallbackBlockSet.add(block);
+                dirState.deferredExternalFallbackBlocks.push(block);
+              }
+            }
+            for (const entry of fbCss.rootStacks) {
+              let stack = dirState.deferredExternalRootStacks.get(entry.variable);
+              if (stack === undefined) {
+                stack = [];
+                dirState.deferredExternalRootStacks.set(entry.variable, stack);
+              }
+              for (const family of entry.families) {
+                if (!stack.includes(family)) {
+                  stack.push(family);
+                }
               }
             }
           };
 
-          const flushDeferredFallback = (): void => {
-            if (dirState.deferredFallbackFaces.length === 0) {
+          const flushDeferredExternal = (): void => {
+            if (dirState.deferredExternalFaces.length === 0) {
               return;
             }
-            const faces = [...dirState.deferredFallbackFaces];
-            dirState.deferredFallbackFaces.length = 0;
-            dirState.deferredFallbackFaceKeys.clear();
+            const faces = [...dirState.deferredExternalFaces];
+            const deferredFallbackCss: AssembledFallbackCss = {
+              fallbackFaceBlocks: [...dirState.deferredExternalFallbackBlocks],
+              rootStacks: Array.from(dirState.deferredExternalRootStacks.entries()).map(
+                ([variable, families]) => ({ variable, families }),
+              ),
+            };
+            dirState.deferredExternalFaces.length = 0;
+            dirState.deferredExternalFaceKeys.clear();
+            dirState.deferredExternalFallbackBlocks.length = 0;
+            dirState.deferredExternalFallbackBlockSet.clear();
+            dirState.deferredExternalRootStacks.clear();
             const emitted = renderExternalFontCss(
               activeConfig,
               faces,
-              dirState.deferredFallbackCssHostPlaceholder || cssHostPlaceholder,
-              dirState.deferredFallbackAssetsDir,
+              deferredFallbackCss,
+              dirState.deferredExternalCssHostPlaceholder || cssHostPlaceholder,
+              dirState.deferredExternalAssetsDir,
             );
             recordEmittedCss(emitted.fileName, emitted.source);
             warnHtmlLessClientBuild(true);
@@ -877,8 +1428,8 @@ export function glyfo(options: glyfo.Options): Plugin {
           };
 
           if (builtFaces.length === 0) {
-            if (isLastOutput && !dirState.hasHtml && dirState.deferredFallbackFaces.length > 0) {
-              flushDeferredFallback();
+            if (isLastOutput && !dirState.hasHtml && dirState.deferredExternalFaces.length > 0) {
+              flushDeferredExternal();
             } else if (dirState.emittedWoff2Files.length === 0) {
               cleanupIfNonWritingFinal();
               return;
@@ -917,7 +1468,7 @@ export function glyfo(options: glyfo.Options): Plugin {
               );
               const updatedHtml = Html.injectHead(asUtf8(htmlAsset.source), {
                 kind: 'style',
-                css: `${fontFaceBlocks.join('\n\n')}\n`,
+                css: appendFallbackCssBlocks(fontFaceBlocks, fallbackCss),
                 preloads,
                 ...(cspNonce !== undefined ? { cspNonce } : {}),
               });
@@ -930,15 +1481,16 @@ export function glyfo(options: glyfo.Options): Plugin {
             }
           } else if (wantsInline) {
             if (!dirState.hasHtml) {
-              recordDeferredFallbackFaces(builtFaces);
+              recordDeferredExternalFaces(builtFaces, fallbackCss);
               if (isLastOutput) {
-                flushDeferredFallback();
+                flushDeferredExternal();
               }
             }
           } else {
             const emitted = renderExternalFontCss(
               activeConfig,
               builtFaces,
+              fallbackCss,
               cssHostPlaceholder,
               assetsDir,
             );
@@ -1132,6 +1684,14 @@ export declare namespace glyfo {
         readonly critical?: boolean;
       };
 
+  export type FallbackOptions =
+    | boolean
+    | Fallback.Preset
+    | readonly Fallback.Preset[]
+    | (Fallback.Options & {
+        readonly variable?: `--${string}`;
+      });
+
   export interface FontFace {
     readonly family: string;
     readonly src: string;
@@ -1143,6 +1703,7 @@ export declare namespace glyfo {
     readonly extraFeatures?: readonly string[];
     readonly preload?: boolean;
     readonly split?: SplitOptions;
+    readonly fallback?: FallbackOptions;
   }
 
   export interface Options {
@@ -1156,5 +1717,6 @@ export declare namespace glyfo {
     readonly cache?: boolean | Font.CacheOptions;
     readonly manifest?: boolean;
     readonly split?: SplitOptions;
+    readonly fallback?: FallbackOptions;
   }
 }

@@ -235,4 +235,58 @@ describe('Cache', () => {
     expect(await Cache.readCoverage(dir, key)).toEqual({ status: 'corrupted' });
     expect(await readdir(dir)).toEqual([]);
   });
+
+  it('roundtrips measurements cache atomically and self-heals corrupted entries', async () => {
+    const dir = await makeTempDir();
+    const digest = Cache.hashBytes(new Uint8Array([9, 8, 7]));
+    const key1 = Cache.computeMeasurementsKey(digest, '1', 'v1');
+    const key2 = Cache.computeMeasurementsKey(digest, '2', 'v1');
+    const key3 = Cache.computeMeasurementsKey(digest, '1', 'v2');
+    expect(key1).not.toBe(key2);
+    expect(key1).not.toBe(key3);
+
+    expect(await Cache.readMeasurements(dir, key1)).toEqual({ status: 'miss' });
+
+    const sample = {
+      sampleRevision: '1',
+      metrics: {
+        unitsPerEm: 1000,
+        ascent: 952,
+        descent: -241,
+        lineGap: 0,
+        weightClass: 400,
+        widthClass: 5,
+        isItalic: false,
+        isMonospace: false,
+        useTypoMetrics: true,
+      },
+      names: {
+        family: 'Pretendard',
+        familyKo: '프리텐다드',
+        subfamily: 'Regular',
+        fullName: 'Pretendard Regular',
+        postscriptName: 'Pretendard-Regular',
+      },
+      axes: [{ tag: 'wght', minValue: 45, defaultValue: 400, maxValue: 920 }],
+      advances: [
+        { codepoint: 0x0041, advanceWidth: 640 },
+        { codepoint: 0xac00, advanceWidth: 864 },
+        { codepoint: 0x3042, advanceWidth: null },
+      ],
+    };
+
+    await Cache.writeMeasurements(dir, key1, sample);
+    expect(await Cache.readMeasurements(dir, key1)).toEqual({
+      status: 'hit',
+      measurements: sample,
+    });
+
+    const filePath = path.join(dir, `${key1}.glymet`);
+    const raw = await readFile(filePath);
+    const tampered = Buffer.from(raw);
+    tampered[tampered.byteLength - 1] = (tampered[tampered.byteLength - 1] ?? 0) ^ 0xff;
+    await writeFile(filePath, tampered);
+    expect(await Cache.readMeasurements(dir, key1)).toEqual({ status: 'corrupted' });
+    expect(await Cache.readMeasurements(dir, key1)).toEqual({ status: 'miss' });
+  });
 });

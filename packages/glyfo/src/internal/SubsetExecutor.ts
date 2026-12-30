@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { availableParallelism } from 'node:os';
 
+import * as Fallback from '../core/Fallback.ts';
 import * as Font from '../core/Font.ts';
 import type * as UnicodeRange from '../core/UnicodeRange.ts';
 import * as Cache from './Cache.ts';
@@ -42,6 +43,8 @@ export interface ExecutorStats {
   readonly cacheMisses: number;
   readonly coverageCacheHits: number;
   readonly coverageCacheMisses: number;
+  readonly measurementsCacheHits: number;
+  readonly measurementsCacheMisses: number;
   readonly deduplicatedRequests: number;
 }
 
@@ -50,6 +53,7 @@ interface SourceState {
   digestPromise?: Promise<string>;
   sessionPromise?: Promise<Font.Session>;
   coveragePromise?: Promise<FontCoverage>;
+  measurementsPromise?: Promise<Fallback.Measurements>;
 }
 
 interface PhysicalTask {
@@ -157,6 +161,8 @@ export class SubsetExecutor {
   #cacheMisses = 0;
   #coverageCacheHits = 0;
   #coverageCacheMisses = 0;
+  #measurementsCacheHits = 0;
+  #measurementsCacheMisses = 0;
   #deduplicatedRequests = 0;
 
   constructor(options: ExecutorOptions = {}) {
@@ -188,6 +194,8 @@ export class SubsetExecutor {
       cacheMisses: this.#cacheMisses,
       coverageCacheHits: this.#coverageCacheHits,
       coverageCacheMisses: this.#coverageCacheMisses,
+      measurementsCacheHits: this.#measurementsCacheHits,
+      measurementsCacheMisses: this.#measurementsCacheMisses,
       deduplicatedRequests: this.#deduplicatedRequests,
     };
   }
@@ -298,6 +306,45 @@ export class SubsetExecutor {
     }
 
     return buildCoverage(data);
+  }
+
+  getMeasurements(absPath: string): Promise<Fallback.Measurements> {
+    this.#assertAlive();
+    const state = this.#getSource(absPath);
+    if (state.measurementsPromise === undefined) {
+      state.measurementsPromise = this.#trackOperation(this.#loadMeasurements(absPath));
+    }
+    return state.measurementsPromise;
+  }
+
+  async #loadMeasurements(absPath: string): Promise<Fallback.Measurements> {
+    let measurementsKey: string | null = null;
+    if (this.#cacheDir !== null) {
+      const fontDigest = await this.getDigest(absPath);
+      this.#assertAlive();
+      measurementsKey = Cache.computeMeasurementsKey(
+        fontDigest,
+        Fallback.CALIBRATION_REVISION,
+        this.#cacheVersion,
+      );
+      const cached = await Cache.readMeasurements(this.#cacheDir, measurementsKey);
+      if (cached.status === 'hit') {
+        this.#measurementsCacheHits += 1;
+        return cached.measurements;
+      }
+      this.#assertAlive();
+    }
+
+    this.#measurementsCacheMisses += 1;
+    const session = await this.openSession(absPath);
+    this.#assertAlive();
+    const measurements = Fallback.measure(session);
+
+    if (this.#cacheDir !== null && measurementsKey !== null) {
+      await Cache.writeMeasurements(this.#cacheDir, measurementsKey, measurements);
+    }
+
+    return measurements;
   }
 
   runBatch(jobs: readonly SubsetJob[]): Promise<Font.subset.Result[]> {
@@ -417,7 +464,7 @@ export class SubsetExecutor {
 
         this.#cacheMisses += 1;
 
-        if (cacheDir !== null && task.cacheKey !== null && !result.diagnostics.emptySubset) {
+        if (cacheDir !== null && task.cacheKey !== null) {
           await Cache.write(
             cacheDir,
             task.cacheKey,
