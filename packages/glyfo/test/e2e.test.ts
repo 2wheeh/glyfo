@@ -1375,8 +1375,8 @@ describe('glyfo/vite E2E', () => {
     const cssText = await readFile(path.join(distDir, fontsCss as string), 'utf8');
 
     expect(woff2Files).toHaveLength(1);
-    expect(cssText).toContain('font-family: "ActiveRange"');
-    expect(cssText).toContain('unicode-range: U+0041-0042, U+AC00;');
+    expect(cssText).toContain('font-family:"ActiveRange"');
+    expect(cssText).toContain('unicode-range:U+0041-0042,U+AC00');
     expect(cssText).not.toContain('EmptyRange');
     expect(warnings.some((msg) => msg.includes('EmptyRange'))).toBe(true);
   });
@@ -1403,7 +1403,7 @@ describe('glyfo/vite E2E', () => {
       const { woff2Files, fontsCss } = await readFontAssets(distDir);
       expect(woff2Files).toHaveLength(1);
       const cssText = await readFile(path.join(distDir, fontsCss as string), 'utf8');
-      expect(cssText).toContain('font-family: "Full"');
+      expect(cssText).toContain('font-family:"Full"');
       expect(cssText).not.toContain('Empty');
       expect(cssText).not.toContain('unicode-range');
     }
@@ -1715,10 +1715,11 @@ describe('glyfo/vite E2E', () => {
 
     const both = await runHtmlLess('both', { inlineCss: true, preload: true });
     expect(
-      both.warnings.filter((w) =>
-        w.includes(
-          'No HTML assets found in this client build. Emitting an external font stylesheet',
-        ),
+      both.warnings.filter(
+        (w) =>
+          w.includes(
+            'No HTML assets found in this client build. Emitting an external font stylesheet',
+          ) && w.includes("import { preloadLinks } from 'virtual:glyfo/manifest'"),
       ),
     ).toHaveLength(1);
     const bothAssets = await readFontAssets(both.distDir);
@@ -1738,8 +1739,10 @@ describe('glyfo/vite E2E', () => {
 
     const preloadOnly = await runHtmlLess('preload', { preload: true });
     expect(
-      preloadOnly.warnings.some((w) =>
-        w.includes('preload is enabled, but this client build contains no HTML assets'),
+      preloadOnly.warnings.some(
+        (w) =>
+          w.includes('preload is enabled, but this client build contains no HTML assets') &&
+          w.includes("import { preloadLinks } from 'virtual:glyfo/manifest'"),
       ),
     ).toBe(true);
     expect((await readFontAssets(preloadOnly.distDir)).fontsCss).toBeDefined();
@@ -2178,8 +2181,8 @@ describe('glyfo/vite E2E', () => {
       path.join(noHtmlDistinctDist, fallbackCss as string),
       'utf8',
     );
-    expect(fallbackCssText).toContain('font-family: "EmojiFace"');
-    expect(fallbackCssText).toContain('font-family: "LatinFace"');
+    expect(fallbackCssText).toContain('font-family:"EmojiFace"');
+    expect(fallbackCssText).toContain('font-family:"LatinFace"');
     for (const wf of fallbackWoff2s) {
       expect(fallbackCssText).toContain(`url("/${wf}")`);
     }
@@ -2475,13 +2478,15 @@ describe('glyfo/vite E2E', () => {
     const assets1 = await readFontAssets(dist1);
     const css1 = await readFile(path.join(dist1, assets1.fontsCss as string), 'utf8');
     const html1 = await readFile(path.join(dist1, 'index.html'), 'utf8');
-    const splitRules1 = css1.split('\n\n').filter((b) => b.includes('font-family: "GlyfoSplit";'));
+    const splitRules1 = (css1.match(/@font-face\{[^}]*\}/g) ?? []).filter((b) =>
+      b.includes('font-family:"GlyfoSplit"'),
+    );
     const extractUrl = (rule: string): string => /url\("([^"]+)"\)/.exec(rule)?.[1] as string;
     const cjkUrl1 = extractUrl(
-      splitRules1.find((b) => b.includes('unicode-range: U+AC00;')) as string,
+      splitRules1.find((b) => b.includes('unicode-range:U+AC00')) as string,
     );
     const emojiUrl1 = extractUrl(
-      splitRules1.find((b) => b.includes('unicode-range: U+1F600;')) as string,
+      splitRules1.find((b) => b.includes('unicode-range:U+1F600')) as string,
     );
     const critUrl1 = extractUrl(splitRules1.at(-1) as string);
     expect(splitRules1.at(-1)).toContain('U+41');
@@ -2552,8 +2557,10 @@ describe('glyfo/vite E2E', () => {
     expect(assets2.fontsCss).toBeUndefined();
     const html2 = await readFile(path.join(dist2, 'index.html'), 'utf8');
     const css2 = /<style data-glyfo>([\s\S]*?)<\/style>/.exec(html2)?.[1] ?? '';
-    const splitRules2 = css2.split('\n\n').filter((b) => b.includes('font-family: "GlyfoSplit";'));
-    expect(splitRules2.some((b) => b.includes('unicode-range: U+AC00;'))).toBe(false);
+    const splitRules2 = (css2.match(/@font-face\{[^}]*\}/g) ?? []).filter((b) =>
+      b.includes('font-family:"GlyfoSplit"'),
+    );
+    expect(splitRules2.some((b) => b.includes('unicode-range:U+AC00'))).toBe(false);
     expect(extractUrl(splitRules2.find((b) => b.includes('U+1F600')) as string)).toBe(emojiUrl1);
     const critUrl2 = extractUrl(splitRules2.at(-1) as string);
     expect(critUrl2).not.toBe(critUrl1);
@@ -2561,7 +2568,9 @@ describe('glyfo/vite E2E', () => {
       Array.from(html2.matchAll(/<link rel="preload"[^>]*href="([^"]+)"/g), (m) => m[1]),
     ).toEqual([critUrl2]);
     expect(
-      css2.split('\n\n').filter((b) => b.includes('font-family: "GlyfoSingle";')),
+      (css2.match(/@font-face\{[^}]*\}/g) ?? []).filter((b) =>
+        b.includes('font-family:"GlyfoSingle"'),
+      ),
     ).toHaveLength(1);
     const entry2 = await readManifestEntry(dist2);
     for (const wf of assets2.woff2Files) expect(entry2?.assets).toContain(wf);
@@ -2789,16 +2798,16 @@ describe('glyfo/vite E2E', () => {
     const assetsKo = await readFontAssets(distKo);
     expect(assetsKo.woff2).toEqual(assetsNone.woff2);
     const koCss = await readFile(path.join(distKo, assetsKo.fontsCss as string), 'utf8');
-    expect(koCss).toContain('font-family: "GlyfoTest Fallback Apple SD Gothic Neo";');
-    expect(koCss).toContain('font-family: "GlyfoTest Fallback Malgun Gothic";');
-    expect(koCss).toContain('font-family: "GlyfoTest Fallback Roboto";');
-    expect(koCss).toContain('font-family: "GlyfoTest Fallback Arial";');
+    expect(koCss).toContain('font-family:"GlyfoTest Fallback Apple SD Gothic Neo"');
+    expect(koCss).toContain('font-family:"GlyfoTest Fallback Malgun Gothic"');
+    expect(koCss).toContain('font-family:"GlyfoTest Fallback Roboto"');
+    expect(koCss).toContain('font-family:"GlyfoTest Fallback Arial"');
     expect(koCss).toContain('size-adjust:');
     expect(koCss).toContain('ascent-override:');
     expect(koCss).toContain('descent-override:');
     expect(koCss).toContain('line-gap-override:');
     expect(koCss).toContain(
-      '--glyfo-glyfotest: "GlyfoTest", "GlyfoTest Fallback Apple SD Gothic Neo", "GlyfoTest Fallback Malgun Gothic", "GlyfoTest Fallback Roboto", "GlyfoTest Fallback Arial";',
+      '--glyfo-glyfotest:"GlyfoTest","GlyfoTest Fallback Apple SD Gothic Neo","GlyfoTest Fallback Malgun Gothic","GlyfoTest Fallback Roboto","GlyfoTest Fallback Arial"',
     );
     const koHtml = await readFile(path.join(distKo, 'index.html'), 'utf8');
     // Preloads only target real WOFF2 files, never local() fallback names.
@@ -2814,10 +2823,8 @@ describe('glyfo/vite E2E', () => {
     const assetsSplit = await readFontAssets(distSplit);
     const splitCss = await readFile(path.join(distSplit, assetsSplit.fontsCss as string), 'utf8');
     // Primary @font-face has >= 2 split chunks, while Apple SD Gothic Neo has exactly 2 script rules (ko + latin).
-    expect(splitCss.match(/font-family: "GlyfoTest";/g)?.length).toBeGreaterThanOrEqual(2);
-    expect(splitCss.match(/font-family: "GlyfoTest Fallback Apple SD Gothic Neo";/g)?.length).toBe(
-      2,
-    );
+    expect(splitCss.match(/font-family:"GlyfoTest"/g)?.length).toBeGreaterThanOrEqual(2);
+    expect(splitCss.match(/font-family:"GlyfoTest Fallback Apple SD Gothic Neo"/g)?.length).toBe(2);
 
     // 4) Inline CSS embeds fallback rules and :root custom property directly inside <style data-glyfo>.
     const distInline = path.join(rootDir, 'dist-fb-inline');
@@ -2834,7 +2841,7 @@ describe('glyfo/vite E2E', () => {
     const inlineHtml = await readFile(path.join(distInline, 'index.html'), 'utf8');
     expect(inlineHtml).toContain('<style data-glyfo>');
     expect(inlineHtml).toContain(
-      '--font-custom: "GlyfoTest", "GlyfoTest Fallback Apple SD Gothic Neo", "GlyfoTest Fallback Malgun Gothic", "GlyfoTest Fallback Hiragino Sans", "GlyfoTest Fallback Hiragino Kaku Gothic ProN", "GlyfoTest Fallback Yu Gothic", "GlyfoTest Fallback Meiryo", "GlyfoTest Fallback Roboto", "GlyfoTest Fallback Arial";',
+      '--font-custom:"GlyfoTest","GlyfoTest Fallback Apple SD Gothic Neo","GlyfoTest Fallback Malgun Gothic","GlyfoTest Fallback Hiragino Sans","GlyfoTest Fallback Hiragino Kaku Gothic ProN","GlyfoTest Fallback Yu Gothic","GlyfoTest Fallback Meiryo","GlyfoTest Fallback Roboto","GlyfoTest Fallback Arial"',
     );
 
     // 5) Same-family multi-face merge combines distinct script faces into one :root stack.
@@ -2866,7 +2873,7 @@ describe('glyfo/vite E2E', () => {
       'utf8',
     );
     expect(mergedCss).toContain(
-      '--glyfo-body: "Body", "Body Fallback Arial", "Body Fallback Helvetica", "Body Fallback Roboto", "Body Fallback Apple SD Gothic Neo", "Body Fallback Malgun Gothic";',
+      '--glyfo-body:"Body","Body Fallback Arial","Body Fallback Helvetica","Body Fallback Roboto","Body Fallback Apple SD Gothic Neo","Body Fallback Malgun Gothic"',
     );
 
     // 6) Auto-detect skip emits primary-only :root custom property safeguard + warning.
@@ -2903,7 +2910,7 @@ describe('glyfo/vite E2E', () => {
       path.join(rootDir, 'dist-fb-skip', skipAssets.fontsCss as string),
       'utf8',
     );
-    expect(skipCss).toContain('--glyfo-emojionly: "EmojiOnly";');
+    expect(skipCss).toContain('--glyfo-emojionly:"EmojiOnly"');
     expect(skipWarnings.some((w) => w.includes('Skipped automatic fallback'))).toBe(true);
 
     // 7) Warm rebuild with fallback: true (including an empty-subset face) opens 0 Font.Session instances.
@@ -3703,13 +3710,21 @@ export function render(pathname: string, capturedCss: readonly string[]) {
         const { fontsCss: clientFontsCss, files: clientFiles } = await readFontAssets(clientDist);
         expect(clientFontsCss).toBeDefined();
         expect(captured.entryCss).toContain(clientFontsCss);
-        const metaFile = clientFiles.find((f) => /^assets\/glyfo-meta-[0-9a-f]+\.mjs$/.test(f));
+        const metaFile = clientFiles.find((f) => /^assets\/glyfo-meta-[0-9a-f]+\.js$/.test(f));
         expect(metaFile).toBeDefined();
         expect(captured.entryImports).toContain(metaFile);
 
-        // Verify .vite/manifest.json has no dangling _glyfo-meta-* entries
-        const rawManifest = await readFile(path.join(clientDist, '.vite', 'manifest.json'), 'utf8');
-        expect(rawManifest).not.toContain('_glyfo-meta-');
+        // Verify .vite/manifest.json has zero dangling import references and all referenced files exist
+        const parsedManifest = JSON.parse(
+          await readFile(path.join(clientDist, '.vite', 'manifest.json'), 'utf8'),
+        ) as Record<string, { file: string; imports?: readonly string[] }>;
+        for (const entry of Object.values(parsedManifest)) {
+          expect(existsSync(path.join(clientDist, entry.file))).toBe(true);
+          for (const imp of entry.imports ?? []) {
+            expect(parsedManifest[imp]).toBeDefined();
+            expect(existsSync(path.join(clientDist, parsedManifest[imp]!.file))).toBe(true);
+          }
+        }
 
         // Load built SSR entry and prerender `/` and `/en`
         const ssrFiles = await listFilesRecursive(ssrDist);
@@ -3912,14 +3927,22 @@ export function getSsrMeta() {
       const { fontsCss, woff2, files } = await readFontAssets(clientDist);
       expect(fontsCss).toBeDefined();
       expect(woff2).toBeDefined();
-      const metaFile = files.find((f) => /^assets\/glyfo-meta-[0-9a-f]+\.mjs$/.test(f));
+      const metaFile = files.find((f) => /^assets\/glyfo-meta-[0-9a-f]+\.js$/.test(f));
       expect(metaFile).toBeDefined();
 
-      // Verify root entry uses ./assets/glyfo-meta-*.mjs and manifest has no dangling entries.
+      // Verify root entry uses ./assets/glyfo-meta-*.js and manifest has zero dangling entries.
       const entryCode = await readFile(path.join(clientDist, 'entry-client.js'), 'utf8');
       expect(entryCode).toContain(`./${metaFile}`);
-      const rawManifest = await readFile(path.join(clientDist, '.vite', 'manifest.json'), 'utf8');
-      expect(rawManifest).not.toContain('_glyfo-meta-');
+      const parsedManifest = JSON.parse(
+        await readFile(path.join(clientDist, '.vite', 'manifest.json'), 'utf8'),
+      ) as Record<string, { file: string; imports?: readonly string[] }>;
+      for (const entry of Object.values(parsedManifest)) {
+        expect(existsSync(path.join(clientDist, entry.file))).toBe(true);
+        for (const imp of entry.imports ?? []) {
+          expect(parsedManifest[imp]).toBeDefined();
+          expect(existsSync(path.join(clientDist, parsedManifest[imp]!.file))).toBe(true);
+        }
+      }
 
       // Load SSR bundle and compare URLs under /sub/
       const ssrFiles = await listFilesRecursive(ssrDist);
@@ -4398,7 +4421,7 @@ export function getSsrMeta() {
       }),
     ).resolves.toBeDefined();
 
-    // 3) Empty fonts: [] with virtual:glyfo/manifest still emits valid empty snapshot .mjs
+    // 3) Empty fonts: [] with virtual:glyfo/manifest still emits valid empty snapshot .js
     const emptyClientDist = path.join(rootDir, 'dist-empty-c');
     const emptySsrDist = path.join(rootDir, 'dist-empty-s');
     const emptyBuilder = await vite.createBuilder({
@@ -4428,7 +4451,7 @@ export function getSsrMeta() {
     });
     await emptyBuilder.buildApp();
     const emptyFiles = await listFilesRecursive(emptyClientDist);
-    const emptyMetaFile = emptyFiles.find((f) => /^assets\/glyfo-meta-[0-9a-f]+\.mjs$/.test(f));
+    const emptyMetaFile = emptyFiles.find((f) => /^assets\/glyfo-meta-[0-9a-f]+\.js$/.test(f));
     expect(emptyMetaFile).toBeDefined();
     const emptySsrFile = (await listFilesRecursive(emptySsrDist)).find(
       (f) => f.endsWith('.js') || f.endsWith('.mjs'),
@@ -4494,6 +4517,423 @@ export function getSsrMeta() {
     const cdnInfo = cdnSsrMod.info();
     expect(cdnInfo.cssHref).toBe(`https://cdn.example.com/static/${cdnCss}`);
     expect(cdnInfo.links[0]?.href).toBe(`https://cdn.example.com/static/${cdnWoff2}`);
+  });
+
+  it('serves real dev snapshots before configureServer (Cloudflare/Vitest), memoizes fallback warnings, and invalidates on font HMR', async () => {
+    const vite = await loadVite('vite8', '8');
+    const rootDir = await makeTempDir();
+    await mkdir(path.join(rootDir, 'fonts'), { recursive: true });
+
+    const ttfV1 = (
+      await Font.subset(SYNTHETIC_WOFF2, {
+        codepoints: [0x0041, 0x0042, 0xac00],
+        format: 'sfnt',
+      })
+    ).bytes;
+    const ttfPath = path.join(rootDir, 'fonts', 'EarlyDev.ttf');
+    await writeFile(ttfPath, ttfV1);
+
+    const warnLogs: string[] = [];
+    const customLogger = {
+      info: () => undefined,
+      warn: (msg: string) => {
+        warnLogs.push(msg);
+      },
+      warnOnce: (msg: string) => {
+        warnLogs.push(msg);
+      },
+      error: () => undefined,
+      clearScreen: () => undefined,
+      hasErrorLogged: () => false,
+      hasWarned: false,
+    };
+
+    let earlyManifest: Record<string, unknown> | undefined;
+    let earlyCssCode = '';
+    const earlyBootPlugin = {
+      name: 'cloudflare-like-early-boot',
+      enforce: 'pre' as const,
+      async configureServer(srv: ViteServerLike) {
+        // Simulates @cloudflare/vite-plugin starting workerd and loading virtual modules
+        // BEFORE glyfo's enforce:'post' configureServer has executed.
+        earlyManifest = await srv.ssrLoadModule('virtual:glyfo/manifest');
+        earlyCssCode = (await srv.transformRequest('virtual:glyfo/fonts.css?direct'))?.code ?? '';
+      },
+    };
+
+    const server = await vite.createServer({
+      configFile: false,
+      root: rootDir,
+      customLogger,
+      server: { host: '127.0.0.1', port: 0 },
+      plugins: [
+        earlyBootPlugin,
+        glyfo({
+          fonts: [
+            {
+              family: 'EarlyDev',
+              src: 'fonts/EarlyDev.ttf',
+              weight: '100 900',
+              unicodeRange: UnicodeRange.latin,
+              fallback: 'latin',
+              preload: true,
+              tags: ['Latin', ' latin '],
+            },
+          ],
+          cache: false,
+        }),
+      ],
+    });
+    await server.listen();
+    try {
+      const localUrl = server.resolvedUrls?.local[0] as string;
+
+      // Early load() before glyfo.configureServer must return real populated dev metadata!
+      expect(earlyManifest?.['cssHref']).toBe('/@glyfo/fonts.css');
+      const earlyFonts = earlyManifest?.['fonts'] as readonly {
+        family: string;
+        tags: readonly string[];
+        unicodeRange?: string;
+        href: string;
+      }[];
+      expect(earlyFonts).toHaveLength(1);
+      expect(earlyFonts[0]?.family).toBe('EarlyDev');
+      expect(earlyFonts[0]?.tags).toEqual(['Latin']);
+      expect(earlyFonts[0]?.unicodeRange).toBe(UnicodeRange.latin);
+      expect(earlyCssCode).toContain('font-family: "EarlyDev"');
+
+      const warnCountAfterBoot = warnLogs.filter((w) => w.includes('[glyfo]')).length;
+      expect(warnCountAfterBoot).toBeGreaterThan(0);
+
+      // Repeated reads across load(), HTTP middleware, and SSR must reuse memoized snapshot
+      // so fallback calibration warnings do NOT repeat on subsequent requests.
+      await server.ssrLoadModule('virtual:glyfo/manifest');
+      await server.transformRequest('virtual:glyfo/fonts.css');
+      const cssResp1 = await fetch(new URL('@glyfo/fonts.css', localUrl));
+      expect(cssResp1.status).toBe(200);
+      const cssBody1 = await cssResp1.text();
+      await fetch(new URL('@glyfo/fonts.css', localUrl));
+      const warnCountBeforeEdit = warnLogs.filter((w) => w.includes('[glyfo]')).length;
+      expect(warnCountBeforeEdit).toBe(warnCountAfterBoot);
+
+      // Font edit invalidates the memoized snapshot and refreshes metrics/revision
+      await writeFile(ttfPath, scaleSfntMetricsForClsTest(ttfV1, 1.35, 1.25));
+      server.watcher.emit('change', ttfPath);
+      const afterManifest = await server.ssrLoadModule('virtual:glyfo/manifest');
+      const nextCssHref = afterManifest['cssHref'] as string;
+      expect(nextCssHref).toMatch(/^\/@glyfo\/fonts\.css\?v=[1-9]\d*$/);
+      const cssBody2 = await (await fetch(new URL(nextCssHref.slice(1), localUrl))).text();
+      expect(cssBody2).not.toBe(cssBody1);
+    } finally {
+      await server.close();
+    }
+
+    // Vitest-like lifecycle: configResolved -> resolveId/load with NO configureServer ever called.
+    const vitestPlugin = glyfo({
+      fonts: [{ family: 'EarlyDev', src: 'fonts/EarlyDev.ttf', preload: true, tags: ['latin'] }],
+      cache: false,
+    });
+    const configResolved =
+      typeof vitestPlugin.configResolved === 'function'
+        ? vitestPlugin.configResolved
+        : vitestPlugin.configResolved?.handler;
+    const loadHook =
+      typeof vitestPlugin.load === 'function' ? vitestPlugin.load : vitestPlugin.load?.handler;
+    expect(configResolved).toBeDefined();
+    expect(loadHook).toBeDefined();
+    await configResolved?.call(
+      {} as never,
+      {
+        command: 'serve',
+        root: rootDir,
+        base: '/',
+        logger: customLogger,
+      } as never,
+    );
+    const vitestSnapCode = await loadHook?.call({} as never, '\0glyfo:internal-snapshot.js', {
+      ssr: true,
+    } as never);
+    expect(typeof vitestSnapCode).toBe('string');
+    const parsedVitestSnap = JSON.parse(
+      (vitestSnapCode as string).replace(/^export default /, '').replace(/;\n$/, ''),
+    ) as {
+      cssHref: string | null;
+      fonts: readonly { family: string; tags: readonly string[] }[];
+    };
+    expect(parsedVitestSnap.cssHref).toBe('/@glyfo/fonts.css');
+    expect(parsedVitestSnap.fonts).toHaveLength(1);
+    expect(parsedVitestSnap.fonts[0]?.family).toBe('EarlyDev');
+    expect(parsedVitestSnap.fonts[0]?.tags).toEqual(['latin']);
+  });
+
+  it.each([
+    ['vite6', '6'],
+    ['vite7', '7'],
+    ['vite8', '8'],
+  ] as const)(
+    '%s emits ?url-only fonts/CSS/snapshot.js in glyfo:register for downstream SW plugins and skips unlinked offline.html',
+    async (alias, expectedMajor) => {
+      const vite = await loadVite(alias, expectedMajor);
+      const rootDir = await makeTempDir();
+      await mkdir(path.join(rootDir, 'src'), { recursive: true });
+      await mkdir(path.join(rootDir, 'fonts'), { recursive: true });
+      await writeFile(path.join(rootDir, 'fonts', 'GlyfoTest.woff2'), SYNTHETIC_WOFF2);
+      await writeFile(
+        path.join(rootDir, 'src', 'app-url-only.ts'),
+        `import fontsCssUrl from 'virtual:glyfo/fonts.css?url';\nconsole.log('A가', fontsCssUrl);\n`,
+      );
+      await writeFile(path.join(rootDir, 'src', 'plain-mpa.ts'), `console.log('A가');\n`);
+      await writeFile(
+        path.join(rootDir, 'plain.html'),
+        `<!doctype html><html><head><title>Plain</title></head><body><script type="module" src="/src/plain-mpa.ts"></script></body></html>`,
+      );
+
+      const offlineHtmlOriginal = `<!doctype html><html><head><title>Offline</title></head><body><h1>Offline</h1></body></html>`;
+      const downstreamSaw: string[] = [];
+
+      const distDir = path.join(rootDir, 'dist-sw');
+      await vite.build({
+        configFile: false,
+        root: rootDir,
+        logLevel: 'silent',
+        build: {
+          outDir: distDir,
+          emptyOutDir: true,
+          manifest: true,
+          rollupOptions: {
+            input: {
+              app: path.join(rootDir, 'src', 'app-url-only.ts'),
+              plain: path.join(rootDir, 'plain.html'),
+            },
+          },
+        },
+        plugins: [
+          {
+            name: 'emit-standalone-offline-html',
+            generateBundle(this: {
+              emitFile: (asset: { type: 'asset'; fileName: string; source: string }) => string;
+            }) {
+              this.emitFile({
+                type: 'asset',
+                fileName: 'offline.html',
+                source: offlineHtmlOriginal,
+              });
+            },
+          },
+          {
+            name: 'downstream-sw-manifest',
+            enforce: 'post',
+            generateBundle(_opts: unknown, bundle: Record<string, unknown>) {
+              downstreamSaw.push(...Object.keys(bundle));
+            },
+          },
+          glyfo({
+            fonts: [{ family: 'GlyfoTest', src: 'fonts/GlyfoTest.woff2', preload: true }],
+            cache: false,
+          }),
+        ],
+      });
+
+      const { fontsCss, woff2, files } = await readFontAssets(distDir);
+      expect(fontsCss).toBeDefined();
+      expect(woff2).toBeDefined();
+      const metaFile = files.find((f) => /^assets\/glyfo-meta-[0-9a-f]+\.js$/.test(f));
+      expect(metaFile).toBeDefined();
+
+      // Downstream normal-order enforce:'post' SW plugin saw CSS, WOFF2, AND glyfo-meta-*.js!
+      expect(downstreamSaw).toContain(fontsCss);
+      expect(downstreamSaw).toContain(woff2);
+      expect(downstreamSaw).toContain(metaFile);
+
+      // Standalone offline.html (no client entry <script src>) must NOT be mutated!
+      expect(await readFile(path.join(distDir, 'offline.html'), 'utf8')).toBe(offlineHtmlOriginal);
+      // Plain MPA entry HTML still receives automatic stylesheet injection!
+      const plainHtml = await readFile(path.join(distDir, 'plain.html'), 'utf8');
+      expect(plainHtml).toContain(`/${fontsCss}`);
+
+      // Verify manifest integrity (zero dangling imports)
+      const parsedManifest = JSON.parse(
+        await readFile(path.join(distDir, '.vite', 'manifest.json'), 'utf8'),
+      ) as Record<string, { file: string; imports?: readonly string[] }>;
+      for (const entry of Object.values(parsedManifest)) {
+        expect(existsSync(path.join(distDir, entry.file))).toBe(true);
+        for (const imp of entry.imports ?? []) {
+          expect(parsedManifest[imp]).toBeDefined();
+          expect(existsSync(path.join(distDir, parsedManifest[imp]!.file))).toBe(true);
+        }
+      }
+    },
+  );
+
+  it('supports FontFace.tags, FontAsset.unicodeRange, PreloadFilter.tag, prod dev-code stripping, and cssMinify control', async () => {
+    const vite = await loadVite('vite8', '8');
+    const rootDir = await makeTempDir();
+    await mkdir(path.join(rootDir, 'src'), { recursive: true });
+    await mkdir(path.join(rootDir, 'fonts'), { recursive: true });
+
+    const baseTtf = (
+      await Font.subset(SYNTHETIC_WOFF2, {
+        codepoints: [0x0041, 0x0042, 0xac00],
+        format: 'sfnt',
+      })
+    ).bytes;
+    const sliceA = (
+      await Font.subset(scaleSfntMetricsForClsTest(baseTtf, 1.0, 1.0), {
+        codepoints: [0x0041, 0x0042],
+        format: 'woff2',
+      })
+    ).bytes;
+    const sliceB = (
+      await Font.subset(scaleSfntMetricsForClsTest(baseTtf, 1.08, 1.0), {
+        codepoints: [0x0041, 0x0042, 0xac00],
+        format: 'woff2',
+      })
+    ).bytes;
+
+    await Promise.all([
+      writeFile(path.join(rootDir, 'fonts', 'geist-latin.woff2'), sliceA),
+      writeFile(path.join(rootDir, 'fonts', 'geist-ko.woff2'), sliceB),
+      writeFile(
+        path.join(rootDir, 'src', 'client-tags.ts'),
+        `import 'virtual:glyfo/fonts.css';
+import { fonts, preloadLinks } from 'virtual:glyfo/manifest';
+console.log('AB가', fonts, preloadLinks({ family: 'Geist', tag: 'latin' }));
+`,
+      ),
+      writeFile(
+        path.join(rootDir, 'src', 'server-tags.ts'),
+        `import { fonts, preloadLinks } from 'virtual:glyfo/manifest';
+export function inspect() {
+  return {
+    fonts,
+    latinOnly: preloadLinks({ family: 'Geist', tag: 'LATIN' }),
+    bothSlices: preloadLinks({ family: 'Geist', tag: ['latin', 'ko'] }),
+    emptyTag: preloadLinks({ family: 'Geist', tag: [] }),
+  };
+}
+`,
+      ),
+    ]);
+
+    const fontsConfig: readonly glyfo.FontFace[] = [
+      {
+        family: 'Geist',
+        src: 'fonts/geist-latin.woff2',
+        weight: '100 900',
+        style: 'oblique 10deg',
+        unicodeRange: UnicodeRange.latin,
+        preload: true,
+        tags: ['Latin', ' latin ', ''],
+      },
+      {
+        family: 'Geist',
+        src: 'fonts/geist-ko.woff2',
+        weight: '100 900',
+        split: 'ko',
+        preload: true,
+        tags: ['ko'],
+      },
+    ];
+
+    // 1) Default prod build (cssMinify enabled)
+    const minClientDist = path.join(rootDir, 'dist-min-c');
+    const minSsrDist = path.join(rootDir, 'dist-min-s');
+    const minBuilder = await vite.createBuilder({
+      configFile: false,
+      root: rootDir,
+      logLevel: 'silent',
+      environments: {
+        client: {
+          consumer: 'client',
+          build: {
+            outDir: minClientDist,
+            emptyOutDir: true,
+            rollupOptions: { input: path.join(rootDir, 'src', 'client-tags.ts') },
+          },
+        },
+        ssr: {
+          consumer: 'server',
+          build: {
+            outDir: minSsrDist,
+            emptyOutDir: true,
+            ssr: true,
+            rollupOptions: { input: path.join(rootDir, 'src', 'server-tags.ts') },
+          },
+        },
+      },
+      plugins: [glyfo({ fonts: fontsConfig, cache: false })],
+    });
+    await minBuilder.buildApp();
+
+    // Verify minified CSS preserves weight range, oblique angle, and strips newlines/indent
+    const { fontsCss: minCssFile, files: minClientFiles } = await readFontAssets(minClientDist);
+    expect(minCssFile).toBeDefined();
+    const minCssText = await readFile(path.join(minClientDist, minCssFile as string), 'utf8');
+    expect(minCssText).not.toContain('\n');
+    expect(minCssText).toContain('font-weight:100 900');
+    expect(minCssText).toContain('font-style:oblique 10deg');
+    expect(minCssText).toContain('@font-face{font-family:"Geist";');
+
+    // Verify prod client & SSR bundles strip dev warning runtime code
+    const clientJsFiles = minClientFiles.filter((f) => f.endsWith('.js'));
+    for (const jsFile of clientJsFiles) {
+      const code = await readFile(path.join(minClientDist, jsFile), 'utf8');
+      expect(code).not.toContain('glyfo.devPreloadWarned');
+      expect(code).not.toContain('returned no links because no font faces');
+    }
+    const ssrFile = (await listFilesRecursive(minSsrDist)).find(
+      (f) => f.endsWith('.js') || f.endsWith('.mjs'),
+    ) as string;
+    const ssrRawCode = await readFile(path.join(minSsrDist, ssrFile), 'utf8');
+    expect(ssrRawCode).not.toContain('glyfo.devPreloadWarned');
+    expect(ssrRawCode).not.toContain('returned no links because no font faces');
+
+    // Verify tags, unicodeRange (both single & split critical), and tag filtering
+    const ssrMod = (await import(
+      /* @vite-ignore */ `${pathToFileURL(path.join(minSsrDist, ssrFile)).href}?t=tags`
+    )) as {
+      inspect(): {
+        fonts: readonly {
+          family: string;
+          role: string;
+          tags: readonly string[];
+          unicodeRange?: string;
+          href: string;
+        }[];
+        latinOnly: readonly { href: string }[];
+        bothSlices: readonly { href: string }[];
+        emptyTag: readonly { href: string }[];
+      };
+    };
+    const res = ssrMod.inspect();
+    expect(res.fonts).toHaveLength(2);
+    expect(res.fonts[0]?.tags).toEqual(['Latin']);
+    expect(res.fonts[0]?.unicodeRange).toBe(UnicodeRange.latin);
+    expect(res.fonts[1]?.role).toBe('critical');
+    expect(res.fonts[1]?.tags).toEqual(['ko']);
+    expect(res.fonts[1]?.unicodeRange).toBeDefined();
+    expect(res.latinOnly).toHaveLength(1);
+    expect(res.latinOnly[0]?.href).toContain('geist-latin-');
+    expect(res.bothSlices).toHaveLength(2);
+    expect(res.emptyTag).toEqual([]);
+
+    // 2) cssMinify: false preserves pretty-printed multi-line CSS
+    const unminDist = path.join(rootDir, 'dist-unmin');
+    await vite.build({
+      configFile: false,
+      root: rootDir,
+      logLevel: 'silent',
+      build: {
+        outDir: unminDist,
+        emptyOutDir: true,
+        cssMinify: false,
+        rollupOptions: { input: path.join(rootDir, 'src', 'client-tags.ts') },
+      },
+      plugins: [glyfo({ fonts: fontsConfig, cache: false })],
+    });
+    const { fontsCss: unminCssFile } = await readFontAssets(unminDist);
+    const unminCssText = await readFile(path.join(unminDist, unminCssFile as string), 'utf8');
+    expect(unminCssText).toContain('@font-face {\n  font-family: "Geist";');
   });
 });
 

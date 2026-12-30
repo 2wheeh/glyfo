@@ -19,6 +19,8 @@ function makeSnapshot(overrides: Partial<Virtual.FontSnapshot> = {}): Virtual.Fo
         href: '/assets/poppins-400.woff2',
         type: 'font/woff2',
         preload: true,
+        tags: ['Latin'],
+        unicodeRange: 'U+0020-007E',
       },
       {
         family: 'Poppins',
@@ -28,6 +30,7 @@ function makeSnapshot(overrides: Partial<Virtual.FontSnapshot> = {}): Virtual.Fo
         href: '/assets/poppins-500.woff2',
         type: 'font/woff2',
         preload: false,
+        tags: ['Latin'],
       },
       {
         family: 'Poppins',
@@ -37,6 +40,7 @@ function makeSnapshot(overrides: Partial<Virtual.FontSnapshot> = {}): Virtual.Fo
         href: '/assets/poppins-600.woff2',
         type: 'font/woff2',
         preload: true,
+        tags: ['Latin', 'Extended'],
       },
       {
         family: 'Pretendard',
@@ -46,6 +50,8 @@ function makeSnapshot(overrides: Partial<Virtual.FontSnapshot> = {}): Virtual.Fo
         href: '/assets/pretendard-var.woff2',
         type: 'font/woff2',
         preload: true,
+        tags: ['ko'],
+        unicodeRange: 'U+AC00',
       },
       {
         family: 'Display',
@@ -55,13 +61,17 @@ function makeSnapshot(overrides: Partial<Virtual.FontSnapshot> = {}): Virtual.Fo
         href: '/assets/display-oblique.woff2',
         type: 'font/woff2',
         preload: false,
+        tags: [],
       },
     ],
     ...overrides,
   };
 }
 
-async function importRenderedManifest(snapshot: Virtual.FontSnapshot): Promise<{
+async function importRenderedManifest(
+  snapshot: Virtual.FontSnapshot,
+  mode: 'dev' | 'prod' = snapshot.mode,
+): Promise<{
   readonly fonts: readonly Virtual.FontAsset[];
   readonly cssHref: string | null;
   readonly variables: Readonly<Record<string, `--${string}`>>;
@@ -71,7 +81,7 @@ async function importRenderedManifest(snapshot: Virtual.FontSnapshot): Promise<{
     Virtual.renderSnapshotModuleCode(snapshot),
     'utf8',
   ).toString('base64')}`;
-  const manifestCode = Virtual.renderManifestModuleCode().replace(
+  const manifestCode = Virtual.renderManifestModuleCode(mode).replace(
     JSON.stringify(Virtual.VIRTUAL_INTERNAL_SNAPSHOT_ID),
     JSON.stringify(snapshotDataUrl),
   );
@@ -105,7 +115,7 @@ describe('Vite virtual module helpers', () => {
     expect(Virtual.hasUrlQueryParam('')).toBe(false);
   });
 
-  it('canonicalizes and matches weights (including variable ranges) and styles', () => {
+  it('canonicalizes and matches weights (including variable ranges), styles, and tags', () => {
     expect(Virtual.canonicalWeight(undefined)).toBe('400');
     expect(Virtual.canonicalWeight('normal')).toBe('400');
     expect(Virtual.canonicalWeight('BOLD')).toBe('700');
@@ -122,9 +132,15 @@ describe('Vite virtual module helpers', () => {
     expect(Virtual.stylesMatch('normal', 'NORMAL')).toBe(true);
     expect(Virtual.stylesMatch('oblique 10deg 20deg', 'oblique')).toBe(true);
     expect(Virtual.stylesMatch('oblique 10deg 20deg', 'italic')).toBe(false);
+
+    expect(Virtual.normalizeTags(undefined)).toEqual([]);
+    expect(Virtual.normalizeTags([' Latin ', '', 'latin', 'Cyrillic', 'CYRILLIC', '  '])).toEqual([
+      'Latin',
+      'Cyrillic',
+    ]);
   });
 
-  it('filters preloadLinks with configured defaults, explicit all escape hatch, and deduplication', () => {
+  it('filters preloadLinks with configured defaults, tags, explicit all escape hatch, and deduplication', () => {
     const snapshot = makeSnapshot();
 
     // Default: only preload: true faces
@@ -154,6 +170,21 @@ describe('Vite virtual module helpers', () => {
       },
     ]);
 
+    // Tag filtering (case-insensitive, OR within array, AND with family, empty tag/face.tags -> [])
+    expect(
+      Virtual.filterPreloadLinks(snapshot, { family: 'Poppins', tag: 'extended' }).map(
+        (l) => l.href,
+      ),
+    ).toEqual(['/assets/poppins-600.woff2']);
+    expect(
+      Virtual.filterPreloadLinks(snapshot, { tag: ['extended', 'KO'] }).map((l) => l.href),
+    ).toEqual(['/assets/poppins-600.woff2', '/assets/pretendard-var.woff2']);
+    expect(Virtual.filterPreloadLinks(snapshot, { tag: [] })).toEqual([]);
+    expect(Virtual.filterPreloadLinks(snapshot, { tag: '   ' })).toEqual([]);
+    expect(
+      Virtual.filterPreloadLinks(snapshot, { family: 'Display', tag: 'latin', preload: 'all' }),
+    ).toEqual([]);
+
     // Variable font weight range matching & role filtering
     expect(
       Virtual.filterPreloadLinks(snapshot, { weight: 600, role: 'critical' }).map((l) => l.href),
@@ -179,6 +210,7 @@ describe('Vite virtual module helpers', () => {
           href: '/assets/shared.woff2',
           type: 'font/woff2',
           preload: true,
+          tags: [],
         },
         {
           family: 'B',
@@ -188,20 +220,32 @@ describe('Vite virtual module helpers', () => {
           href: '/assets/shared.woff2',
           type: 'font/woff2',
           preload: true,
+          tags: [],
         },
       ],
     });
     expect(Virtual.filterPreloadLinks(dupSnapshot)).toHaveLength(1);
   });
 
-  it('keeps rendered virtual:glyfo/manifest runtime module in parity and warns once per dev server', async () => {
+  it('keeps rendered virtual:glyfo/manifest runtime module in parity, omits dev warnings in prod, and warns once per dev server', async () => {
+    const prodCode = Virtual.renderManifestModuleCode('prod');
+    expect(prodCode).not.toContain('glyfo.devPreloadWarned');
+    expect(prodCode).not.toContain('warnOnceInDev');
+    expect(prodCode).not.toContain('returned no links because no font faces');
+
+    const devCode = Virtual.renderManifestModuleCode('dev');
+    expect(devCode).toContain('glyfo.devPreloadWarned');
+
     const prodSnapshot = makeSnapshot();
-    const prodMod = await importRenderedManifest(prodSnapshot);
+    const prodMod = await importRenderedManifest(prodSnapshot, 'prod');
     expect(prodMod.cssHref).toBe(prodSnapshot.cssHref);
     expect(prodMod.variables).toEqual(prodSnapshot.variables);
     expect(prodMod.fonts).toEqual(prodSnapshot.fonts);
     expect(prodMod.preloadLinks({ family: ['Poppins'] })).toEqual(
       Virtual.filterPreloadLinks(prodSnapshot, { family: ['Poppins'] }),
+    );
+    expect(prodMod.preloadLinks({ family: 'Poppins', tag: ['extended'] })).toEqual(
+      Virtual.filterPreloadLinks(prodSnapshot, { family: 'Poppins', tag: ['extended'] }),
     );
     expect(prodMod.preloadLinks({ family: 'Poppins', weight: 500, preload: 'all' })).toEqual(
       Virtual.filterPreloadLinks(prodSnapshot, { family: 'Poppins', weight: 500, preload: 'all' }),
@@ -219,10 +263,11 @@ describe('Vite virtual module helpers', () => {
           href: '/@glyfo/fonts/abc.ttf',
           type: 'font/ttf',
           preload: false,
+          tags: ['latin'],
         },
       ],
     });
-    const devMod = await importRenderedManifest(noPreloadDevSnapshot);
+    const devMod = await importRenderedManifest(noPreloadDevSnapshot, 'dev');
     const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     try {
       // No filter passed -> no warning
@@ -236,7 +281,7 @@ describe('Vite virtual module helpers', () => {
       expect(warnSpy.mock.calls[0]?.[0]).toContain('preload: true');
 
       // preload: 'all' returns the dev face with original MIME type
-      expect(devMod.preloadLinks({ family: 'Poppins', preload: 'all' })).toEqual([
+      expect(devMod.preloadLinks({ family: 'Poppins', tag: 'latin', preload: 'all' })).toEqual([
         {
           rel: 'preload',
           as: 'font',
@@ -270,7 +315,7 @@ describe('Vite virtual module helpers', () => {
         type: 'chunk',
         fileName: 'assets/chunks/lazy.js',
         isEntry: false,
-        imports: ['../glyfo-meta-abc.mjs'],
+        imports: ['../glyfo-meta-abc.js'],
         moduleIds: ['src/lazy.ts', Virtual.RESOLVED_PROD_FONTS_MARKER_ID],
       },
       'assets/style-123.css': {
@@ -281,7 +326,7 @@ describe('Vite virtual module helpers', () => {
       },
     };
 
-    const usage = Virtual.analyzeClientBundleVirtualUsage(bundle, 'assets/glyfo-meta-abc.mjs');
+    const usage = Virtual.analyzeClientBundleVirtualUsage(bundle, 'assets/glyfo-meta-abc.js');
     expect(usage.hasSideEffectImport).toBe(true);
     expect(usage.staticEntryChunks.map((c) => c.fileName)).toEqual(['assets/entry.js']);
     expect(usage.lazyOnlyMarkerChunks.map((c) => c.fileName)).toEqual(['assets/chunks/lazy.js']);
@@ -307,10 +352,10 @@ describe('Vite virtual module helpers', () => {
   });
 
   it('strips random snapshot import specifiers before codepoint extraction without breaking JS syntax', () => {
-    const code = `import r from "../glyfo-meta-a1b2c3d4e5f6.mjs";const u='./assets/glyfo-meta-a1b2c3d4e5f6.mjs';console.log("1234",r.cssHref,u);`;
+    const code = `import r from "../glyfo-meta-a1b2c3d4e5f6.js";const u='./assets/glyfo-meta-a1b2c3d4e5f6.js';console.log("1234",r.cssHref,u);`;
     const stripped = Virtual.stripSnapshotImportSpecifiers(
       code,
-      'assets/glyfo-meta-a1b2c3d4e5f6.mjs',
+      'assets/glyfo-meta-a1b2c3d4e5f6.js',
     );
     expect(stripped).toBe(`import r from "";const u="";console.log("1234",r.cssHref,u);`);
     expect(stripped).not.toContain('a1b2c3d4e5f6');

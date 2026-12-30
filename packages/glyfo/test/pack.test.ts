@@ -163,16 +163,19 @@ import {
 const href: string = fontsCssUrl;
 const maybeCssHref: string | null = cssHref;
 const allFonts: readonly FontAsset[] = fonts;
+const firstTags: readonly string[] | undefined = allFonts[0]?.tags;
+const firstRange: string | undefined = allFonts[0]?.unicodeRange;
 const cssVars: Readonly<Record<string, \`--\${string}\`>> = variables;
 const filter: PreloadFilter = {
   family: ['Poppins', 'Pretendard'],
   weight: [400, '600'],
   style: 'normal',
   role: 'critical',
+  tag: ['latin', 'cyrillic'],
   preload: 'configured',
 };
 const links: FontPreloadLink[] = preloadLinks(filter);
-void [href, maybeCssHref, allFonts, cssVars, links];
+void [href, maybeCssHref, allFonts, firstTags, firstRange, cssVars, links];
 `,
     );
 

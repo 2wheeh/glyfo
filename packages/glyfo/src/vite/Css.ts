@@ -197,6 +197,64 @@ export function rootCustomProperties(entries: readonly CustomPropertyStack[]): s
   return lines.join('\n');
 }
 
+export function minify(css: string): string {
+  let out = '';
+  let inQuote: '"' | "'" | null = null;
+  let pendingSpace = false;
+
+  for (let i = 0; i < css.length; i += 1) {
+    const ch = css.charAt(i);
+
+    if (inQuote !== null) {
+      out += ch;
+      if (ch === '\\' && i + 1 < css.length) {
+        i += 1;
+        out += css.charAt(i);
+      } else if (ch === inQuote) {
+        inQuote = null;
+      }
+      continue;
+    }
+
+    if (ch === '"' || ch === "'") {
+      if (pendingSpace) {
+        out += ' ';
+        pendingSpace = false;
+      }
+      inQuote = ch;
+      out += ch;
+      continue;
+    }
+
+    if (ch === ' ' || ch === '\n' || ch === '\r' || ch === '\t' || ch === '\f') {
+      if (out.length > 0) {
+        const last = out.charAt(out.length - 1);
+        if (last !== '{' && last !== '}' && last !== ':' && last !== ';' && last !== ',') {
+          pendingSpace = true;
+        }
+      }
+      continue;
+    }
+
+    if (ch === '{' || ch === '}' || ch === ':' || ch === ';' || ch === ',') {
+      pendingSpace = false;
+      if (ch === '}' && out.endsWith(';')) {
+        out = out.slice(0, -1);
+      }
+      out += ch;
+      continue;
+    }
+
+    if (pendingSpace) {
+      out += ' ';
+      pendingSpace = false;
+    }
+    out += ch;
+  }
+
+  return out;
+}
+
 export type MimeType = 'font/woff2' | 'font/ttf' | 'font/otf';
 
 export function fontFormat(filePath: string): {

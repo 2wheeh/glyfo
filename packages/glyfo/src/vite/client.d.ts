@@ -17,6 +17,8 @@ declare module 'virtual:glyfo/manifest' {
     readonly href: string;
     readonly type: FontMimeType;
     readonly preload: boolean;
+    readonly tags: readonly string[];
+    readonly unicodeRange?: string;
   }
 
   export interface PreloadFilter {
@@ -24,6 +26,7 @@ declare module 'virtual:glyfo/manifest' {
     readonly weight?: string | number | readonly (string | number)[];
     readonly style?: string | readonly string[];
     readonly role?: FontRole | readonly FontRole[];
+    readonly tag?: string | readonly string[];
     readonly preload?: 'configured' | 'all';
   }
 

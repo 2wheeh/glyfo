@@ -46,6 +46,9 @@ interface DevServerState {
   readonly id: string;
   revision: number;
   readonly measurementCache: Map<string, Promise<DevFontMeasurementEntry>>;
+  attachedServerKey: object | null;
+  cachedSnapshotKey: string | null;
+  cachedSnapshotPromise: Promise<DevFontSnapshot> | null;
 }
 
 interface DevFontSnapshot {
@@ -64,12 +67,6 @@ interface ClientSnapshotBuildState {
   readonly syntheticAbsPath: string;
   readonly snapshotFileName: string;
   readonly earlyProcessedCountByOutputDir: Map<string, number>;
-  readonly pendingSnapshotsByOutputDir: Map<string, PendingSnapshotOutput>;
-}
-
-interface PendingSnapshotOutput {
-  readonly fileName: string;
-  readonly snapshot: Virtual.FontSnapshot;
 }
 
 interface MutableBundlerOptions {
@@ -667,12 +664,14 @@ async function assembleFallbackCss(
 function appendFallbackCssBlocks(
   primaryBlocks: readonly string[],
   fallbackCss: AssembledFallbackCss,
+  minify = false,
 ): string {
   const allBlocks = [...primaryBlocks, ...fallbackCss.fallbackFaceBlocks];
   if (fallbackCss.rootStacks.length > 0) {
     allBlocks.push(Css.rootCustomProperties(fallbackCss.rootStacks));
   }
-  return `${allBlocks.join('\n\n')}\n`;
+  const formatted = `${allBlocks.join('\n\n')}\n`;
+  return minify ? Css.minify(formatted) : formatted;
 }
 
 function renderExternalFontCss(
@@ -703,7 +702,8 @@ function renderExternalFontCss(
     fontFaceBlocks.push(renderSpecFontFace(face.spec, cssUrl, 'woff2', face.cssUnicodeRange));
   }
 
-  const source = appendFallbackCssBlocks(fontFaceBlocks, fallbackCss);
+  const shouldMinify = config.build.cssMinify !== false;
+  const source = appendFallbackCssBlocks(fontFaceBlocks, fallbackCss, shouldMinify);
   const hash = sha256Short(source);
   const fileName = assetsDir
     ? path.posix.join(assetsDir, `fonts-${hash}.css`)
@@ -789,6 +789,8 @@ function buildProdFontSnapshot(
       href: resolvedHref,
       type: 'font/woff2',
       preload: face.preload,
+      tags: Virtual.normalizeTags(face.spec.tags),
+      ...(face.cssUnicodeRange !== undefined ? { unicodeRange: face.cssUnicodeRange } : {}),
     });
   }
 
@@ -808,22 +810,22 @@ function mergeFontSnapshots(
   if (existing === null) {
     return incoming;
   }
-  const seen = new Set(
-    existing.fonts.map((f) =>
-      JSON.stringify([f.family, f.weight, f.style, f.role, f.href, f.type, f.preload]),
-    ),
-  );
+  const snapshotFaceKey = (f: Virtual.FontAsset): string =>
+    JSON.stringify([
+      f.family,
+      f.weight,
+      f.style,
+      f.role,
+      f.href,
+      f.type,
+      f.preload,
+      f.tags,
+      f.unicodeRange ?? null,
+    ]);
+  const seen = new Set(existing.fonts.map(snapshotFaceKey));
   const fonts = [...existing.fonts];
   for (const face of incoming.fonts) {
-    const key = JSON.stringify([
-      face.family,
-      face.weight,
-      face.style,
-      face.role,
-      face.href,
-      face.type,
-      face.preload,
-    ]);
+    const key = snapshotFaceKey(face);
     if (!seen.has(key)) {
       seen.add(key);
       fonts.push(face);
@@ -986,8 +988,8 @@ interface BundleHookContext {
 
 export function glyfo(options: glyfo.Options): Plugin {
   let fallbackConfig: ResolvedConfig | undefined;
-  let latestDevServer: ViteDevServer | undefined;
-  const devServerByConfig = new WeakMap<object, ViteDevServer>();
+  const devStateByConfig = new WeakMap<object, DevServerState>();
+  const devStateByRoot = new Map<string, DevServerState>();
   const buildStateByScope = new WeakMap<object, Map<string, OutputDirBuildState>>();
   const pendingByScope = new WeakMap<object, Map<string, PendingManifestPatch>>();
   const executorByScope = new WeakMap<object, SubsetExecutor>();
@@ -1002,28 +1004,61 @@ export function glyfo(options: glyfo.Options): Plugin {
     readonly executor: SubsetExecutor;
   }>();
 
-  function getDevServerState(server: ViteDevServer): DevServerState {
-    const key: object = server.watcher ?? server;
-    let state = devStateByWatcher.get(key);
-    if (state === undefined) {
-      state = {
-        id: randomBytes(6).toString('hex'),
-        revision: 0,
-        measurementCache: new Map(),
-      };
-      devStateByWatcher.set(key, state);
+  function createDevServerState(attachedServerKey: object | null = null): DevServerState {
+    return {
+      id: randomBytes(6).toString('hex'),
+      revision: 0,
+      measurementCache: new Map(),
+      attachedServerKey,
+      cachedSnapshotKey: null,
+      cachedSnapshotPromise: null,
+    };
+  }
+
+  function getOrCreateDevStateForConfig(config: ResolvedConfig): DevServerState {
+    const byConfig = devStateByConfig.get(config);
+    if (byConfig !== undefined) {
+      return byConfig;
     }
+    const rootKey = path.resolve(config.root);
+    let state = devStateByRoot.get(rootKey);
+    if (state === undefined) {
+      state = createDevServerState(null);
+      devStateByRoot.set(rootKey, state);
+    }
+    devStateByConfig.set(config, state);
     return state;
   }
 
-  function getActiveDevServer(activeConfig: ResolvedConfig | undefined): ViteDevServer | undefined {
-    if (activeConfig !== undefined) {
-      const mapped = devServerByConfig.get(activeConfig);
-      if (mapped !== undefined) {
-        return mapped;
-      }
+  function getDevServerState(server: ViteDevServer): DevServerState {
+    const key: object = server.watcher ?? server;
+    const existing = devStateByWatcher.get(key);
+    if (existing !== undefined) {
+      return existing;
     }
-    return latestDevServer;
+
+    const rootKey = path.resolve(server.config.root);
+    const fromConfig = devStateByConfig.get(server.config);
+    if (fromConfig !== undefined && fromConfig.attachedServerKey === null) {
+      fromConfig.attachedServerKey = key;
+      devStateByWatcher.set(key, fromConfig);
+      devStateByRoot.set(rootKey, fromConfig);
+      return fromConfig;
+    }
+
+    const fromRoot = devStateByRoot.get(rootKey);
+    if (fromRoot !== undefined && fromRoot.attachedServerKey === null) {
+      fromRoot.attachedServerKey = key;
+      devStateByWatcher.set(key, fromRoot);
+      devStateByConfig.set(server.config, fromRoot);
+      return fromRoot;
+    }
+
+    const fresh = createDevServerState(key);
+    devStateByWatcher.set(key, fresh);
+    devStateByConfig.set(server.config, fresh);
+    devStateByRoot.set(rootKey, fresh);
+    return fresh;
   }
 
   function getOrCreateBridge(root: string): BuildRunBridge {
@@ -1053,15 +1088,14 @@ export function glyfo(options: glyfo.Options): Plugin {
   function createClientSnapshotState(config: ResolvedConfig): ClientSnapshotBuildState {
     const snapshotId = randomBytes(6).toString('hex');
     const assetsDir = config.build.assetsDir;
-    const fileName = `glyfo-meta-${snapshotId}.mjs`;
+    const fileName = `glyfo-meta-${snapshotId}.js`;
     const snapshotFileName = assetsDir ? path.posix.join(assetsDir, fileName) : fileName;
-    const syntheticAbsPath = path.resolve(config.root, `__glyfo_snapshot_${snapshotId}__.mjs`);
+    const syntheticAbsPath = path.resolve(config.root, `__glyfo_snapshot_${snapshotId}__.js`);
     return {
       snapshotId,
       syntheticAbsPath,
       snapshotFileName,
       earlyProcessedCountByOutputDir: new Map(),
-      pendingSnapshotsByOutputDir: new Map(),
     };
   }
 
@@ -1078,10 +1112,10 @@ export function glyfo(options: glyfo.Options): Plugin {
   }
 
   function loadDevFontInfo(
-    server: ViteDevServer,
+    devState: DevServerState,
     absPath: string,
   ): Promise<DevFontMeasurementEntry> {
-    const cache = getDevServerState(server).measurementCache;
+    const cache = devState.measurementCache;
     const existing = cache.get(absPath);
     if (existing !== undefined) {
       return existing;
@@ -1107,137 +1141,153 @@ export function glyfo(options: glyfo.Options): Plugin {
     return promise;
   }
 
-  async function createDevFontSnapshot(server: ViteDevServer): Promise<DevFontSnapshot> {
-    const devState = getDevServerState(server);
-    if (options.fonts.length === 0) {
+  function createDevFontSnapshot(
+    activeConfig: ResolvedConfig,
+    devState: DevServerState,
+  ): Promise<DevFontSnapshot> {
+    const effectiveBase = activeConfig.base ?? fallbackConfig?.base;
+    const cacheKey = `${devState.revision}\0${effectiveBase ?? ''}`;
+    if (devState.cachedSnapshotKey === cacheKey && devState.cachedSnapshotPromise !== null) {
+      return devState.cachedSnapshotPromise;
+    }
+
+    const promise = (async (): Promise<DevFontSnapshot> => {
+      if (options.fonts.length === 0) {
+        return {
+          css: '',
+          snapshot: {
+            version: 1,
+            mode: 'dev',
+            cssHref: null,
+            fonts: [],
+            variables: {},
+            devServerId: devState.id,
+          },
+        };
+      }
+
+      const devBase = Url.normalizeDevBase(effectiveBase);
+      const revSuffix = devState.revision > 0 ? `?v=${devState.revision}` : '';
+
+      const validatedDevFaces: {
+        readonly spec: glyfo.FontFace;
+        readonly absSrc: string;
+        readonly rangeInfo: ResolvedFaceRange;
+        readonly split: NormalizedSplitOptions | null;
+        readonly fallback: NormalizedFallbackOptions | null;
+      }[] = [];
+
+      for (const spec of options.fonts) {
+        Css.validateDescriptors(spec);
+        const absSrc = path.resolve(activeConfig.root, spec.src);
+        try {
+          const rangeInfo = resolveFaceUnicodeRange(spec.unicodeRange);
+          const split = resolveAndValidateSplitOption(options.split, spec.split);
+          const fallback = resolveAndValidateFallbackOption(
+            options.fallback,
+            spec.fallback,
+            spec.family,
+          );
+          validatedDevFaces.push({ spec, absSrc, rangeInfo, split, fallback });
+        } catch (err) {
+          throw wrapFaceError(spec, absSrc, err);
+        }
+      }
+
+      const variableByFamily = resolveFamilyVariables(validatedDevFaces);
+      const allDeclaredFamilies = new Set(validatedDevFaces.map((face) => face.spec.family));
+
+      const primaryBlocks: string[] = [];
+      const activeFallbackInputs: LogicalFallbackInput[] = [];
+      const manifestFonts: Virtual.FontAsset[] = [];
+
+      for (const face of validatedDevFaces) {
+        if (face.rangeInfo.kind === 'empty') {
+          continue;
+        }
+        const ext = path.extname(face.absSrc).toLowerCase();
+        const token = devTokenForPath(face.absSrc);
+        const { contentType, format } = Css.fontFormat(face.absSrc);
+        const href = `${devBase}${Virtual.DEV_FONT_PREFIX}${token}${ext}${revSuffix}`;
+        const activeRangeCss = face.rangeInfo.kind === 'active' ? face.rangeInfo.css : undefined;
+        primaryBlocks.push(renderSpecFontFace(face.spec, href, format, activeRangeCss));
+        if (face.fallback !== null) {
+          activeFallbackInputs.push({
+            spec: face.spec,
+            absSrc: face.absSrc,
+            fallback: face.fallback,
+          });
+        }
+        if (face.split === null || face.split.critical) {
+          manifestFonts.push({
+            family: face.spec.family,
+            weight: Virtual.canonicalWeight(face.spec.weight),
+            style: Virtual.canonicalStyle(face.spec.style),
+            role: face.split !== null ? 'critical' : 'single',
+            href,
+            type: contentType,
+            preload: face.spec.preload ?? options.preload ?? false,
+            tags: Virtual.normalizeTags(face.spec.tags),
+            ...(activeRangeCss !== undefined ? { unicodeRange: activeRangeCss } : {}),
+          });
+        }
+      }
+
+      if (primaryBlocks.length === 0) {
+        return {
+          css: '',
+          snapshot: {
+            version: 1,
+            mode: 'dev',
+            cssHref: null,
+            fonts: [],
+            variables: {},
+            devServerId: devState.id,
+          },
+        };
+      }
+
+      const logger = activeConfig.logger ?? fallbackConfig?.logger;
+      const fallbackCss =
+        activeFallbackInputs.length > 0
+          ? await assembleFallbackCss(
+              activeFallbackInputs,
+              allDeclaredFamilies,
+              variableByFamily,
+              {
+                getMeasurements: async (absSrc) =>
+                  (await loadDevFontInfo(devState, absSrc)).measurements,
+                getMappedCodepoints: async (absSrc) =>
+                  (await loadDevFontInfo(devState, absSrc)).mappedCodepoints,
+              },
+              (msg) => logger?.warn(msg),
+            )
+          : { fallbackFaceBlocks: [], rootStacks: [] };
+
+      const css = appendFallbackCssBlocks(primaryBlocks, fallbackCss);
+      const cssHref = `${devBase}${Virtual.DEV_CSS_PATH}${revSuffix}`;
       return {
-        css: '',
+        css,
         snapshot: {
           version: 1,
           mode: 'dev',
-          cssHref: null,
-          fonts: [],
-          variables: {},
+          cssHref,
+          fonts: manifestFonts,
+          variables: buildVariablesRecord(fallbackCss),
           devServerId: devState.id,
         },
       };
-    }
-
-    const activeConfig = server.config;
-    const devBase = Url.normalizeDevBase(activeConfig.base);
-    const revSuffix = devState.revision > 0 ? `?v=${devState.revision}` : '';
-
-    const validatedDevFaces: {
-      readonly spec: glyfo.FontFace;
-      readonly absSrc: string;
-      readonly rangeInfo: ResolvedFaceRange;
-      readonly split: NormalizedSplitOptions | null;
-      readonly fallback: NormalizedFallbackOptions | null;
-    }[] = [];
-
-    for (const spec of options.fonts) {
-      Css.validateDescriptors(spec);
-      const absSrc = path.resolve(activeConfig.root, spec.src);
-      try {
-        const rangeInfo = resolveFaceUnicodeRange(spec.unicodeRange);
-        const split = resolveAndValidateSplitOption(options.split, spec.split);
-        const fallback = resolveAndValidateFallbackOption(
-          options.fallback,
-          spec.fallback,
-          spec.family,
-        );
-        validatedDevFaces.push({ spec, absSrc, rangeInfo, split, fallback });
-      } catch (err) {
-        throw wrapFaceError(spec, absSrc, err);
+    })().catch((err) => {
+      if (devState.cachedSnapshotPromise === promise) {
+        devState.cachedSnapshotKey = null;
+        devState.cachedSnapshotPromise = null;
       }
-    }
+      throw err;
+    });
 
-    const variableByFamily = resolveFamilyVariables(validatedDevFaces);
-    const allDeclaredFamilies = new Set(validatedDevFaces.map((face) => face.spec.family));
-
-    const primaryBlocks: string[] = [];
-    const activeFallbackInputs: LogicalFallbackInput[] = [];
-    const manifestFonts: Virtual.FontAsset[] = [];
-
-    for (const face of validatedDevFaces) {
-      if (face.rangeInfo.kind === 'empty') {
-        continue;
-      }
-      const ext = path.extname(face.absSrc).toLowerCase();
-      const token = devTokenForPath(face.absSrc);
-      const { contentType, format } = Css.fontFormat(face.absSrc);
-      const href = `${devBase}${Virtual.DEV_FONT_PREFIX}${token}${ext}${revSuffix}`;
-      primaryBlocks.push(
-        renderSpecFontFace(
-          face.spec,
-          href,
-          format,
-          face.rangeInfo.kind === 'active' ? face.rangeInfo.css : undefined,
-        ),
-      );
-      if (face.fallback !== null) {
-        activeFallbackInputs.push({
-          spec: face.spec,
-          absSrc: face.absSrc,
-          fallback: face.fallback,
-        });
-      }
-      if (face.split === null || face.split.critical) {
-        manifestFonts.push({
-          family: face.spec.family,
-          weight: Virtual.canonicalWeight(face.spec.weight),
-          style: Virtual.canonicalStyle(face.spec.style),
-          role: face.split !== null ? 'critical' : 'single',
-          href,
-          type: contentType,
-          preload: face.spec.preload ?? options.preload ?? false,
-        });
-      }
-    }
-
-    if (primaryBlocks.length === 0) {
-      return {
-        css: '',
-        snapshot: {
-          version: 1,
-          mode: 'dev',
-          cssHref: null,
-          fonts: [],
-          variables: {},
-          devServerId: devState.id,
-        },
-      };
-    }
-
-    const fallbackCss =
-      activeFallbackInputs.length > 0
-        ? await assembleFallbackCss(
-            activeFallbackInputs,
-            allDeclaredFamilies,
-            variableByFamily,
-            {
-              getMeasurements: async (absSrc) =>
-                (await loadDevFontInfo(server, absSrc)).measurements,
-              getMappedCodepoints: async (absSrc) =>
-                (await loadDevFontInfo(server, absSrc)).mappedCodepoints,
-            },
-            (msg) => activeConfig.logger.warn(msg),
-          )
-        : { fallbackFaceBlocks: [], rootStacks: [] };
-
-    const css = appendFallbackCssBlocks(primaryBlocks, fallbackCss);
-    const cssHref = `${devBase}${Virtual.DEV_CSS_PATH}${revSuffix}`;
-    return {
-      css,
-      snapshot: {
-        version: 1,
-        mode: 'dev',
-        cssHref,
-        fonts: manifestFonts,
-        variables: buildVariablesRecord(fallbackCss),
-        devServerId: devState.id,
-      },
-    };
+    devState.cachedSnapshotKey = cacheKey;
+    devState.cachedSnapshotPromise = promise;
+    return promise;
   }
 
   async function disposeScopeExecutor(scope: object | undefined): Promise<void> {
@@ -1375,15 +1425,11 @@ export function glyfo(options: glyfo.Options): Plugin {
       bridge.clientCompleted = true;
       if (usage.hasSnapshotImport) {
         const resolved = resolveBridgeSnapshot(bridge) ?? createEmptyProdSnapshot();
-        if (phase === 'register') {
-          activeSnapState.pendingSnapshotsByOutputDir.set(outputDir, {
-            fileName: activeSnapState.snapshotFileName,
-            snapshot: resolved,
-          });
-        } else if (bundle[activeSnapState.snapshotFileName] === undefined) {
+        if (bundle[activeSnapState.snapshotFileName] === undefined) {
           ctx.emitFile({
             type: 'asset',
             fileName: activeSnapState.snapshotFileName,
+            name: path.posix.basename(activeSnapState.snapshotFileName),
             source: Virtual.renderSnapshotModuleCode(resolved),
           });
         }
@@ -1472,10 +1518,60 @@ export function glyfo(options: glyfo.Options): Plugin {
         stateByDir.set(outputDir, dirState);
       }
 
+      const allEntryChunks: Virtual.BundleChunkLike[] = [];
+      for (const item of Object.values(bundle)) {
+        if (item.type === 'chunk' && item.isEntry) {
+          allEntryChunks.push(item);
+        }
+      }
+
+      const effectiveInjectHtml = options.injectHtml !== false;
+      const shouldInjectHtmlAsset = (htmlFileName: string, htmlSource: string): boolean => {
+        if (!effectiveInjectHtml) {
+          return false;
+        }
+        if (options.injectHtml === true) {
+          return true;
+        }
+        if (!usage.hasAnyVirtualImport) {
+          return true;
+        }
+        const linkedByUrl = usage.urlStaticEntryChunks.some((entry) =>
+          Virtual.htmlReferencesEntryFile(
+            htmlSource,
+            htmlFileName,
+            entry.fileName,
+            activeConfig.base,
+          ),
+        );
+        if (linkedByUrl) {
+          return usage.staticEntryChunks.some((entry) =>
+            Virtual.htmlReferencesEntryFile(
+              htmlSource,
+              htmlFileName,
+              entry.fileName,
+              activeConfig.base,
+            ),
+          );
+        }
+        return allEntryChunks.some((entry) =>
+          Virtual.htmlReferencesEntryFile(
+            htmlSource,
+            htmlFileName,
+            entry.fileName,
+            activeConfig.base,
+          ),
+        );
+      };
+
       const htmlEntries = Object.entries(bundle).filter(
         ([fileName, item]) => item.type === 'asset' && /\.(html|htm)$/i.test(fileName),
       );
-      if (htmlEntries.length > 0 && options.injectHtml !== false) {
+      const injectableHtmlEntries = htmlEntries.filter(
+        ([fileName, item]) =>
+          item.type === 'asset' && shouldInjectHtmlAsset(fileName, asUtf8(item.source)),
+      );
+      if (injectableHtmlEntries.length > 0) {
         dirState.hasHtml = true;
         dirState.deferredExternalFaces.length = 0;
         dirState.deferredExternalFaceKeys.clear();
@@ -1740,10 +1836,10 @@ export function glyfo(options: glyfo.Options): Plugin {
       dirState.completedOutputs += 1;
       const isLastOutput = dirState.completedOutputs >= dirState.expectedOutputs;
       const virtualForcesExternalCss = usage.hasSideEffectImport || usage.hasUrlImport;
-      const effectiveInjectHtml = options.injectHtml !== false;
       const wantsInline =
         options.inlineCss === true && !virtualForcesExternalCss && effectiveInjectHtml;
       const cspNonce = getCspNonce(activeConfig);
+      const shouldMinifyCss = activeConfig.build.cssMinify !== false;
 
       const emitAsStyleCss =
         usage.hasSideEffectImport &&
@@ -1784,7 +1880,7 @@ export function glyfo(options: glyfo.Options): Plugin {
         const warnPreload = dirState.hasEffectivePreload && !usage.hasManifestImport;
         if (inlinedFallback && warnPreload) {
           ctx.warn(
-            '[glyfo] No HTML assets found in this client build. Emitting an external font stylesheet and skipping font preload links.',
+            "[glyfo] No HTML assets found in this client build. Emitting an external font stylesheet and skipping font preload links (use `import { preloadLinks } from 'virtual:glyfo/manifest'` in SSR frameworks).",
           );
         } else if (inlinedFallback) {
           ctx.warn(
@@ -1792,7 +1888,7 @@ export function glyfo(options: glyfo.Options): Plugin {
           );
         } else if (warnPreload) {
           ctx.warn(
-            '[glyfo] preload is enabled, but this client build contains no HTML assets; skipping font preload links.',
+            "[glyfo] preload is enabled, but this client build contains no HTML assets; skipping font preload links (use `import { preloadLinks } from 'virtual:glyfo/manifest'` in SSR frameworks).",
           );
         }
       };
@@ -1870,38 +1966,6 @@ export function glyfo(options: glyfo.Options): Plugin {
         warnHtmlLessClientBuild(true);
       };
 
-      const shouldInjectHtmlAsset = (htmlFileName: string, htmlSource: string): boolean => {
-        if (!effectiveInjectHtml) {
-          return false;
-        }
-        if (options.injectHtml === true) {
-          return true;
-        }
-        if (!usage.hasUrlImport) {
-          return true;
-        }
-        const linkedByUrl = usage.urlStaticEntryChunks.some((entry) =>
-          Virtual.htmlReferencesEntryFile(
-            htmlSource,
-            htmlFileName,
-            entry.fileName,
-            activeConfig.base,
-          ),
-        );
-        if (!linkedByUrl) {
-          return true;
-        }
-        const linkedBySideEffect = usage.staticEntryChunks.some((entry) =>
-          Virtual.htmlReferencesEntryFile(
-            htmlSource,
-            htmlFileName,
-            entry.fileName,
-            activeConfig.base,
-          ),
-        );
-        return linkedBySideEffect;
-      };
-
       if (usage.hasSideEffectImport) {
         for (const lazyChunk of usage.lazyOnlyMarkerChunks) {
           ctx.warn(
@@ -1925,15 +1989,12 @@ export function glyfo(options: glyfo.Options): Plugin {
             return;
           }
         }
-      } else if (wantsInline && htmlEntries.length > 0) {
-        for (const [htmlFileName, htmlAsset] of htmlEntries) {
+      } else if (wantsInline && injectableHtmlEntries.length > 0) {
+        for (const [htmlFileName, htmlAsset] of injectableHtmlEntries) {
           if (htmlAsset.type !== 'asset') {
             continue;
           }
           const htmlSource = asUtf8(htmlAsset.source);
-          if (!shouldInjectHtmlAsset(htmlFileName, htmlSource)) {
-            continue;
-          }
           const host = { hostId: htmlFileName, hostType: 'html' as const };
           const urlByFileName = new Map<string, string>();
           for (const face of builtFaces) {
@@ -1963,7 +2024,7 @@ export function glyfo(options: glyfo.Options): Plugin {
           );
           const updatedHtml = Html.injectHead(htmlSource, {
             kind: 'style',
-            css: appendFallbackCssBlocks(fontFaceBlocks, fallbackCss),
+            css: appendFallbackCssBlocks(fontFaceBlocks, fallbackCss, shouldMinifyCss),
             preloads,
             ...(cspNonce !== undefined ? { cspNonce } : {}),
           });
@@ -2021,14 +2082,11 @@ export function glyfo(options: glyfo.Options): Plugin {
           typeof activeConfig.experimental?.renderBuiltUrl === 'function';
         const warnedPreloadMismatch = new Set<string>();
 
-        for (const [htmlFileName, htmlAsset] of htmlEntries) {
+        for (const [htmlFileName, htmlAsset] of injectableHtmlEntries) {
           if (htmlAsset.type !== 'asset') {
             continue;
           }
           const htmlSource = asUtf8(htmlAsset.source);
-          if (!shouldInjectHtmlAsset(htmlFileName, htmlSource)) {
-            continue;
-          }
           const htmlHost = { hostId: htmlFileName, hostType: 'html' as const };
           const stylesheetHref = Url.resolveBuiltAssetUrl(activeConfig, emitted.fileName, htmlHost);
 
@@ -2085,7 +2143,7 @@ export function glyfo(options: glyfo.Options): Plugin {
           });
         }
 
-        if (htmlEntries.length === 0 && isLastOutput && !dirState.hasHtml) {
+        if (injectableHtmlEntries.length === 0 && isLastOutput && !dirState.hasHtml) {
           warnHtmlLessClientBuild(false);
         }
 
@@ -2156,7 +2214,7 @@ export function glyfo(options: glyfo.Options): Plugin {
           typedBundle,
           snapState?.snapshotFileName ?? null,
         );
-        if (!usage.hasSideEffectImport) {
+        if (!usage.hasAnyVirtualImport) {
           return;
         }
         await processClientBundle(
@@ -2178,11 +2236,24 @@ export function glyfo(options: glyfo.Options): Plugin {
 
     configResolved(config) {
       fallbackConfig = config;
+      const envConfig = config as unknown as ConfigWithEnvironments;
       if (config.command !== 'build') {
+        const rootKey = path.resolve(config.root);
+        const existing = devStateByRoot.get(rootKey);
+        const devState =
+          existing !== undefined && existing.attachedServerKey === null
+            ? existing
+            : createDevServerState(null);
+        devStateByConfig.set(config, devState);
+        devStateByRoot.set(rootKey, devState);
+        if (envConfig.environments !== undefined) {
+          for (const envEntry of Object.values(envConfig.environments)) {
+            devStateByConfig.set(envEntry, devState);
+          }
+        }
         return;
       }
 
-      const envConfig = config as unknown as ConfigWithEnvironments;
       const clientBuildConfigs: MutableBuildConfig[] = [];
       if (envConfig.environments !== undefined) {
         for (const envEntry of Object.values(envConfig.environments)) {
@@ -2310,20 +2381,20 @@ export function glyfo(options: glyfo.Options): Plugin {
         const base = Virtual.stripQuery(id);
 
         if (base === Virtual.RESOLVED_DEV_FONTS_CSS_ID) {
-          const server = getActiveDevServer(activeConfig);
-          if (server === undefined) {
+          if (activeConfig === undefined) {
             return '';
           }
-          return (await createDevFontSnapshot(server)).css;
+          const devState = getOrCreateDevStateForConfig(activeConfig);
+          return (await createDevFontSnapshot(activeConfig, devState)).css;
         }
 
         if (base === Virtual.RESOLVED_DEV_FONTS_CSS_URL_ID) {
-          const server = getActiveDevServer(activeConfig);
-          if (server === undefined) {
+          if (activeConfig === undefined) {
             return Virtual.renderDevCssUrlModuleCode(null);
           }
+          const devState = getOrCreateDevStateForConfig(activeConfig);
           return Virtual.renderDevCssUrlModuleCode(
-            (await createDevFontSnapshot(server)).snapshot.cssHref,
+            (await createDevFontSnapshot(activeConfig, devState)).snapshot.cssHref,
           );
         }
 
@@ -2340,13 +2411,12 @@ export function glyfo(options: glyfo.Options): Plugin {
         }
 
         if (base === Virtual.RESOLVED_MANIFEST_ID) {
-          return Virtual.renderManifestModuleCode();
+          return Virtual.renderManifestModuleCode(isBuild ? 'prod' : 'dev');
         }
 
         if (base === Virtual.RESOLVED_INTERNAL_SNAPSHOT_ID) {
           if (!isBuild) {
-            const server = getActiveDevServer(activeConfig);
-            if (server === undefined) {
+            if (activeConfig === undefined) {
               return Virtual.renderSnapshotModuleCode({
                 version: 1,
                 mode: 'dev',
@@ -2355,7 +2425,10 @@ export function glyfo(options: glyfo.Options): Plugin {
                 variables: {},
               });
             }
-            return Virtual.renderSnapshotModuleCode((await createDevFontSnapshot(server)).snapshot);
+            const devState = getOrCreateDevStateForConfig(activeConfig);
+            return Virtual.renderSnapshotModuleCode(
+              (await createDevFontSnapshot(activeConfig, devState)).snapshot,
+            );
           }
           if (isSsr) {
             const bridge =
@@ -2412,15 +2485,22 @@ export function glyfo(options: glyfo.Options): Plugin {
     },
 
     configureServer(server) {
-      latestDevServer = server;
-      devServerByConfig.set(server.config, server);
+      const rootKey = path.resolve(server.config.root);
+      const prevRootState = devStateByRoot.get(rootKey);
+      const serverDevState = getDevServerState(server);
+      const replacedPreExistingState =
+        prevRootState !== undefined && prevRootState !== serverDevState;
+
       const envs = (server as unknown as DevServerWithEnvironments).environments;
       if (envs !== undefined) {
         for (const envEntry of Object.values(envs)) {
           if (envEntry.config !== undefined) {
-            devServerByConfig.set(envEntry.config, server);
+            devStateByConfig.set(envEntry.config, serverDevState);
           }
         }
+      }
+      if (replacedPreExistingState) {
+        invalidateDevVirtualModules(server);
       }
 
       const serverFontMap = new Map<string, DevFontEntry>();
@@ -2488,6 +2568,8 @@ export function glyfo(options: glyfo.Options): Plugin {
           }
           if (matched) {
             devState.revision += 1;
+            devState.cachedSnapshotKey = null;
+            devState.cachedSnapshotPromise = null;
             invalidateDevVirtualModules(server);
           }
         };
@@ -2508,7 +2590,7 @@ export function glyfo(options: glyfo.Options): Plugin {
         const rootCssMarker = `/${Virtual.DEV_CSS_PATH}`;
 
         if (reqPath === baseCssMarker || reqPath === rootCssMarker) {
-          createDevFontSnapshot(server).then(
+          createDevFontSnapshot(server.config, getDevServerState(server)).then(
             ({ css }) => {
               const bytes = Buffer.from(css, 'utf8');
               res.statusCode = 200;
@@ -2572,7 +2654,10 @@ export function glyfo(options: glyfo.Options): Plugin {
           return;
         }
 
-        const { css } = await createDevFontSnapshot(ctx.server);
+        const { css } = await createDevFontSnapshot(
+          ctx.server.config,
+          getDevServerState(ctx.server),
+        );
         if (css.length === 0) {
           return;
         }
@@ -2608,25 +2693,13 @@ export function glyfo(options: glyfo.Options): Plugin {
         const outputDir = resolveOutputDir(activeConfig, outputOptions);
         const earlyCount = snapState?.earlyProcessedCountByOutputDir.get(outputDir) ?? 0;
 
-        if (snapState !== undefined && earlyCount > 0 && usage.hasSideEffectImport) {
+        if (snapState !== undefined && earlyCount > 0 && usage.hasAnyVirtualImport) {
           if (earlyCount <= 1) {
             snapState.earlyProcessedCountByOutputDir.delete(outputDir);
           } else {
             snapState.earlyProcessedCountByOutputDir.set(outputDir, earlyCount - 1);
           }
           try {
-            const pendingSnapshot = snapState.pendingSnapshotsByOutputDir.get(outputDir);
-            if (pendingSnapshot !== undefined) {
-              snapState.pendingSnapshotsByOutputDir.delete(outputDir);
-              if (typedBundle[pendingSnapshot.fileName] === undefined) {
-                ctx.emitFile({
-                  type: 'asset',
-                  fileName: pendingSnapshot.fileName,
-                  source: Virtual.renderSnapshotModuleCode(pendingSnapshot.snapshot),
-                });
-              }
-            }
-
             const dirState = buildStateByScope.get(scope)?.get(outputDir);
             if (dirState !== undefined) {
               const isLastOutput = dirState.completedOutputs >= dirState.expectedOutputs;
@@ -2737,6 +2810,7 @@ export declare namespace glyfo {
     readonly preserveAllFeatures?: boolean;
     readonly extraFeatures?: readonly string[];
     readonly preload?: boolean;
+    readonly tags?: readonly string[];
     readonly split?: SplitOptions;
     readonly fallback?: FallbackOptions;
   }

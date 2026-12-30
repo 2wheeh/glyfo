@@ -116,4 +116,47 @@ describe('Vite CSS helpers', () => {
       /Invalid CSS custom property/,
     );
   });
+
+  it('minifies generated CSS while preserving value spaces and quoted strings', () => {
+    const css = [
+      Css.fontFace({
+        family: 'Pretendard  Variable',
+        url: './Pretendard-12345678.woff2',
+        format: 'woff2',
+        weight: '100 900',
+        style: 'oblique 10deg 20deg',
+        display: 'swap',
+        unicodeRange: 'U+0041-0042, U+AC00',
+      }),
+      Css.fallbackFontFace({
+        family: 'Pretendard Fallback Apple SD Gothic Neo',
+        localNames: ['Apple SD Gothic Neo Regular', 'AppleSDGothicNeo-Regular'],
+        weight: '100 900',
+        style: 'oblique calc(10deg + 5deg)',
+        unicodeRange: 'U+AC00-D7A3, U+3131-3163',
+        sizeAdjust: 99.9142,
+        ascentOverride: 95.3,
+        descentOverride: 24.1,
+        lineGapOverride: 0,
+      }),
+      Css.rootCustomProperties([
+        {
+          variable: '--glyfo-pretendard',
+          families: ['Pretendard  Variable', 'Pretendard Fallback Apple SD Gothic Neo'],
+        },
+      ]),
+    ].join('\n\n');
+
+    const minified = Css.minify(`${css}\n`);
+    expect(minified).not.toContain('\n');
+    expect(minified).toContain(
+      '@font-face{font-family:"Pretendard  Variable";src:url("./Pretendard-12345678.woff2") format("woff2");font-weight:100 900;font-style:oblique 10deg 20deg;font-display:swap;unicode-range:U+0041-0042,U+AC00}',
+    );
+    expect(minified).toContain(
+      'src:local("Apple SD Gothic Neo Regular"),local("AppleSDGothicNeo-Regular");font-weight:100 900;font-style:oblique calc(10deg + 5deg);unicode-range:U+AC00-D7A3,U+3131-3163;',
+    );
+    expect(minified).toContain(
+      ':root{--glyfo-pretendard:"Pretendard  Variable","Pretendard Fallback Apple SD Gothic Neo"}',
+    );
+  });
 });

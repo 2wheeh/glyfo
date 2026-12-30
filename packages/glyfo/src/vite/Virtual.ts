@@ -26,6 +26,8 @@ export interface FontAsset {
   readonly href: string;
   readonly type: FontMimeType;
   readonly preload: boolean;
+  readonly tags: readonly string[];
+  readonly unicodeRange?: string;
 }
 
 export interface PreloadFilter {
@@ -33,6 +35,7 @@ export interface PreloadFilter {
   readonly weight?: string | number | readonly (string | number)[];
   readonly style?: string | readonly string[];
   readonly role?: FontRole | readonly FontRole[];
+  readonly tag?: string | readonly string[];
   readonly preload?: 'configured' | 'all';
 }
 
@@ -114,6 +117,26 @@ export function hasUrlQueryParam(query: string): boolean {
 
 export function toAsciiLower(value: string): string {
   return value.replace(/[A-Z]/g, (ch) => ch.toLowerCase());
+}
+
+export function normalizeTags(tags: readonly string[] | undefined): string[] {
+  if (tags === undefined || tags.length === 0) {
+    return [];
+  }
+  const seen = new Set<string>();
+  const normalized: string[] = [];
+  for (const raw of tags) {
+    const trimmed = raw.trim();
+    if (trimmed.length === 0) {
+      continue;
+    }
+    const key = toAsciiLower(trimmed);
+    if (!seen.has(key)) {
+      seen.add(key);
+      normalized.push(trimmed);
+    }
+  }
+  return normalized;
 }
 
 export function canonicalWeight(weight: string | number | undefined): string {
@@ -208,6 +231,16 @@ function matchesNonPreloadFilter(face: FontAsset, filter: PreloadFilter): boolea
       return false;
     }
   }
+  if (filter.tag !== undefined) {
+    const queryTags = toArray(filter.tag).map((t) => toAsciiLower(String(t).trim()));
+    if (queryTags.length === 0 || face.tags.length === 0) {
+      return false;
+    }
+    const faceTagsLower = face.tags.map((t) => toAsciiLower(t));
+    if (!queryTags.some((qt) => qt.length > 0 && faceTagsLower.includes(qt))) {
+      return false;
+    }
+  }
   return true;
 }
 
@@ -268,11 +301,42 @@ export function renderDevCssUrlModuleCode(cssHref: string | null): string {
   return `export default ${JSON.stringify(cssHref ?? '')};\n`;
 }
 
-export function renderManifestModuleCode(): string {
-  return `import snapshot from ${JSON.stringify(VIRTUAL_INTERNAL_SNAPSHOT_ID)};
-
+export function renderManifestModuleCode(mode: 'dev' | 'prod'): string {
+  const devWarnHelper =
+    mode === 'dev'
+      ? `
 const WARN_SYMBOL = Symbol.for('glyfo.devPreloadWarned');
 
+function warnOnceInDev(serverId, message) {
+  const store = (globalThis[WARN_SYMBOL] ??= new Set());
+  const key = serverId ?? '__default__';
+  if (store.has(key)) return;
+  store.add(key);
+  console.warn(message);
+}
+`
+      : '';
+
+  const devWarnCheck =
+    mode === 'dev'
+      ? `
+  if (
+    filter !== undefined &&
+    !includeAll &&
+    selected.length === 0 &&
+    matchedIgnoringPreload.length > 0 &&
+    !snapshot.fonts.some((face) => face.preload)
+  ) {
+    warnOnceInDev(
+      snapshot.devServerId,
+      '[glyfo] preloadLinks(...) returned no links because no font faces have \`preload: true\` configured. Set \`preload: true\` on the faces you want to preload, or pass \`{ preload: "all" }\`.',
+    );
+  }
+`
+      : '';
+
+  return `import snapshot from ${JSON.stringify(VIRTUAL_INTERNAL_SNAPSHOT_ID)};
+${devWarnHelper}
 function toAsciiLower(value) {
   return String(value).replace(/[A-Z]/g, (ch) => ch.toLowerCase());
 }
@@ -347,15 +411,13 @@ function matchesNonPreloadFilter(face, filter) {
     const roles = toArray(filter.role);
     if (!roles.includes(face.role)) return false;
   }
+  if (filter.tag !== undefined) {
+    const queryTags = toArray(filter.tag).map((t) => toAsciiLower(String(t).trim()));
+    if (queryTags.length === 0 || face.tags.length === 0) return false;
+    const faceTagsLower = face.tags.map((t) => toAsciiLower(t));
+    if (!queryTags.some((qt) => qt.length > 0 && faceTagsLower.includes(qt))) return false;
+  }
   return true;
-}
-
-function warnOnceInDev(serverId, message) {
-  const store = (globalThis[WARN_SYMBOL] ??= new Set());
-  const key = serverId ?? '__default__';
-  if (store.has(key)) return;
-  store.add(key);
-  console.warn(message);
 }
 
 export const fonts = snapshot.fonts;
@@ -371,21 +433,7 @@ export function preloadLinks(filter) {
   const selected = includeAll
     ? matchedIgnoringPreload
     : matchedIgnoringPreload.filter((face) => face.preload);
-
-  if (
-    snapshot.mode === 'dev' &&
-    filter !== undefined &&
-    !includeAll &&
-    selected.length === 0 &&
-    matchedIgnoringPreload.length > 0 &&
-    !snapshot.fonts.some((face) => face.preload)
-  ) {
-    warnOnceInDev(
-      snapshot.devServerId,
-      '[glyfo] preloadLinks(...) returned no links because no font faces have \`preload: true\` configured. Set \`preload: true\` on the faces you want to preload, or pass \`{ preload: "all" }\`.',
-    );
-  }
-
+${devWarnCheck}
   const seenHrefs = new Set();
   const links = [];
   for (const face of selected) {
