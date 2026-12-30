@@ -9,6 +9,7 @@ export default defineConfig({
       'target/**',
       '**/dist/**',
       '**/pkg/**',
+      '**/CHANGELOG.md',
       '.cache/**',
       '.fixtures/**',
       'spikes/**',
