@@ -197,8 +197,10 @@ export function rootCustomProperties(entries: readonly CustomPropertyStack[]): s
   return lines.join('\n');
 }
 
+export type MimeType = 'font/woff2' | 'font/ttf' | 'font/otf';
+
 export function fontFormat(filePath: string): {
-  readonly contentType: string;
+  readonly contentType: MimeType;
   readonly format: Format;
 } {
   const ext = path.extname(filePath).toLowerCase();

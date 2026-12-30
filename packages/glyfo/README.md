@@ -47,19 +47,20 @@ export default defineConfig({
 
 ### Options
 
-| Option                | Type                                                                               | Default     | Description                                                                                                                                                  |
-| --------------------- | ---------------------------------------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `fonts`               | `FontFace[]`                                                                       | required    | Font faces (`family`, `src`, optional `weight`, `style`, `display`, `unicodeRange`, `preserveAllFeatures`, `extraFeatures`, `preload`, `split`, `fallback`). |
-| `split`               | `false \| 'ko' \| 'unicode' \| { profile, critical? }`                             | `undefined` | Opt-in `unicode-range` chunk splitting (`critical` defaults to `true`; set `critical: false` for fixed chunks only). Overridable per face.                   |
-| `fallback`            | `boolean \| 'ko' \| 'ja' \| 'latin' \| Preset[] \| { preset?, fonts?, variable? }` | `false`     | Opt-in CLS fallback `@font-face` metric overrides and `:root` custom property stack (e.g. `var(--glyfo-pretendard)`). Overridable per face.                  |
-| `extraChars`          | `string`                                                                           | `undefined` | Extra characters added to bundle extraction.                                                                                                                 |
-| `unicodeRanges`       | `string \| string[]`                                                               | `undefined` | CSS `U+...` ranges added to bundle extraction (`UnicodeRange` presets). For `split`, use `font.unicodeRange` to cap coverage instead.                        |
-| `preserveAllFeatures` | `boolean`                                                                          | `false`     | Retain all OpenType layout features instead of the default web subset.                                                                                       |
-| `extraFeatures`       | `string[]`                                                                         | `[]`        | Additional 4-byte OpenType feature tags to keep (e.g. `['ss02']`).                                                                                           |
-| `preload`             | `boolean`                                                                          | `false`     | Preload single and `critical` `.woff2` files in production HTML (lazy split chunks excluded; overridable per face).                                          |
-| `inlineCss`           | `boolean`                                                                          | `false`     | Inline `@font-face` rules in `<style data-glyfo>` per production HTML asset instead of `assets/fonts-<hash>.css`.                                            |
-| `cache`               | `boolean \| { dir?: string; version?: string }`                                    | `true`      | Content-addressed disk cache under `node_modules/.cache/glyfo`.                                                                                              |
-| `manifest`            | `boolean`                                                                          | `true`      | Patch `.vite/manifest.json` entry `css`/`assets` when `build.manifest` is enabled.                                                                           |
+| Option                | Type                                                                               | Default     | Description                                                                                                                                                        |
+| --------------------- | ---------------------------------------------------------------------------------- | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `fonts`               | `FontFace[]`                                                                       | required    | Font faces (`family`, `src`, optional `weight`, `style`, `display`, `unicodeRange`, `preserveAllFeatures`, `extraFeatures`, `preload`, `split`, `fallback`).       |
+| `split`               | `false \| 'ko' \| 'unicode' \| { profile, critical? }`                             | `undefined` | Opt-in `unicode-range` chunk splitting (`critical` defaults to `true`; set `critical: false` for fixed chunks only). Overridable per face.                         |
+| `fallback`            | `boolean \| 'ko' \| 'ja' \| 'latin' \| Preset[] \| { preset?, fonts?, variable? }` | `false`     | Opt-in CLS fallback `@font-face` metric overrides and `:root` custom property stack (e.g. `var(--glyfo-pretendard)`). Overridable per face.                        |
+| `extraChars`          | `string`                                                                           | `undefined` | Extra characters added to bundle extraction.                                                                                                                       |
+| `unicodeRanges`       | `string \| string[]`                                                               | `undefined` | CSS `U+...` ranges added to bundle extraction (`UnicodeRange` presets). For `split`, use `font.unicodeRange` to cap coverage instead.                              |
+| `preserveAllFeatures` | `boolean`                                                                          | `false`     | Retain all OpenType layout features instead of the default web subset.                                                                                             |
+| `extraFeatures`       | `string[]`                                                                         | `[]`        | Additional 4-byte OpenType feature tags to keep (e.g. `['ss02']`).                                                                                                 |
+| `preload`             | `boolean`                                                                          | `false`     | Preload single and `critical` `.woff2` files in production HTML (lazy split chunks excluded; overridable per face).                                                |
+| `inlineCss`           | `boolean`                                                                          | `false`     | Inline `@font-face` rules in `<style data-glyfo>` per production HTML asset instead of `assets/fonts-<hash>.css`.                                                  |
+| `injectHtml`          | `boolean`                                                                          | `undefined` | Control automatic HTML `<link>` / `<style>` injection and dev `transformIndexHtml` (`undefined`: auto-detects virtual CSS usage; `false`: disable; `true`: force). |
+| `cache`               | `boolean \| { dir?: string; version?: string }`                                    | `true`      | Content-addressed disk cache under `node_modules/.cache/glyfo`.                                                                                                    |
+| `manifest`            | `boolean`                                                                          | `true`      | Patch `.vite/manifest.json` entry `css`/`assets` when `build.manifest` is enabled.                                                                                 |
 
 - Production builds emit hashed `.woff2` files and `assets/fonts-<hash>.css` (or inline `<style data-glyfo>` when `inlineCss: true`), respecting `base`, `experimental.renderBuiltUrl`, and `html.cspNonce`. Dev mode serves original fonts with `Cache-Control: no-store`.
 - When `fallback` is enabled, reference the generated `:root` stack variable in your stylesheet so browsers use the metric-adjusted fallback before the web font finishes loading:
@@ -69,6 +70,34 @@ export default defineConfig({
   }
   ```
 - With `split`, `critical` extracts from the **entire client bundle** (not per-route/above-the-fold)—use `{ profile: 'ko', critical: false }` for large multi-route SPAs, and cap coverage with per-face `font.unicodeRange` rather than `unicodeRanges` (which pulls characters into `critical`).
+
+### Vite SSR Meta-Frameworks (TanStack Start, React Router v7, SolidStart)
+
+For HTML-less client/SSR builds, import `glyfo`'s virtual modules from your root layout or entry module and reference the `glyfo/client` ambient types:
+
+```tsx
+/// <reference types="glyfo/client" />
+import 'virtual:glyfo/fonts.css';
+import { preloadLinks } from 'virtual:glyfo/manifest';
+
+export const Route = createRootRoute({
+  head: ({ match }) => {
+    const isEn = match.pathname.startsWith('/en');
+    return {
+      links: preloadLinks({
+        family: isEn ? ['Poppins'] : ['Poppins', 'Pretendard'],
+      }),
+    };
+  },
+});
+```
+
+- `virtual:glyfo/fonts.css` (recommended default): registers the content-hashed stylesheet in entry chunk `viteMetadata.importedCss` in production (without mutating JS chunk hashes) and serves live dev `@font-face` + fallback CSS through Vite's module graph during `vite dev`. Import it statically from your root layout/entry (works regardless of plugin order relative to `tanstackStart()`).
+- `virtual:glyfo/fonts.css?url`: resolves to the public stylesheet URL (`/@glyfo/fonts.css` in dev, hashed `assets/fonts-<hash>.css` in prod) for frameworks that render `<link rel="stylesheet" href={fontsCss}>` explicitly in `head()`.
+- `virtual:glyfo/manifest`: exposes `fonts`, `cssHref`, `variables`, and `preloadLinks(filter?)`.
+  - `fonts` includes surviving `single` and `critical` faces (`lazy` split chunks are always excluded).
+  - `preloadLinks(filter?)` filters faces configured with `preload: true` by default (`preload: 'configured'`) so route/locale filters such as `{ family: 'Poppins' }` do not unexpectedly preload non-preloaded weights; pass `preload: 'all'` to include all surviving non-lazy faces. Supports `family`, `weight` (including variable font ranges), `style`, and `role`.
+- Client-first SSR builds (the default in Vite `buildApp`, TanStack Start, React Router v7, and SolidStart) share resolved URLs between client and SSR builds automatically. Use an absolute `base` (such as `'/'` or `'/subpath/'`) for SSR apps with nested routes, and set `injectHtml: false` in hybrid SPA/SSR setups to disable `transformIndexHtml` unconditionally.
 
 ## Programmatic API (`glyfo`)
 

@@ -37,6 +37,11 @@ export default defineConfig({
         to: 'dist/wasm',
         flatten: true,
       },
+      {
+        from: path.join(pkgDir, 'src/vite/client.d.ts'),
+        to: 'dist',
+        flatten: true,
+      },
     ],
     publint: {
       level: 'error',
