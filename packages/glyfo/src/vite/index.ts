@@ -19,6 +19,7 @@ import {
 } from '../internal/SubsetExecutor.ts';
 import * as BuildReport from './BuildReport.ts';
 import * as Css from './Css.ts';
+import * as Fonts from './Fonts.ts';
 import * as FormatReport from './FormatReport.ts';
 import * as Html from './Html.ts';
 import * as Manifest from './Manifest.ts';
@@ -1088,9 +1089,46 @@ interface BundleHookContext {
   readonly environment?: HookEnvironment;
 }
 
+function wrapFamilyGroupError(family: string, err: unknown): Error {
+  const message = err instanceof Error ? err.message : String(err);
+  return new Error(`[glyfo] Invalid font family "${family}": ${message}`, {
+    cause: err,
+  });
+}
+
+function validateResolvedGroupDefaults(groups: readonly Fonts.ResolvedFontGroup[]): void {
+  for (const group of groups) {
+    const { family, defaults } = group;
+    Css.validateDescriptors({
+      family,
+      ...(defaults.weight !== undefined ? { weight: defaults.weight } : {}),
+      ...(defaults.style !== undefined ? { style: defaults.style } : {}),
+      ...(defaults.display !== undefined ? { display: defaults.display } : {}),
+    });
+    try {
+      if (defaults.unicodeRange !== undefined) {
+        resolveFaceUnicodeRange(defaults.unicodeRange);
+      }
+      if (defaults.split !== undefined) {
+        resolveAndValidateSplitOption(undefined, defaults.split);
+      }
+      if (defaults.fallback !== undefined) {
+        resolveAndValidateFallbackOption(undefined, defaults.fallback, family);
+      }
+    } catch (err) {
+      throw wrapFamilyGroupError(family, err);
+    }
+  }
+}
+
 export function glyfo(options: glyfo.Options): Plugin {
   let fallbackConfig: ResolvedConfig | undefined;
   const devStateByConfig = new WeakMap<object, DevServerState>();
+
+  function resolveConfiguredFonts(): Fonts.ResolvedFontEntries {
+    Fonts.validatePluginOptions(options);
+    return Fonts.resolveEntries(options.fonts);
+  }
   const devStateByRoot = new Map<string, DevServerState>();
   const buildStateByScope = new WeakMap<object, Map<string, OutputDirBuildState>>();
   const reportStateByScope = new WeakMap<object, Map<string, OutputDirReportState>>();
@@ -1255,7 +1293,8 @@ export function glyfo(options: glyfo.Options): Plugin {
     }
 
     const promise = (async (): Promise<DevFontSnapshot> => {
-      if (options.fonts.length === 0) {
+      const { faces: fonts, groups } = resolveConfiguredFonts();
+      if (fonts.length === 0) {
         return {
           css: '',
           snapshot: {
@@ -1269,6 +1308,8 @@ export function glyfo(options: glyfo.Options): Plugin {
         };
       }
 
+      validateResolvedGroupDefaults(groups);
+
       const devBase = Url.normalizeDevBase(effectiveBase);
       const revSuffix = devState.revision > 0 ? `?v=${devState.revision}` : '';
 
@@ -1280,7 +1321,7 @@ export function glyfo(options: glyfo.Options): Plugin {
         readonly fallback: NormalizedFallbackOptions | null;
       }[] = [];
 
-      for (const spec of options.fonts) {
+      for (const spec of fonts) {
         Css.validateDescriptors(spec);
         const absSrc = path.resolve(activeConfig.root, spec.src);
         try {
@@ -1580,7 +1621,8 @@ export function glyfo(options: glyfo.Options): Plugin {
       }
     };
 
-    if (options.fonts.length === 0) {
+    const { faces: fonts, groups } = resolveConfiguredFonts();
+    if (fonts.length === 0) {
       if (usage.hasAnyVirtualImport) {
         recordOutputSnapshot(createEmptyProdSnapshot);
         markRegisterProcessed();
@@ -1591,6 +1633,8 @@ export function glyfo(options: glyfo.Options): Plugin {
     const reportLevel = BuildReport.resolveReportOption(options.report);
 
     try {
+      validateResolvedGroupDefaults(groups);
+
       const validatedFaces: {
         readonly faceIndex: number;
         readonly spec: glyfo.FontFace;
@@ -1602,8 +1646,8 @@ export function glyfo(options: glyfo.Options): Plugin {
         readonly extraFeatures: readonly string[];
       }[] = [];
 
-      for (let faceIndex = 0; faceIndex < options.fonts.length; faceIndex += 1) {
-        const spec = options.fonts[faceIndex] as glyfo.FontFace;
+      for (let faceIndex = 0; faceIndex < fonts.length; faceIndex += 1) {
+        const spec = fonts[faceIndex] as glyfo.FontFace;
         Css.validateDescriptors(spec);
         const absSrc = path.resolve(activeConfig.root, spec.src);
         try {
@@ -2652,6 +2696,7 @@ export function glyfo(options: glyfo.Options): Plugin {
     sharedDuringBuild: true,
 
     configResolved(config) {
+      resolveConfiguredFonts();
       BuildReport.resolveReportOption(options.report);
       fallbackConfig = config;
       const envConfig = config as unknown as ConfigWithEnvironments;
@@ -2857,7 +2902,7 @@ export function glyfo(options: glyfo.Options): Plugin {
                 return Virtual.renderSnapshotModuleCode(resolved);
               }
             }
-            if (options.fonts.length === 0) {
+            if (resolveConfiguredFonts().faces.length === 0) {
               return Virtual.renderSnapshotModuleCode(createEmptyProdSnapshot());
             }
             throw new Error(
@@ -2936,7 +2981,7 @@ export function glyfo(options: glyfo.Options): Plugin {
       const existedAtStartup = new Set<string>();
       const addedWatchPaths = new Set<string>();
 
-      for (const spec of options.fonts) {
+      for (const spec of resolveConfiguredFonts().faces) {
         const absPath = path.resolve(server.config.root, spec.src);
         const ext = path.extname(absPath).toLowerCase();
         const token = devTokenForPath(absPath);
@@ -3075,7 +3120,7 @@ export function glyfo(options: glyfo.Options): Plugin {
         if (options.injectHtml === false) {
           return;
         }
-        if (ctx.server === undefined || options.fonts.length === 0) {
+        if (ctx.server === undefined || resolveConfiguredFonts().faces.length === 0) {
           return;
         }
         if (options.injectHtml !== true && devHtmlImportsVirtualCss(ctx.server, html)) {
@@ -3231,12 +3276,12 @@ export declare namespace glyfo {
 
   export type ReportOptions = BuildReport.ReportOption;
 
-  export interface FontFace {
-    readonly family: string;
-    readonly src: string;
+  export type FontDisplay = 'auto' | 'block' | 'swap' | 'fallback' | 'optional';
+
+  export interface FontFaceOptions {
     readonly weight?: string | number;
     readonly style?: string;
-    readonly display?: 'auto' | 'block' | 'swap' | 'fallback' | 'optional';
+    readonly display?: FontDisplay;
     readonly unicodeRange?: UnicodeRange.Input;
     readonly preserveAllFeatures?: boolean;
     readonly extraFeatures?: readonly string[];
@@ -3246,8 +3291,28 @@ export declare namespace glyfo {
     readonly fallback?: FallbackOptions;
   }
 
+  export interface FontFace extends FontFaceOptions {
+    readonly family: string;
+    readonly src: string;
+    readonly faces?: never;
+  }
+
+  export interface FontFamilyFace extends FontFaceOptions {
+    readonly src: string;
+    readonly family?: never;
+    readonly faces?: never;
+  }
+
+  export interface FontFamily extends FontFaceOptions {
+    readonly family: string;
+    readonly faces: readonly FontFamilyFace[];
+    readonly src?: never;
+  }
+
+  export type FontEntry = FontFace | FontFamily;
+
   export interface Options {
-    readonly fonts: readonly FontFace[];
+    readonly fonts: readonly FontEntry[];
     readonly extraChars?: string;
     readonly unicodeRanges?: UnicodeRange.Input;
     readonly preserveAllFeatures?: boolean;

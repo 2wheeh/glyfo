@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { mkdir, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 
 import { describe, expect, it } from 'vite-plus/test';
 
@@ -509,6 +510,543 @@ describe('glyfo/vite E2E — build & dev', () => {
     expect(builtHtml).not.toContain('data-glyfo-dev');
     expect(builtHtml).not.toContain('/@glyfo/fonts/');
     expect(builtHtml).toContain('<link rel="stylesheet" crossorigin href="/assets/fonts-');
+  });
+
+  it('supports family-grouped font entries with face > group > plugin precedence in dev and prod', async () => {
+    const vite = await loadVite('vite8', '8');
+    const rootDir = await makeTempDir();
+    await createSpaFixture(rootDir);
+    await Promise.all([
+      writeFile(path.join(rootDir, 'fonts', 'poppins-400.woff2'), SYNTHETIC_WOFF2),
+      writeFile(path.join(rootDir, 'fonts', 'poppins-600.woff2'), SYNTHETIC_WOFF2),
+      writeFile(path.join(rootDir, 'fonts', 'pretendard-400.woff2'), SYNTHETIC_WOFF2),
+      writeFile(path.join(rootDir, 'fonts', 'pretendard-700.woff2'), SYNTHETIC_WOFF2),
+      writeFile(path.join(rootDir, 'fonts', 'mono-400.woff2'), SYNTHETIC_WOFF2),
+    ]);
+
+    const groupedFonts: readonly glyfo.FontEntry[] = [
+      {
+        family: 'Poppins',
+        display: 'optional',
+        unicodeRange: [UnicodeRange.ascii, 'U+2000-206F'],
+        split: false,
+        fallback: false,
+        preload: true,
+        tags: ['latin'],
+        faces: [
+          { src: 'fonts/poppins-400.woff2', weight: 400 },
+          {
+            src: 'fonts/poppins-600.woff2',
+            weight: 600,
+            display: 'swap',
+            preload: false,
+            tags: ['latin-bold'],
+          },
+        ],
+      },
+      {
+        family: 'Pretendard',
+        display: 'swap',
+        split: 'ko',
+        fallback: 'ko',
+        preload: false,
+        faces: [
+          { src: 'fonts/pretendard-400.woff2', weight: 400, preload: true, tags: ['ko'] },
+          {
+            src: 'fonts/pretendard-700.woff2',
+            weight: 700,
+            split: false,
+            fallback: false,
+          },
+        ],
+      },
+      {
+        family: 'Mono',
+        src: 'fonts/mono-400.woff2',
+        weight: 400,
+      },
+    ];
+
+    const equivalentFlatFonts: readonly glyfo.FontFace[] = [
+      {
+        family: 'Poppins',
+        src: 'fonts/poppins-400.woff2',
+        weight: 400,
+        display: 'optional',
+        unicodeRange: [UnicodeRange.ascii, 'U+2000-206F'],
+        split: false,
+        fallback: false,
+        preload: true,
+        tags: ['latin'],
+      },
+      {
+        family: 'Poppins',
+        src: 'fonts/poppins-600.woff2',
+        weight: 600,
+        display: 'swap',
+        unicodeRange: [UnicodeRange.ascii, 'U+2000-206F'],
+        split: false,
+        fallback: false,
+        preload: false,
+        tags: ['latin-bold'],
+      },
+      {
+        family: 'Pretendard',
+        src: 'fonts/pretendard-400.woff2',
+        weight: 400,
+        display: 'swap',
+        split: 'ko',
+        fallback: 'ko',
+        preload: true,
+        tags: ['ko'],
+      },
+      {
+        family: 'Pretendard',
+        src: 'fonts/pretendard-700.woff2',
+        weight: 700,
+        display: 'swap',
+        split: false,
+        fallback: false,
+        preload: false,
+      },
+      {
+        family: 'Mono',
+        src: 'fonts/mono-400.woff2',
+        weight: 400,
+      },
+    ];
+
+    // Plugin-level defaults (split: 'unicode', fallback: 'latin', preload: true) are inherited by
+    // Mono (flat), overridden by group options, and overridden again by per-face options.
+    const pluginSharedDefaults = {
+      split: 'unicode' as const,
+      fallback: 'latin' as const,
+      preload: true,
+      cache: false,
+    };
+
+    const groupedDist = path.join(rootDir, 'dist-grouped');
+    const flatDist = path.join(rootDir, 'dist-flat');
+
+    await buildSpa(vite, rootDir, groupedDist, {
+      plugins: [glyfo({ ...pluginSharedDefaults, fonts: groupedFonts })],
+    });
+    await buildSpa(vite, rootDir, flatDist, {
+      plugins: [glyfo({ ...pluginSharedDefaults, fonts: equivalentFlatFonts })],
+    });
+
+    const groupedAssets = await readFontAssets(groupedDist);
+    const flatAssets = await readFontAssets(flatDist);
+    expect(groupedAssets.files).toEqual(flatAssets.files);
+    expect(groupedAssets.fontsCss).toBe(flatAssets.fontsCss);
+
+    const groupedCss = await readFile(path.join(groupedDist, groupedAssets.fontsCss!), 'utf8');
+    const flatCss = await readFile(path.join(flatDist, flatAssets.fontsCss!), 'utf8');
+    expect(groupedCss).toBe(flatCss);
+
+    const groupedHtml = await readFile(path.join(groupedDist, 'index.html'), 'utf8');
+    const flatHtml = await readFile(path.join(flatDist, 'index.html'), 'utf8');
+    expect(groupedHtml).toBe(flatHtml);
+
+    // Verify precedence outcomes in the emitted CSS and HTML:
+    // - Poppins 400 inherits group display: optional & unicodeRange, preload: true, no fallback
+    // - Poppins 600 overrides display: swap & preload: false
+    // - Pretendard 400 inherits group split: 'ko' & fallback: 'ko', overrides preload: true
+    // - Pretendard 700 overrides split: false & fallback: false, inherits group preload: false
+    // - Mono inherits plugin split: 'unicode', fallback: 'latin', preload: true
+    expect(groupedCss).toContain('font-family:"Poppins"');
+    expect(groupedCss).toContain('font-display:optional');
+    expect(groupedCss).toContain('unicode-range:U+0020-007E,U+2000-206F');
+    expect(groupedCss).toContain('--glyfo-pretendard:');
+    expect(groupedCss).toContain('--glyfo-mono:');
+    expect(groupedCss).not.toContain('--glyfo-poppins:');
+    expect(groupedCss).toMatch(/font-family:"Pretendard Fallback[^"]*"[^}]*font-weight:400/);
+    expect(groupedCss).not.toMatch(/font-family:"Pretendard Fallback[^"]*"[^}]*font-weight:700/);
+
+    const preloadMatches = Array.from(
+      groupedHtml.matchAll(/<link rel="preload" as="font"[^>]*href="([^"]+)"/g),
+      (m) => m[1] as string,
+    );
+    expect(preloadMatches.some((href) => href.includes('poppins-400-'))).toBe(true);
+    expect(preloadMatches.some((href) => href.includes('poppins-600-'))).toBe(false);
+    expect(preloadMatches.some((href) => href.includes('pretendard-400-'))).toBe(true);
+    expect(preloadMatches.some((href) => href.includes('pretendard-700-'))).toBe(false);
+    expect(preloadMatches.some((href) => href.includes('mono-400-'))).toBe(true);
+
+    // Verify identical precedence and font serving in dev mode (including virtual:glyfo/manifest)
+    await withDevServer(
+      vite,
+      rootDir,
+      { plugins: [glyfo({ ...pluginSharedDefaults, fonts: groupedFonts })] },
+      async (localUrl, server) => {
+        const devCssRes = await fetch(`${localUrl}@glyfo/fonts.css`);
+        expect(devCssRes.status).toBe(200);
+        const devCss = await devCssRes.text();
+        expect(devCss).toContain('font-family: "Poppins";');
+        expect(devCss).toContain('font-display: optional;');
+        expect(devCss).toContain('--glyfo-pretendard:');
+        expect(devCss).toContain('--glyfo-mono:');
+        expect(devCss).not.toContain('--glyfo-poppins:');
+
+        const manifestMod = (await server.ssrLoadModule('virtual:glyfo/manifest')) as {
+          readonly fonts: readonly {
+            readonly family: string;
+            readonly weight: string;
+            readonly role: string;
+            readonly href: string;
+            readonly preload: boolean;
+            readonly tags: readonly string[];
+            readonly unicodeRange?: string;
+          }[];
+          readonly variables: Readonly<Record<string, string>>;
+        };
+        expect(
+          manifestMod.fonts.map((f) => [f.family, f.weight, f.role, f.preload, f.tags]),
+        ).toEqual([
+          ['Poppins', '400', 'single', true, ['latin']],
+          ['Poppins', '600', 'single', false, ['latin-bold']],
+          ['Pretendard', '400', 'critical', true, ['ko']],
+          ['Pretendard', '700', 'single', false, []],
+          ['Mono', '400', 'critical', true, []],
+        ]);
+        expect(manifestMod.variables).toEqual({
+          Pretendard: '--glyfo-pretendard',
+          Mono: '--glyfo-mono',
+        });
+
+        for (const font of manifestMod.fonts) {
+          const fontRes = await fetch(new URL(font.href, localUrl));
+          expect(fontRes.status).toBe(200);
+          expect(fontRes.headers.get('content-type')).toBe('font/woff2');
+        }
+      },
+    );
+
+    // Structural validation rejects malformed grouped entries and option types in both build and dev
+    for (const [badOpts, pattern] of [
+      [
+        { fonts: [{ family: 'EmptyGroup', faces: [] }] },
+        /Invalid font family "EmptyGroup" at index 0: `faces` must be a non-empty array/,
+      ],
+      [
+        {
+          fonts: [
+            {
+              family: 'Both',
+              src: 'fonts/poppins-400.woff2',
+              faces: [{ src: 'fonts/poppins-600.woff2' }],
+            },
+          ],
+        },
+        /specify either `src` \(flat face\) or `faces` \(family group\), not both/,
+      ],
+      [
+        {
+          fonts: [
+            {
+              family: 'NestedFamily',
+              faces: [{ family: 'Other', src: 'fonts/poppins-400.woff2' }],
+            },
+          ],
+        },
+        /nested faces must not specify `family`/,
+      ],
+      [
+        {
+          fonts: [{ family: 'BadPreload', src: 'fonts/poppins-400.woff2', preload: 'false' }],
+        },
+        /Invalid `preload` option for font "BadPreload"/,
+      ],
+      [
+        {
+          fonts: [{ family: 'BadTags', src: 'fonts/poppins-400.woff2', tags: 'latin' }],
+        },
+        /Invalid `tags` option for font "BadTags"/,
+      ],
+      [
+        {
+          fonts: [{ family: 'BadFeature', src: 'fonts/poppins-400.woff2', extraFeatures: ['BAD'] }],
+        },
+        /Invalid `extraFeatures` option for font "BadFeature"/,
+      ],
+      [
+        {
+          extraFeatures: ['BAD'],
+          fonts: [{ family: 'GoodFace', src: 'fonts/poppins-400.woff2' }],
+        },
+        /Invalid `extraFeatures` option in plugin options/,
+      ],
+    ] as const) {
+      await expect(
+        buildSpa(vite, rootDir, path.join(rootDir, 'dist-bad-group'), {
+          plugins: [glyfo({ ...(badOpts as unknown as glyfo.Options), cache: false })],
+        }),
+      ).rejects.toThrow(pattern);
+
+      await expect(
+        vite.createServer({
+          configFile: false,
+          root: rootDir,
+          logLevel: 'silent',
+          server: { port: 0 },
+          plugins: [glyfo({ ...(badOpts as unknown as glyfo.Options), cache: false })],
+        }),
+      ).rejects.toThrow(pattern);
+    }
+
+    // Invalid group defaults must still be rejected in both prod and dev even when every child
+    // face overrides them with valid values.
+    for (const [overriddenBadGroup, pattern] of [
+      [
+        {
+          family: 'BadGroupDisplay',
+          display: 'bogus',
+          faces: [{ src: 'fonts/poppins-400.woff2', display: 'swap' }],
+        },
+        /Invalid font-display descriptor for "BadGroupDisplay"/,
+      ],
+      [
+        {
+          family: 'BadGroupSplit',
+          split: 'BAD',
+          faces: [{ src: 'fonts/poppins-400.woff2', split: false }],
+        },
+        /Invalid font family "BadGroupSplit"/,
+      ],
+      [
+        {
+          family: 'BadGroupRange',
+          unicodeRange: '',
+          faces: [{ src: 'fonts/poppins-400.woff2', unicodeRange: UnicodeRange.ascii }],
+        },
+        /Invalid font family "BadGroupRange"/,
+      ],
+    ] as const) {
+      await expect(
+        buildSpa(vite, rootDir, path.join(rootDir, 'dist-bad-group-default'), {
+          plugins: [
+            glyfo({
+              fonts: [overriddenBadGroup as unknown as glyfo.FontEntry],
+              cache: false,
+            }),
+          ],
+        }),
+      ).rejects.toThrow(pattern);
+
+      await withDevServer(
+        vite,
+        rootDir,
+        {
+          plugins: [
+            glyfo({
+              fonts: [overriddenBadGroup as unknown as glyfo.FontEntry],
+              cache: false,
+            }),
+          ],
+        },
+        async (localUrl) => {
+          const res = await fetch(`${localUrl}@glyfo/fonts.css`);
+          expect(res.status).toBe(500);
+        },
+      );
+    }
+
+    // Production virtual:glyfo/manifest preserves tags, preloadLinks filtering, and variables
+    const ssrRoot = await makeTempDir();
+    await createSpaFixture(ssrRoot);
+    await Promise.all([
+      writeFile(path.join(ssrRoot, 'fonts', 'poppins-400.woff2'), SYNTHETIC_WOFF2),
+      writeFile(path.join(ssrRoot, 'fonts', 'poppins-600.woff2'), SYNTHETIC_WOFF2),
+      writeFile(path.join(ssrRoot, 'fonts', 'pretendard-400.woff2'), SYNTHETIC_WOFF2),
+      writeFile(
+        path.join(ssrRoot, 'src', 'entry-client.ts'),
+        `import 'virtual:glyfo/fonts.css';\nimport { fonts, preloadLinks, variables } from 'virtual:glyfo/manifest';\nconsole.log('A가', fonts.length, preloadLinks().length, variables);\n`,
+      ),
+      writeFile(
+        path.join(ssrRoot, 'src', 'entry-server.ts'),
+        `import { fonts, preloadLinks, variables } from 'virtual:glyfo/manifest';\nexport function snapshot() {\n  return { fonts, latinPreloads: preloadLinks({ tag: 'latin' }), koPreloads: preloadLinks({ tag: 'ko' }), variables };\n}\n`,
+      ),
+    ]);
+    const ssrClientDist = path.join(ssrRoot, 'dist-client');
+    const ssrServerDist = path.join(ssrRoot, 'dist-ssr');
+    const ssrBuilder = await vite.createBuilder({
+      configFile: false,
+      root: ssrRoot,
+      logLevel: 'silent',
+      environments: {
+        client: {
+          consumer: 'client',
+          build: {
+            outDir: ssrClientDist,
+            emptyOutDir: true,
+            rollupOptions: { input: path.join(ssrRoot, 'src', 'entry-client.ts') },
+          },
+        },
+        ssr: {
+          consumer: 'server',
+          build: {
+            outDir: ssrServerDist,
+            emptyOutDir: true,
+            ssr: true,
+            rollupOptions: { input: path.join(ssrRoot, 'src', 'entry-server.ts') },
+          },
+        },
+      },
+      plugins: [
+        glyfo({
+          cache: false,
+          fonts: [
+            {
+              family: 'Poppins',
+              preload: true,
+              tags: ['latin'],
+              faces: [
+                { src: 'fonts/poppins-400.woff2', weight: 400 },
+                {
+                  src: 'fonts/poppins-600.woff2',
+                  weight: 600,
+                  preload: false,
+                  tags: ['latin-bold'],
+                },
+              ],
+            },
+            {
+              family: 'Pretendard',
+              split: 'ko',
+              fallback: 'ko',
+              faces: [
+                { src: 'fonts/pretendard-400.woff2', weight: 400, preload: true, tags: ['ko'] },
+              ],
+            },
+          ],
+        }),
+      ],
+    });
+    await ssrBuilder.buildApp();
+    const ssrEntryFile = (await listFilesRecursive(ssrServerDist)).find(
+      (f) => f.endsWith('.js') || f.endsWith('.mjs'),
+    ) as string;
+    const ssrMod = (await import(
+      /* @vite-ignore */ `${pathToFileURL(path.join(ssrServerDist, ssrEntryFile)).href}?t=grouped-prod-manifest`
+    )) as {
+      snapshot(): {
+        readonly fonts: readonly {
+          readonly family: string;
+          readonly weight: string;
+          readonly preload: boolean;
+          readonly tags: readonly string[];
+        }[];
+        readonly latinPreloads: readonly { readonly href: string }[];
+        readonly koPreloads: readonly { readonly href: string }[];
+        readonly variables: Readonly<Record<string, string>>;
+      };
+    };
+    const prodManifest = ssrMod.snapshot();
+    expect(prodManifest.fonts.map((f) => [f.family, f.weight, f.preload, f.tags])).toEqual([
+      ['Poppins', '400', true, ['latin']],
+      ['Poppins', '600', false, ['latin-bold']],
+      ['Pretendard', '400', true, ['ko']],
+    ]);
+    expect(prodManifest.latinPreloads).toHaveLength(1);
+    expect(prodManifest.latinPreloads[0]?.href).toContain('poppins-400-');
+    expect(prodManifest.koPreloads).toHaveLength(1);
+    expect(prodManifest.koPreloads[0]?.href).toContain('pretendard-400-');
+    expect(prodManifest.variables).toEqual({ Pretendard: '--glyfo-pretendard' });
+
+    // Feature-policy precedence: preserveAllFeatures (face > group > plugin) and extraFeatures
+    // (face replaces group, then merges additively with plugin extraFeatures) produce identical
+    // subset cache keys to the equivalent flat configuration.
+    const featureCacheDir = path.join(rootDir, 'feature-cache');
+    await buildSpa(vite, rootDir, path.join(rootDir, 'dist-feature-flat'), {
+      plugins: [
+        glyfo({
+          cache: { dir: featureCacheDir },
+          preserveAllFeatures: true,
+          extraFeatures: ['kern'],
+          fonts: [
+            {
+              family: 'FeatA',
+              src: 'fonts/poppins-400.woff2',
+              preserveAllFeatures: true,
+              extraFeatures: ['ss02'],
+            },
+            {
+              family: 'FeatB',
+              src: 'fonts/poppins-600.woff2',
+              preserveAllFeatures: false,
+              extraFeatures: ['tnum'],
+            },
+            {
+              family: 'FeatC',
+              src: 'fonts/mono-400.woff2',
+              preserveAllFeatures: false,
+              extraFeatures: [],
+            },
+          ],
+        }),
+      ],
+    });
+    const cacheFilesBefore = (await listFilesRecursive(featureCacheDir)).sort();
+    expect(cacheFilesBefore.length).toBeGreaterThan(0);
+
+    await buildSpa(vite, rootDir, path.join(rootDir, 'dist-feature-grouped'), {
+      plugins: [
+        glyfo({
+          cache: { dir: featureCacheDir },
+          preserveAllFeatures: true,
+          extraFeatures: ['kern'],
+          fonts: [
+            {
+              family: 'FeatGrouped',
+              preserveAllFeatures: false,
+              extraFeatures: ['ss02'],
+              faces: [
+                { src: 'fonts/poppins-400.woff2', preserveAllFeatures: true },
+                { src: 'fonts/poppins-600.woff2', extraFeatures: ['tnum'] },
+                { src: 'fonts/mono-400.woff2', extraFeatures: [] },
+              ],
+            },
+          ],
+        }),
+      ],
+    });
+    // Zero new cache files means every grouped face resolved to the exact same
+    // (preserveAllFeatures, extraFeatures) tuple as its flat counterpart.
+    expect((await listFilesRecursive(featureCacheDir)).sort()).toEqual(cacheFilesBefore);
+
+    // Reusing a single plugin instance reflects updated options.fonts across builds and dev runs.
+    const mutableFonts: glyfo.FontEntry[] = [
+      { family: 'FirstFamily', faces: [{ src: 'fonts/poppins-400.woff2', weight: 400 }] },
+    ];
+    const reusablePlugin = glyfo({ fonts: mutableFonts, cache: false });
+
+    const firstDist = path.join(rootDir, 'dist-reuse-1');
+    await buildSpa(vite, rootDir, firstDist, { plugins: [reusablePlugin] });
+    const firstCss = await readFile(
+      path.join(firstDist, (await readFontAssets(firstDist)).fontsCss!),
+      'utf8',
+    );
+    expect(firstCss).toContain('font-family:"FirstFamily"');
+
+    mutableFonts.splice(0, mutableFonts.length, {
+      family: 'SecondFamily',
+      faces: [{ src: 'fonts/poppins-600.woff2', weight: 600 }],
+    });
+
+    const secondDist = path.join(rootDir, 'dist-reuse-2');
+    await buildSpa(vite, rootDir, secondDist, { plugins: [reusablePlugin] });
+    const secondCss = await readFile(
+      path.join(secondDist, (await readFontAssets(secondDist)).fontsCss!),
+      'utf8',
+    );
+    expect(secondCss).toContain('font-family:"SecondFamily"');
+    expect(secondCss).not.toContain('font-family:"FirstFamily"');
+
+    await withDevServer(vite, rootDir, { plugins: [reusablePlugin] }, async (localUrl) => {
+      const devCss = await (await fetch(`${localUrl}@glyfo/fonts.css`)).text();
+      expect(devCss).toContain('font-family: "SecondFamily";');
+      expect(devCss).not.toContain('font-family: "FirstFamily";');
+    });
   });
 
   it.skipIf(!existsSync(pretendardPath))(
