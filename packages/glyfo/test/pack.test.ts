@@ -119,11 +119,15 @@ describe('packed tarball smoke test', () => {
       const filePath = path.join(installedGlyfoDir, 'dist', 'wasm', file);
       expect((await stat(filePath)).size).toBeGreaterThan(0);
     }
+    expect((await stat(path.join(installedGlyfoDir, 'dist', 'client.d.ts'))).size).toBeGreaterThan(
+      0,
+    );
 
     const packedPkgJson = JSON.parse(
       await readFile(path.join(installedGlyfoDir, 'package.json'), 'utf8'),
-    ) as { dependencies?: Record<string, string> };
+    ) as { dependencies?: Record<string, string>; exports?: Record<string, unknown> };
     expect(packedPkgJson.dependencies).toBeUndefined();
+    expect(packedPkgJson.exports?.['./client']).toEqual({ types: './dist/client.d.ts' });
 
     await writeFile(
       path.join(consumerDir, 'package.json'),
@@ -138,5 +142,67 @@ describe('packed tarball smoke test', () => {
       [smokePath, Buffer.from(SYNTHETIC_WOFF2).toString('base64')],
       { cwd: consumerDir },
     );
+
+    // Verify `/// <reference types="glyfo/client" />` resolves cleanly under both Bundler and NodeNext.
+    const clientTypesCheckPath = path.join(consumerDir, 'client-types.ts');
+    await writeFile(
+      clientTypesCheckPath,
+      `/// <reference types="glyfo/client" />
+import 'virtual:glyfo/fonts.css';
+import fontsCssUrl from 'virtual:glyfo/fonts.css?url';
+import {
+  cssHref,
+  fonts,
+  preloadLinks,
+  variables,
+  type FontAsset,
+  type FontPreloadLink,
+  type PreloadFilter,
+} from 'virtual:glyfo/manifest';
+
+const href: string = fontsCssUrl;
+const maybeCssHref: string | null = cssHref;
+const allFonts: readonly FontAsset[] = fonts;
+const firstTags: readonly string[] | undefined = allFonts[0]?.tags;
+const firstRange: string | undefined = allFonts[0]?.unicodeRange;
+const cssVars: Readonly<Record<string, \`--\${string}\`>> = variables;
+const filter: PreloadFilter = {
+  family: ['Poppins', 'Pretendard'],
+  weight: [400, '600'],
+  style: 'normal',
+  role: 'critical',
+  tag: ['latin', 'cyrillic'],
+  preload: 'configured',
+};
+const links: FontPreloadLink[] = preloadLinks(filter);
+void [href, maybeCssHref, allFonts, firstTags, firstRange, cssVars, links];
+`,
+    );
+
+    const tscBin = path.join(repoRoot, 'node_modules', '.bin', 'tsc');
+    for (const [label, compilerOptions] of [
+      ['bundler', { module: 'ESNext', moduleResolution: 'Bundler' }],
+      ['nodenext', { module: 'NodeNext', moduleResolution: 'NodeNext' }],
+    ] as const) {
+      const tsconfigPath = path.join(consumerDir, `tsconfig.${label}.json`);
+      await writeFile(
+        tsconfigPath,
+        JSON.stringify(
+          {
+            compilerOptions: {
+              target: 'ES2023',
+              strict: true,
+              noEmit: true,
+              skipLibCheck: true,
+              ...compilerOptions,
+            },
+            files: ['client-types.ts'],
+          },
+          null,
+          2,
+        ),
+      );
+      await execFileAsync(tscBin, ['-p', tsconfigPath], { cwd: consumerDir });
+    }
   });
 });
