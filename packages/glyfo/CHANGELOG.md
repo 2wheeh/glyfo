@@ -1,5 +1,11 @@
 # glyfo
 
+## 0.2.1
+
+### Patch Changes
+
+- [#47](https://github.com/2wheeh/glyfo/pull/47) [`06872c5`](https://github.com/2wheeh/glyfo/commit/06872c5a439136adb746527586e0062f6cbfad3d) Thanks [@2wheeh](https://github.com/2wheeh)! - Interleaved matching `unicode-range` `@font-face` declarations across non-competing split font faces in `glyfo/vite` so repeated descriptors stay within gzip's 32 KiB sliding window, and updated the built-in `'ko'` split profile (`ko-hangul-tail` size `735` to `736`, version `'2'`) to avoid emitting a 1–2 glyph orphan chunk at the end of the Hangul block for fonts with full Hangul coverage.
+
 ## 0.2.0
 
 ### Minor Changes
