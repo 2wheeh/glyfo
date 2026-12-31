@@ -1,5 +1,40 @@
 # glyfo
 
+## 0.2.0
+
+### Minor Changes
+
+- [#46](https://github.com/2wheeh/glyfo/pull/46) [`e6980d7`](https://github.com/2wheeh/glyfo/commit/e6980d762ed0a9d16aeeb93ca5c2a6bc99e992b8) Thanks [@2wheeh](https://github.com/2wheeh)! - `glyfo/vite`: Added an opt-in `report` option (`true | 'summary' | 'verbose'`) to print a structured production build summary showing per-face input/output WOFF2 sizes, savings, missing codepoints, split chunk coverage, disk cache hits/misses, extracted Unicode script breakdown, and (in `'verbose'` mode) top non-ASCII chunk contributors without affecting emitted assets or hashes.
+  
+  ```diff
+   glyfo({
+  +  report: 'verbose',
+     fonts: [
+       {
+         family: 'Pretendard',
+         src: 'src/assets/PretendardVariable.ttf',
+         weight: '100 900',
+       },
+     ],
+   })
+  ```
+
+- [#38](https://github.com/2wheeh/glyfo/pull/38) [`c06d079`](https://github.com/2wheeh/glyfo/commit/c06d079eefda28d7e173b801c53fdd3c60e3e9dc) Thanks [@2wheeh](https://github.com/2wheeh)! - `glyfo/vite`: Added virtual module support for Vite SSR meta-frameworks (`virtual:glyfo/fonts.css`, `virtual:glyfo/fonts.css?url`, and `virtual:glyfo/manifest`), `FontFace.tags` / `PreloadFilter.tag` for script-slice filtering, an optional `injectHtml` plugin option, production CSS minification (`build.cssMinify !== false`), and ambient `glyfo/client` TypeScript declarations. Entry chunks importing `virtual:glyfo/fonts.css` automatically register the hashed font stylesheet in `chunk.viteMetadata.importedCss` in production and serve live dev CSS in SSR dev, while `virtual:glyfo/manifest` exposes `fonts` (with `tags` and `unicodeRange`), `cssHref`, `variables`, and `preloadLinks(filter?)` for conditional per-route/per-locale font preloading across client and SSR builds.
+  
+  ```tsx
+  /// <reference types="glyfo/client" />
+  import 'virtual:glyfo/fonts.css';
+  import { preloadLinks } from 'virtual:glyfo/manifest';
+  
+  export const Route = createRootRoute({
+    head: ({ matches }) => ({
+      links: preloadLinks({
+        family: matches.at(-1)?.pathname.startsWith('/en') ? ['Poppins'] : ['Poppins', 'Pretendard'],
+      }),
+    }),
+  });
+  ```
+
 ## 0.1.0
 
 ### Minor Changes
