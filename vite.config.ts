@@ -57,7 +57,7 @@ export default defineConfig({
         test: {
           name: 'wasm',
           include: ['packages/*/test/**/*.test.ts'],
-          exclude: ['packages/*/test/pack.test.ts', 'packages/*/test/e2e.test.ts'],
+          exclude: ['packages/*/test/pack.test.ts', 'packages/*/test/e2e/**'],
         },
       },
       {
@@ -69,7 +69,8 @@ export default defineConfig({
       {
         test: {
           name: 'e2e',
-          include: ['packages/*/test/e2e.test.ts'],
+          include: ['packages/*/test/e2e/**/*.test.ts'],
+          globalSetup: ['./packages/glyfo/test/e2e/globalSetup.ts'],
           testTimeout: 30_000,
           hookTimeout: 30_000,
         },
