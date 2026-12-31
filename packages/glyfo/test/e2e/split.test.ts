@@ -247,7 +247,7 @@ describe('glyfo/vite E2E — unicode-range chunk splitting', () => {
       writeFile(path.join(rootDir, 'src', 'main.ts'), `export const v = 1;\n`),
       writeFile(
         path.join(rootDir, 'index.html'),
-        `<!doctype html><html><head><meta charset="UTF-8"></head><body><p>A</p><script type="module" src="/src/main.ts"></script></body></html>`,
+        `<!doctype html><html><head><meta charset="UTF-8"></head><body><p>AB</p><script type="module" src="/src/main.ts"></script></body></html>`,
       ),
     ]);
 
@@ -424,5 +424,87 @@ describe('glyfo/vite E2E — unicode-range chunk splitting', () => {
     } finally {
       openSpy.mockRestore();
     }
+  });
+
+  it('interleaves multi-weight split @font-face rules by unicode-range in external and inline CSS', async () => {
+    const vite = await loadVite('vite8', '8');
+    const rootDir = await makeTempDir();
+    const customProfile: Chunking.Profile = {
+      id: 'multi-weight-3chunk',
+      version: '1',
+      tiers: [
+        { id: 'latin', kind: 'group', ranges: 'U+0041-0042' },
+        { id: 'cjk', kind: 'group', ranges: 'U+AC00' },
+        { id: 'emoji', kind: 'group', ranges: 'U+1F600' },
+      ],
+      fallbackSize: 8,
+    };
+
+    await Promise.all([
+      mkdir(path.join(rootDir, 'src'), { recursive: true }),
+      mkdir(path.join(rootDir, 'fonts'), { recursive: true }),
+    ]);
+    await Promise.all([
+      writeFile(path.join(rootDir, 'fonts', 'GlyfoTest.woff2'), SYNTHETIC_WOFF2),
+      writeFile(path.join(rootDir, 'src', 'main.ts'), `export const v = 1;\n`),
+      writeFile(
+        path.join(rootDir, 'index.html'),
+        `<!doctype html><html><head><meta charset="UTF-8"></head><body><p>AB</p><script type="module" src="/src/main.ts"></script></body></html>`,
+      ),
+    ]);
+
+    const pluginOpts: glyfo.Options = {
+      split: { profile: customProfile },
+      preload: true,
+      cache: false,
+      fonts: [
+        { family: 'MultiWeight', src: 'fonts/GlyfoTest.woff2', weight: 400 },
+        { family: 'MultiWeight', src: 'fonts/GlyfoTest.woff2', weight: 500, preload: false },
+        { family: 'MultiWeight', src: 'fonts/GlyfoTest.woff2', weight: 600 },
+      ],
+    };
+
+    const parseRulePairs = (css: string): [string, string][] =>
+      (css.match(/@font-face\{[^}]*\}/g) ?? []).map((rule) => [
+        /font-weight:([^;}]+)/.exec(rule)?.[1] ?? '',
+        /unicode-range:([^;}]+)/.exec(rule)?.[1] ?? '',
+      ]);
+
+    const expectedPairs: [string, string][] = [
+      ['400', 'U+AC00'],
+      ['500', 'U+AC00'],
+      ['600', 'U+AC00'],
+      ['400', 'U+1F600'],
+      ['500', 'U+1F600'],
+      ['600', 'U+1F600'],
+      ['400', 'U+41-42'],
+      ['500', 'U+41-42'],
+      ['600', 'U+41-42'],
+    ];
+
+    const distExt = path.join(rootDir, 'dist-ext');
+    await buildSpa(vite, rootDir, distExt, { plugins: [glyfo(pluginOpts)] });
+    const extAssets = await readFontAssets(distExt);
+    const extCss = await readFile(path.join(distExt, extAssets.fontsCss as string), 'utf8');
+    expect(parseRulePairs(extCss)).toEqual(expectedPairs);
+
+    const extRules = extCss.match(/@font-face\{[^}]*\}/g) ?? [];
+    const extCritUrl = /url\("([^"]+)"\)/.exec(extRules.at(-1) ?? '')?.[1];
+    expect(extCritUrl).toBeDefined();
+
+    const extHtml = await readFile(path.join(distExt, 'index.html'), 'utf8');
+    const extPreloads = Array.from(
+      extHtml.matchAll(/<link rel="preload"[^>]*href="([^"]+)"/g),
+      (m) => m[1],
+    );
+    expect(extPreloads).toEqual([extCritUrl]);
+
+    const distInline = path.join(rootDir, 'dist-inline');
+    await buildSpa(vite, rootDir, distInline, {
+      plugins: [glyfo({ ...pluginOpts, inlineCss: true })],
+    });
+    const inlineHtml = await readFile(path.join(distInline, 'index.html'), 'utf8');
+    const inlineCss = /<style data-glyfo>([\s\S]*?)<\/style>/.exec(inlineHtml)?.[1] ?? '';
+    expect(parseRulePairs(inlineCss)).toEqual(expectedPairs);
   });
 });
