@@ -62,6 +62,19 @@ try {
 }
 
 assert.equal(glyfo({ fonts: [] }).name, 'glyfo');
+assert.equal(
+  glyfo({
+    fonts: [
+      {
+        family: 'Pretendard',
+        display: 'swap',
+        split: 'ko',
+        faces: [{ src: 'fonts/pretendard-400.woff2', weight: 400, preload: true }],
+      },
+    ],
+  }).name,
+  'glyfo',
+);
 `;
 
 const { makeTempDir, cleanup } = createTempDirTracker('glyfo-pack-test-');
@@ -150,6 +163,16 @@ describe('packed tarball smoke test', () => {
       `/// <reference types="glyfo/client" />
 import 'virtual:glyfo/fonts.css';
 import fontsCssUrl from 'virtual:glyfo/fonts.css?url';
+import { glyfo } from 'glyfo/vite';
+
+declare module 'glyfo/vite' {
+  namespace glyfo {
+    interface FontFace {
+      readonly customAugmentation?: string;
+    }
+  }
+}
+
 import {
   cssHref,
   fonts,
@@ -159,6 +182,19 @@ import {
   type FontPreloadLink,
   type PreloadFilter,
 } from 'virtual:glyfo/manifest';
+
+const groupedEntry: glyfo.FontFamily = {
+  family: 'Poppins',
+  display: 'swap',
+  faces: [{ src: 'fonts/poppins-400.woff2', weight: 400, preload: true }],
+};
+const flatEntry: glyfo.FontFace = {
+  family: 'Mono',
+  src: 'fonts/mono-400.woff2',
+  customAugmentation: 'ok',
+};
+const mixedFonts: readonly glyfo.FontEntry[] = [groupedEntry, flatEntry];
+const plugin = glyfo({ fonts: mixedFonts });
 
 const href: string = fontsCssUrl;
 const maybeCssHref: string | null = cssHref;
@@ -175,7 +211,7 @@ const filter: PreloadFilter = {
   preload: 'configured',
 };
 const links: FontPreloadLink[] = preloadLinks(filter);
-void [href, maybeCssHref, allFonts, firstTags, firstRange, cssVars, links];
+void [plugin, href, maybeCssHref, allFonts, firstTags, firstRange, cssVars, links];
 `,
     );
 

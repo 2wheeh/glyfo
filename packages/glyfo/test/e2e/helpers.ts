@@ -59,7 +59,7 @@ export interface ViteApi {
 }
 
 export interface BuildSpaOptions {
-  readonly fonts?: readonly glyfo.FontFace[];
+  readonly fonts?: readonly glyfo.FontEntry[];
   readonly extraChars?: string;
   readonly preload?: boolean;
   readonly inlineCss?: boolean;
@@ -409,7 +409,7 @@ export async function withDevServer(
   vite: ViteApi,
   rootDir: string,
   config: Record<string, unknown>,
-  fn: (localUrl: string) => Promise<void>,
+  fn: (localUrl: string, server: ViteServerLike) => Promise<void>,
 ): Promise<void> {
   const server = await vite.createServer({
     configFile: false,
@@ -422,7 +422,7 @@ export async function withDevServer(
   try {
     const localUrl = server.resolvedUrls?.local[0];
     expect(localUrl).toBeDefined();
-    await fn(localUrl as string);
+    await fn(localUrl as string, server);
   } finally {
     await server.close();
   }

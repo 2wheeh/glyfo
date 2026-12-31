@@ -23,19 +23,29 @@ pnpm add -D glyfo
 
 ```ts
 import { defineConfig } from 'vite';
+import { UnicodeRange } from 'glyfo';
 import { glyfo } from 'glyfo/vite';
 
 export default defineConfig({
   plugins: [
     glyfo({
-      split: 'ko', // or { profile: 'ko', critical: false } for large multi-route SPAs
-      fallback: true, // auto-detect from emitted glyphs, or pin 'ko' | 'ja' | 'latin' | ['ko', 'ja']
       fonts: [
+        {
+          family: 'Poppins',
+          display: 'swap',
+          unicodeRange: [UnicodeRange.latin, 'U+2000-206F'],
+          faces: [
+            { src: 'src/assets/fonts/poppins-400.woff2', weight: 400, preload: true },
+            { src: 'src/assets/fonts/poppins-600.woff2', weight: 600, preload: true },
+          ],
+        },
         {
           family: 'Pretendard',
           src: 'src/assets/PretendardVariable.ttf',
           weight: '100 900',
           display: 'swap',
+          split: 'ko', // or { profile: 'ko', critical: false } for large multi-route SPAs
+          fallback: 'ko', // or true to auto-detect 'ko' / 'ja' / 'latin' from emitted glyphs
           preload: true,
         },
       ],
@@ -47,21 +57,21 @@ export default defineConfig({
 
 ### Options
 
-| Option                | Type                                                                               | Default     | Description                                                                                                                                                          |
-| --------------------- | ---------------------------------------------------------------------------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `fonts`               | `FontFace[]`                                                                       | required    | Font faces (`family`, `src`, optional `weight`, `style`, `display`, `unicodeRange`, `preserveAllFeatures`, `extraFeatures`, `preload`, `tags`, `split`, `fallback`). |
-| `split`               | `false \| 'ko' \| 'unicode' \| { profile, critical? }`                             | `undefined` | Opt-in `unicode-range` chunk splitting (`critical` defaults to `true`; set `critical: false` for fixed chunks only). Overridable per face.                           |
-| `fallback`            | `boolean \| 'ko' \| 'ja' \| 'latin' \| Preset[] \| { preset?, fonts?, variable? }` | `false`     | Opt-in CLS fallback `@font-face` metric overrides and `:root` custom property stack (e.g. `var(--glyfo-pretendard)`). Overridable per face.                          |
-| `extraChars`          | `string`                                                                           | `undefined` | Extra characters added to bundle extraction.                                                                                                                         |
-| `unicodeRanges`       | `string \| string[]`                                                               | `undefined` | CSS `U+...` ranges added to bundle extraction (`UnicodeRange` presets). For `split`, use `font.unicodeRange` to cap coverage instead.                                |
-| `preserveAllFeatures` | `boolean`                                                                          | `false`     | Retain all OpenType layout features instead of the default web subset.                                                                                               |
-| `extraFeatures`       | `string[]`                                                                         | `[]`        | Additional 4-byte OpenType feature tags to keep (e.g. `['ss02']`).                                                                                                   |
-| `preload`             | `boolean`                                                                          | `false`     | Preload single and `critical` `.woff2` files in production HTML (lazy split chunks excluded; overridable per face).                                                  |
-| `inlineCss`           | `boolean`                                                                          | `false`     | Inline `@font-face` rules in `<style data-glyfo>` per production HTML asset instead of `assets/fonts-<hash>.css`.                                                    |
-| `injectHtml`          | `boolean`                                                                          | `undefined` | Control automatic HTML `<link>` / `<style>` injection and dev `transformIndexHtml` (`undefined`: auto-detects virtual CSS usage; `false`: disable; `true`: force).   |
-| `cache`               | `boolean \| { dir?: string; version?: string }`                                    | `true`      | Content-addressed disk cache under `node_modules/.cache/glyfo`.                                                                                                      |
-| `manifest`            | `boolean`                                                                          | `true`      | Patch `.vite/manifest.json` entry `css`/`assets` when `build.manifest` is enabled.                                                                                   |
-| `report`              | `boolean \| 'summary' \| 'verbose'`                                                | `false`     | Opt-in production build summary showing per-face sizes, cache status, extracted script breakdown, and (`'verbose'`) top non-ASCII chunk contributors.                |
+| Option                | Type                                                                               | Default     | Description                                                                                                                                                                                                                                                                                           |
+| --------------------- | ---------------------------------------------------------------------------------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fonts`               | `FontEntry[]`                                                                      | required    | Flat `FontFace` entries (`family`, `src`, optional face options) or family-grouped `FontFamily` entries (`family`, shared defaults, non-empty `faces`). Precedence: `face` > `family group` > `plugin options` (`extraFeatures` on the resolved face still merges with plugin-level `extraFeatures`). |
+| `split`               | `false \| 'ko' \| 'unicode' \| { profile, critical? }`                             | `undefined` | Opt-in `unicode-range` chunk splitting (`critical` defaults to `true`; set `critical: false` for fixed chunks only). Overridable per face.                                                                                                                                                            |
+| `fallback`            | `boolean \| 'ko' \| 'ja' \| 'latin' \| Preset[] \| { preset?, fonts?, variable? }` | `false`     | Opt-in CLS fallback `@font-face` metric overrides and `:root` custom property stack (e.g. `var(--glyfo-pretendard)`). Overridable per face.                                                                                                                                                           |
+| `extraChars`          | `string`                                                                           | `undefined` | Extra characters added to bundle extraction.                                                                                                                                                                                                                                                          |
+| `unicodeRanges`       | `string \| string[]`                                                               | `undefined` | CSS `U+...` ranges added to bundle extraction (`UnicodeRange` presets). For `split`, use `font.unicodeRange` to cap coverage instead.                                                                                                                                                                 |
+| `preserveAllFeatures` | `boolean`                                                                          | `false`     | Retain all OpenType layout features instead of the default web subset.                                                                                                                                                                                                                                |
+| `extraFeatures`       | `string[]`                                                                         | `[]`        | Additional 4-byte OpenType feature tags to keep (e.g. `['ss02']`).                                                                                                                                                                                                                                    |
+| `preload`             | `boolean`                                                                          | `false`     | Preload single and `critical` `.woff2` files in production HTML (lazy split chunks excluded; overridable per face).                                                                                                                                                                                   |
+| `inlineCss`           | `boolean`                                                                          | `false`     | Inline `@font-face` rules in `<style data-glyfo>` per production HTML asset instead of `assets/fonts-<hash>.css`.                                                                                                                                                                                     |
+| `injectHtml`          | `boolean`                                                                          | `undefined` | Control automatic HTML `<link>` / `<style>` injection and dev `transformIndexHtml` (`undefined`: auto-detects virtual CSS usage; `false`: disable; `true`: force).                                                                                                                                    |
+| `cache`               | `boolean \| { dir?: string; version?: string }`                                    | `true`      | Content-addressed disk cache under `node_modules/.cache/glyfo`.                                                                                                                                                                                                                                       |
+| `manifest`            | `boolean`                                                                          | `true`      | Patch `.vite/manifest.json` entry `css`/`assets` when `build.manifest` is enabled.                                                                                                                                                                                                                    |
+| `report`              | `boolean \| 'summary' \| 'verbose'`                                                | `false`     | Opt-in production build summary showing per-face sizes, cache status, extracted script breakdown, and (`'verbose'`) top non-ASCII chunk contributors.                                                                                                                                                 |
 
 - Production builds emit hashed `.woff2` files and `assets/fonts-<hash>.css` (or inline `<style data-glyfo>` when `inlineCss: true`), respecting `base`, `experimental.renderBuiltUrl`, and `html.cspNonce`. Dev mode serves original fonts with `Cache-Control: no-store`.
 - When `fallback` is enabled, reference the generated `:root` stack variable in your stylesheet so browsers use the metric-adjusted fallback before the web font finishes loading:
