@@ -789,7 +789,15 @@ function renderExternalFontCss(
 } {
   const cssHost = { hostId: cssHostPlaceholder, hostType: 'css' as const };
   const cssUrlsByFileName = new Map<string, Set<string>>();
-  const fontFaceBlocks: string[] = [];
+  const resolvedFaces: {
+    readonly faceIndex: number;
+    readonly family: string;
+    readonly weight?: string | number;
+    readonly style?: string;
+    readonly role: EmittedFontRole;
+    readonly unicodeRange?: string;
+    readonly block: string;
+  }[] = [];
 
   // Resolve per surviving face in external mode to preserve pre-existing callback invocation
   // behavior and output hashes even for stateful experimental.renderBuiltUrl callbacks.
@@ -801,8 +809,18 @@ function renderExternalFontCss(
       cssUrlsByFileName.set(face.woff2FileName, urls);
     }
     urls.add(cssUrl);
-    fontFaceBlocks.push(renderSpecFontFace(face.spec, cssUrl, 'woff2', face.cssUnicodeRange));
+    resolvedFaces.push({
+      faceIndex: face.faceIndex,
+      family: face.spec.family,
+      ...(face.spec.weight !== undefined ? { weight: face.spec.weight } : {}),
+      ...(face.spec.style !== undefined ? { style: face.spec.style } : {}),
+      role: face.role,
+      ...(face.cssUnicodeRange !== undefined ? { unicodeRange: face.cssUnicodeRange } : {}),
+      block: renderSpecFontFace(face.spec, cssUrl, 'woff2', face.cssUnicodeRange),
+    });
   }
+
+  const fontFaceBlocks = Css.orderFontFaceEntries(resolvedFaces).map((entry) => entry.block);
 
   const shouldMinify = config.build.cssMinify !== false;
   const source = appendFallbackCssBlocks(fontFaceBlocks, fallbackCss, shouldMinify);
@@ -2406,6 +2424,17 @@ export function glyfo(options: glyfo.Options): Plugin {
           }
         }
       } else if (wantsInline && injectableHtmlEntries.length > 0) {
+        const orderedBuiltFaces = Css.orderFontFaceEntries(
+          builtFaces.map((face) => ({
+            faceIndex: face.faceIndex,
+            family: face.spec.family,
+            ...(face.spec.weight !== undefined ? { weight: face.spec.weight } : {}),
+            ...(face.spec.style !== undefined ? { style: face.spec.style } : {}),
+            role: face.role,
+            ...(face.cssUnicodeRange !== undefined ? { unicodeRange: face.cssUnicodeRange } : {}),
+            face,
+          })),
+        );
         for (const [htmlFileName, htmlAsset] of injectableHtmlEntries) {
           if (htmlAsset.type !== 'asset') {
             continue;
@@ -2430,7 +2459,7 @@ export function glyfo(options: glyfo.Options): Plugin {
             }
           }
 
-          const fontFaceBlocks = builtFaces.map((face) =>
+          const fontFaceBlocks = orderedBuiltFaces.map(({ face }) =>
             renderSpecFontFace(
               face.spec,
               urlByFileName.get(face.woff2FileName) as string,

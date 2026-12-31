@@ -8,7 +8,7 @@ const KO_KS_RANKED_CODEPOINTS: readonly number[] = Array.from(
 
 export const KO_PROFILE: Chunking.Profile = {
   id: 'ko',
-  version: '1',
+  version: '2',
   tiers: [
     {
       id: 'latin-basic',
@@ -42,7 +42,7 @@ export const KO_PROFILE: Chunking.Profile = {
       id: 'ko-hangul-tail',
       kind: 'ranges',
       ranges: 'U+AC00-D7A3',
-      size: 735,
+      size: 736,
     },
   ],
   fallbackSize: 1024,

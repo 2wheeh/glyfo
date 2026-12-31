@@ -35,13 +35,17 @@ describe('Chunking', () => {
     const plan = Chunking.plan({ mappedCodepoints: mapped, profile: 'ko' });
 
     expect(plan.profileId).toBe('ko');
+    expect(plan.profileVersion).toBe('2');
     expect(plan.criticalConsumedAll).toBe(false);
     expect(
       plan.chunks.filter((c) => c.id.startsWith('ko-ks-')).map((c) => c.binaryCodepoints.length),
     ).toEqual([300, 450, 450, 575, 575]);
 
     const tailChunks = plan.chunks.filter((c) => c.id.startsWith('ko-hangul-tail-'));
-    expect(tailChunks).toHaveLength(13);
+    expect(tailChunks).toHaveLength(12);
+    expect(tailChunks.map((c) => c.binaryCodepoints.length)).toEqual([
+      736, 736, 736, 736, 736, 736, 736, 736, 736, 736, 736, 726,
+    ]);
     expect(tailChunks.reduce((sum, c) => sum + c.binaryCodepoints.length, 0)).toBe(8822);
 
     const seen = new Set<number>();
