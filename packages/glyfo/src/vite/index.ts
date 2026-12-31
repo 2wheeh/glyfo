@@ -6,17 +6,20 @@ import path from 'node:path';
 import type { Plugin, ResolvedConfig, ViteDevServer } from 'vite';
 
 import * as Chunking from '../core/Chunking.ts';
-import * as Codepoints from '../core/Codepoints.ts';
 import * as Fallback from '../core/Fallback.ts';
 import * as Font from '../core/Font.ts';
 import * as UnicodeRange from '../core/UnicodeRange.ts';
+import * as CodepointExtraction from '../internal/CodepointExtraction.ts';
 import * as RangeIntervals from '../internal/RangeIntervals.ts';
+import * as ScriptBreakdown from '../internal/ScriptBreakdown.ts';
 import {
   attachApplicableVariationSelectors,
   SubsetExecutor,
   type SubsetJob,
 } from '../internal/SubsetExecutor.ts';
+import * as BuildReport from './BuildReport.ts';
 import * as Css from './Css.ts';
+import * as FormatReport from './FormatReport.ts';
 import * as Html from './Html.ts';
 import * as Manifest from './Manifest.ts';
 import * as Url from './Url.ts';
@@ -28,6 +31,7 @@ type ResolvedFaceRange =
   | { readonly kind: 'active'; readonly css: string };
 
 interface HookEnvironment {
+  readonly name?: string;
   readonly config: ResolvedConfig;
   manifest?: Manifest.ManifestMap;
 }
@@ -133,6 +137,7 @@ type EmitPlanEntry =
       readonly chunkId?: string;
       readonly cssUnicodeRange?: string;
       readonly chunkCssCodepoints?: readonly number[];
+      readonly chunkCssCodepointCount?: number;
       readonly jobIndex: number;
     };
 
@@ -167,6 +172,18 @@ interface OutputDirBuildState {
   readonly deferredExternalRootStacks: Map<`--${string}`, string[]>;
   deferredExternalCssHostPlaceholder: string;
   deferredExternalAssetsDir: string;
+}
+
+interface OutputDirReportState {
+  readonly expectedOutputs: number;
+  completedOutputs: number;
+  flushed: boolean;
+  environment: string;
+  readonly outputDirLabel?: string;
+  cacheEnabled: boolean;
+  readonly emittedWoff2Set: Set<string>;
+  readonly outputs: BuildReport.OutputReportData[];
+  statsDelta: BuildReport.ExecutorStatsDelta;
 }
 
 interface PendingManifestPatch {
@@ -287,6 +304,91 @@ function countExpectedOutputsForDir(config: ResolvedConfig, targetDir: string): 
     }
   }
   return Math.max(count, 1);
+}
+
+function countExpectedReportOutputsForDir(config: ResolvedConfig, targetDir: string): number {
+  const buildConfig = config.build as {
+    readonly lib?:
+      | false
+      | {
+          readonly formats?: readonly string[];
+        };
+    readonly rolldownOptions?: {
+      readonly output?:
+        | { readonly dir?: string | undefined; readonly file?: string | undefined }
+        | readonly { readonly dir?: string | undefined; readonly file?: string | undefined }[];
+    };
+    readonly rollupOptions?: {
+      readonly output?:
+        | { readonly dir?: string | undefined; readonly file?: string | undefined }
+        | readonly { readonly dir?: string | undefined; readonly file?: string | undefined }[];
+    };
+  };
+  const output = buildConfig.rolldownOptions?.output ?? buildConfig.rollupOptions?.output;
+  if (Array.isArray(output) && output.length > 0) {
+    return countExpectedOutputsForDir(config, targetDir);
+  }
+  if (buildConfig.lib) {
+    const singleOutput =
+      output !== undefined && !Array.isArray(output)
+        ? (output as { readonly dir?: string | undefined; readonly file?: string | undefined })
+        : {};
+    if (resolveOutputDir(config, singleOutput) === targetDir) {
+      const formats = buildConfig.lib.formats;
+      if (Array.isArray(formats) && formats.length > 0) {
+        return formats.length;
+      }
+      return 2;
+    }
+  }
+  return 1;
+}
+
+function countDistinctOutputDirs(config: ResolvedConfig): number {
+  const buildConfig = config.build as {
+    readonly rolldownOptions?: {
+      readonly output?:
+        | { readonly dir?: string | undefined; readonly file?: string | undefined }
+        | readonly { readonly dir?: string | undefined; readonly file?: string | undefined }[];
+    };
+    readonly rollupOptions?: {
+      readonly output?:
+        | { readonly dir?: string | undefined; readonly file?: string | undefined }
+        | readonly { readonly dir?: string | undefined; readonly file?: string | undefined }[];
+    };
+  };
+  const output = buildConfig.rolldownOptions?.output ?? buildConfig.rollupOptions?.output;
+  if (!Array.isArray(output) || output.length <= 1) {
+    return 1;
+  }
+  const dirs = new Set<string>();
+  for (const entry of output) {
+    dirs.add(resolveOutputDir(config, entry));
+  }
+  return Math.max(dirs.size, 1);
+}
+
+function normalizePathWithExistingRealpath(target: string): string {
+  const resolved = path.resolve(target);
+  const direct = tryRealpath(resolved);
+  if (direct !== null) {
+    return direct;
+  }
+  const parent = path.dirname(resolved);
+  if (parent === resolved) {
+    return resolved;
+  }
+  return path.join(normalizePathWithExistingRealpath(parent), path.basename(resolved));
+}
+
+function formatOutputDirLabel(config: ResolvedConfig, outputDir: string): string {
+  const normalizedRoot = normalizePathWithExistingRealpath(config.root);
+  const normalizedOutput = normalizePathWithExistingRealpath(outputDir);
+  const rel = path.relative(normalizedRoot, normalizedOutput).replaceAll('\\', '/');
+  if (rel.length === 0) {
+    return '.';
+  }
+  return rel;
 }
 
 function getCspNonce(config: ResolvedConfig): string | undefined {
@@ -991,6 +1093,7 @@ export function glyfo(options: glyfo.Options): Plugin {
   const devStateByConfig = new WeakMap<object, DevServerState>();
   const devStateByRoot = new Map<string, DevServerState>();
   const buildStateByScope = new WeakMap<object, Map<string, OutputDirBuildState>>();
+  const reportStateByScope = new WeakMap<object, Map<string, OutputDirReportState>>();
   const pendingByScope = new WeakMap<object, Map<string, PendingManifestPatch>>();
   const executorByScope = new WeakMap<object, SubsetExecutor>();
   const clientSnapshotStateByScope = new WeakMap<object, ClientSnapshotBuildState>();
@@ -1390,6 +1493,47 @@ export function glyfo(options: glyfo.Options): Plugin {
     cleanupIfNonWritingFinal();
   }
 
+  function flushBuildReportIfReady(
+    scope: object,
+    activeConfig: ResolvedConfig,
+    outputDir: string,
+  ): void {
+    const reportLevel = BuildReport.resolveReportOption(options.report);
+    if (reportLevel === null) {
+      return;
+    }
+    const reportByDir = reportStateByScope.get(scope);
+    const reportState = reportByDir?.get(outputDir);
+    if (
+      reportState === undefined ||
+      reportState.flushed ||
+      reportState.completedOutputs < reportState.expectedOutputs
+    ) {
+      return;
+    }
+    reportState.flushed = true;
+    reportByDir?.delete(outputDir);
+    if (reportState.outputs.length === 0) {
+      return;
+    }
+    const report = BuildReport.finalizeDirectoryReport({
+      environment: reportState.environment,
+      ...(reportState.outputDirLabel !== undefined
+        ? { outputDirLabel: reportState.outputDirLabel }
+        : {}),
+      level: reportLevel,
+      cacheEnabled: reportState.cacheEnabled,
+      outputs: reportState.outputs,
+      uniqueWoff2Count: reportState.emittedWoff2Set.size,
+      stats: reportState.statsDelta,
+    });
+    const formatted = FormatReport.formatBuildReport(report);
+    if (formatted.length > 0) {
+      const logger = activeConfig.logger ?? fallbackConfig?.logger;
+      logger?.info(formatted);
+    }
+  }
+
   async function processClientBundle(
     ctx: BundleHookContext,
     outputOptions: { readonly dir?: string | undefined; readonly file?: string | undefined },
@@ -1443,6 +1587,8 @@ export function glyfo(options: glyfo.Options): Plugin {
       }
       return;
     }
+
+    const reportLevel = BuildReport.resolveReportOption(options.report);
 
     try {
       const validatedFaces: {
@@ -1518,6 +1664,36 @@ export function glyfo(options: glyfo.Options): Plugin {
         stateByDir.set(outputDir, dirState);
       }
 
+      let reportState: OutputDirReportState | undefined;
+      if (reportLevel !== null) {
+        let reportByDir = reportStateByScope.get(scope);
+        if (reportByDir === undefined) {
+          reportByDir = new Map();
+          reportStateByScope.set(scope, reportByDir);
+        }
+        reportState = reportByDir.get(outputDir);
+        if (
+          reportState === undefined ||
+          reportState.completedOutputs >= reportState.expectedOutputs
+        ) {
+          const distinctDirs = countDistinctOutputDirs(activeConfig);
+          reportState = {
+            expectedOutputs: countExpectedReportOutputsForDir(activeConfig, outputDir),
+            completedOutputs: 0,
+            flushed: false,
+            environment: env?.name ?? 'client',
+            ...(distinctDirs > 1
+              ? { outputDirLabel: formatOutputDirLabel(activeConfig, outputDir) }
+              : {}),
+            cacheEnabled: true,
+            emittedWoff2Set: new Set(),
+            outputs: [],
+            statsDelta: BuildReport.emptyStatsDelta(),
+          };
+          reportByDir.set(outputDir, reportState);
+        }
+      }
+
       const allEntryChunks: Virtual.BundleChunkLike[] = [];
       for (const item of Object.values(bundle)) {
         if (item.type === 'chunk' && item.isEntry) {
@@ -1585,8 +1761,10 @@ export function glyfo(options: glyfo.Options): Plugin {
       );
 
       let extractedCodepoints: readonly number[] = [];
+      let scannedFileCount = 0;
+      let extractionAttribution: CodepointExtraction.ExtractionAttribution | undefined;
       if (needsBundleExtraction) {
-        const sources: Codepoints.Source[] = [];
+        const sources: CodepointExtraction.ExtractionSource[] = [];
         const snapshotFileToStrip = usage.hasSnapshotImport
           ? activeSnapState.snapshotFileName
           : null;
@@ -1608,29 +1786,92 @@ export function glyfo(options: glyfo.Options): Plugin {
           }
         }
 
-        const extraction = Codepoints.extract(sources, {
+        const extraction = CodepointExtraction.extract(sources, {
           ...(options.extraChars !== undefined ? { extraChars: options.extraChars } : {}),
           ...(options.unicodeRanges !== undefined ? { unicodeRanges: options.unicodeRanges } : {}),
+          ...(reportLevel === 'verbose' ? { trackAttribution: true } : {}),
         });
         for (const warning of extraction.warnings) {
           ctx.warn(`[glyfo] ${warning}`);
         }
         extractedCodepoints = extraction.codepoints;
+        scannedFileCount = extraction.scannedFiles.length;
+        extractionAttribution = extraction.attribution;
       }
 
       const assetsDir = activeConfig.build.assetsDir;
       const effectiveCache = resolveCacheOption(options.cache, activeConfig.root);
       const executor = getOrCreateScopeExecutor(scope, effectiveCache);
+      const executorStatsBefore = reportLevel !== null ? executor.stats : null;
+
+      interface SplitFaceReportAcc {
+        readonly faceIndex: number;
+        readonly spec: glyfo.FontFace;
+        readonly srcBasename: string;
+        readonly profileId: string;
+        readonly criticalMode: 'enabled' | 'disabled';
+        skipReason?: 'empty-range' | 'empty-coverage' | 'empty-subset';
+        inputBytes: number | null;
+        criticalBytes: number | null;
+        hasCriticalMatch: boolean;
+        readonly emittedBytesByFile: Map<string, number>;
+        chunkCount: number;
+        coveredCount: number;
+        cachedChunkCount: number;
+        totalChunkCount: number;
+      }
+
+      const singleReportByFaceIndex =
+        reportLevel !== null ? new Map<number, BuildReport.SingleFaceRow>() : null;
+      const splitReportByFaceIndex =
+        reportLevel !== null ? new Map<number, SplitFaceReportAcc>() : null;
 
       const planEntries: EmitPlanEntry[] = [];
       const jobs: SubsetJob[] = [];
 
       for (const face of validatedFaces) {
+        const srcBasename = path.posix.basename(face.absSrc.replaceAll('\\', '/'));
+
         if (face.rangeInfo.kind === 'empty') {
           planEntries.push({
             kind: 'warning',
             message: `[glyfo] ${face.spec.family}: Empty unicodeRange; skipping font face.`,
           });
+          if (singleReportByFaceIndex !== null && face.split === null) {
+            singleReportByFaceIndex.set(face.faceIndex, {
+              kind: 'single',
+              faceIndex: face.faceIndex,
+              family: face.spec.family,
+              weight: Virtual.canonicalWeight(face.spec.weight),
+              style: Virtual.canonicalStyle(face.spec.style),
+              srcBasename,
+              status: 'skipped',
+              skipReason: 'empty-range',
+              inputBytes: null,
+              outputBytes: null,
+              matchedCount: 0,
+              missingCount: 0,
+              excludedByFaceRangeCount: 0,
+              cache: null,
+            });
+          } else if (splitReportByFaceIndex !== null && face.split !== null) {
+            splitReportByFaceIndex.set(face.faceIndex, {
+              faceIndex: face.faceIndex,
+              spec: face.spec,
+              srcBasename,
+              profileId: Chunking.resolveProfile(face.split.profile).id,
+              criticalMode: face.split.critical ? 'enabled' : 'disabled',
+              skipReason: 'empty-range',
+              inputBytes: null,
+              criticalBytes: null,
+              hasCriticalMatch: false,
+              emittedBytesByFile: new Map(),
+              chunkCount: 0,
+              coveredCount: 0,
+              cachedChunkCount: 0,
+              totalChunkCount: 0,
+            });
+          }
           continue;
         }
 
@@ -1680,7 +1921,43 @@ export function glyfo(options: glyfo.Options): Plugin {
             kind: 'warning',
             message: `[glyfo] ${face.spec.family}: Empty split coverage; skipping font face.`,
           });
+          if (splitReportByFaceIndex !== null) {
+            splitReportByFaceIndex.set(face.faceIndex, {
+              faceIndex: face.faceIndex,
+              spec: face.spec,
+              srcBasename,
+              profileId: plan.profileId,
+              criticalMode: face.split.critical ? 'enabled' : 'disabled',
+              skipReason: 'empty-coverage',
+              inputBytes: null,
+              criticalBytes: null,
+              hasCriticalMatch: false,
+              emittedBytesByFile: new Map(),
+              chunkCount: 0,
+              coveredCount: 0,
+              cachedChunkCount: 0,
+              totalChunkCount: 0,
+            });
+          }
           continue;
+        }
+
+        if (splitReportByFaceIndex !== null) {
+          splitReportByFaceIndex.set(face.faceIndex, {
+            faceIndex: face.faceIndex,
+            spec: face.spec,
+            srcBasename,
+            profileId: plan.profileId,
+            criticalMode: face.split.critical ? 'enabled' : 'disabled',
+            inputBytes: null,
+            criticalBytes: null,
+            hasCriticalMatch: false,
+            emittedBytesByFile: new Map(),
+            chunkCount: 0,
+            coveredCount: 0,
+            cachedChunkCount: 0,
+            totalChunkCount: 0,
+          });
         }
 
         if (plan.criticalConsumedAll) {
@@ -1713,6 +1990,7 @@ export function glyfo(options: glyfo.Options): Plugin {
             role: chunk.role,
             chunkId: chunk.id,
             cssUnicodeRange,
+            chunkCssCodepointCount: chunk.cssCodepoints.length,
             ...(face.fallback?.preset === 'auto'
               ? { chunkCssCodepoints: chunk.cssCodepoints }
               : {}),
@@ -1744,8 +2022,45 @@ export function glyfo(options: glyfo.Options): Plugin {
           ctx.warn(`[glyfo] ${entry.spec.family}: ${result.diagnostics.warning}`);
         }
 
-        if (result.diagnostics.emptySubset) {
-          continue;
+        const posixSrc = entry.absSrc.replaceAll('\\', '/');
+        const srcBasename = path.posix.basename(posixSrc);
+
+        if (entry.role === 'single') {
+          if (result.diagnostics.emptySubset) {
+            if (singleReportByFaceIndex !== null) {
+              singleReportByFaceIndex.set(entry.faceIndex, {
+                kind: 'single',
+                faceIndex: entry.faceIndex,
+                family: entry.spec.family,
+                weight: Virtual.canonicalWeight(entry.spec.weight),
+                style: Virtual.canonicalStyle(entry.spec.style),
+                srcBasename,
+                status: 'skipped',
+                skipReason: 'empty-subset',
+                inputBytes: result.diagnostics.inputBytes,
+                outputBytes: null,
+                matchedCount: 0,
+                missingCount: result.diagnostics.missingCount,
+                excludedByFaceRangeCount: result.diagnostics.excludedByFaceRangeCount,
+                cache: null,
+              });
+            }
+            continue;
+          }
+        } else {
+          const splitAcc = splitReportByFaceIndex?.get(entry.faceIndex);
+          if (splitAcc !== undefined) {
+            if (splitAcc.inputBytes === null) {
+              splitAcc.inputBytes = result.diagnostics.inputBytes;
+            }
+            splitAcc.totalChunkCount += 1;
+            if (result.fromCache) {
+              splitAcc.cachedChunkCount += 1;
+            }
+          }
+          if (result.diagnostics.emptySubset) {
+            continue;
+          }
         }
 
         survivingFaceIndices.add(entry.faceIndex);
@@ -1760,11 +2075,40 @@ export function glyfo(options: glyfo.Options): Plugin {
           }
         }
 
-        const posixSrc = entry.absSrc.replaceAll('\\', '/');
         const stem = path.posix.basename(posixSrc, path.posix.extname(posixSrc));
         const hash = sha256Short(result.bytes);
         const fileName = `${stem}-${hash}.woff2`;
         const woff2FileName = assetsDir ? path.posix.join(assetsDir, fileName) : fileName;
+
+        if (entry.role === 'single' && singleReportByFaceIndex !== null) {
+          singleReportByFaceIndex.set(entry.faceIndex, {
+            kind: 'single',
+            faceIndex: entry.faceIndex,
+            family: entry.spec.family,
+            weight: Virtual.canonicalWeight(entry.spec.weight),
+            style: Virtual.canonicalStyle(entry.spec.style),
+            srcBasename,
+            status: 'emitted',
+            inputBytes: result.diagnostics.inputBytes,
+            outputBytes: result.diagnostics.outputBytes,
+            matchedCount: result.diagnostics.matchedCount,
+            missingCount: result.diagnostics.missingCount,
+            excludedByFaceRangeCount: result.diagnostics.excludedByFaceRangeCount,
+            cache: effectiveCache === false ? 'off' : result.fromCache ? 'hit' : 'miss',
+            woff2FileName,
+          });
+        } else if (entry.role !== 'single') {
+          const splitAcc = splitReportByFaceIndex?.get(entry.faceIndex);
+          if (splitAcc !== undefined) {
+            splitAcc.emittedBytesByFile.set(woff2FileName, result.bytes.byteLength);
+            splitAcc.chunkCount += 1;
+            splitAcc.coveredCount += entry.chunkCssCodepointCount ?? 0;
+            if (entry.role === 'critical') {
+              splitAcc.hasCriticalMatch = true;
+              splitAcc.criticalBytes = result.bytes.byteLength;
+            }
+          }
+        }
 
         if (!emittedInOutputSet.has(woff2FileName)) {
           emittedInOutputSet.add(woff2FileName);
@@ -1822,6 +2166,75 @@ export function glyfo(options: glyfo.Options): Plugin {
               (msg) => ctx.warn(msg),
             )
           : { fallbackFaceBlocks: [], rootStacks: [] };
+
+      if (reportLevel !== null && reportState !== undefined && executorStatsBefore !== null) {
+        const statsDelta = BuildReport.diffExecutorStats(executorStatsBefore, executor.stats);
+        reportState.statsDelta = BuildReport.addStatsDelta(reportState.statsDelta, statsDelta);
+        reportState.cacheEnabled = effectiveCache !== false;
+        reportState.environment = env?.name ?? 'client';
+        for (const woff2File of emittedInOutputSet) {
+          if (woff2File.endsWith('.woff2')) {
+            reportState.emittedWoff2Set.add(woff2File);
+          }
+        }
+
+        const singleFaces: BuildReport.SingleFaceRow[] = [];
+        const splitFaces: BuildReport.SplitFaceRow[] = [];
+        for (const face of validatedFaces) {
+          if (face.split === null) {
+            const row = singleReportByFaceIndex?.get(face.faceIndex);
+            if (row !== undefined) {
+              singleFaces.push(row);
+            }
+          } else {
+            const acc = splitReportByFaceIndex?.get(face.faceIndex);
+            if (acc !== undefined) {
+              const skipped = acc.skipReason !== undefined || acc.chunkCount === 0;
+              let totalBytes = 0;
+              for (const size of acc.emittedBytesByFile.values()) {
+                totalBytes += size;
+              }
+              const skipReason =
+                acc.skipReason ?? (acc.chunkCount === 0 ? 'empty-subset' : undefined);
+              splitFaces.push({
+                kind: 'split',
+                faceIndex: acc.faceIndex,
+                family: acc.spec.family,
+                weight: Virtual.canonicalWeight(acc.spec.weight),
+                style: Virtual.canonicalStyle(acc.spec.style),
+                srcBasename: acc.srcBasename,
+                profileId: acc.profileId,
+                criticalMode: acc.criticalMode,
+                status: skipped ? 'skipped' : 'emitted',
+                ...(skipReason !== undefined ? { skipReason } : {}),
+                inputBytes: acc.inputBytes,
+                criticalBytes: skipped ? null : acc.criticalBytes,
+                hasCriticalMatch: !skipped && acc.hasCriticalMatch,
+                totalBytes: skipped ? null : totalBytes,
+                chunkCount: skipped ? 0 : acc.chunkCount,
+                coveredCount: skipped ? 0 : acc.coveredCount,
+                cachedChunkCount: acc.cachedChunkCount,
+                totalChunkCount: acc.totalChunkCount,
+                cacheEnabled: effectiveCache !== false,
+                emittedFileNames: skipped ? [] : Array.from(acc.emittedBytesByFile.keys()).sort(),
+              });
+            }
+          }
+        }
+
+        reportState.outputs.push({
+          extraction: {
+            performed: needsBundleExtraction,
+            codepointCount: extractedCodepoints.length,
+            scannedFileCount,
+            scripts: needsBundleExtraction ? ScriptBreakdown.summarize(extractedCodepoints) : [],
+            ...(extractionAttribution !== undefined ? { attribution: extractionAttribution } : {}),
+          },
+          singleFaces,
+          splitFaces,
+        });
+        reportState.completedOutputs += 1;
+      }
 
       const preloadFileNames = new Set<string>();
       for (const face of builtFaces) {
@@ -1981,7 +2394,10 @@ export function glyfo(options: glyfo.Options): Plugin {
           recordOutputSnapshot(createEmptyProdSnapshot);
           if (phase === 'register') {
             markRegisterProcessed();
-          } else if (dirState.emittedWoff2Files.length === 0) {
+            return;
+          }
+          if (dirState.emittedWoff2Files.length === 0) {
+            flushBuildReportIfReady(scope, activeConfig, outputDir);
             if (isLastOutput && activeConfig.build.write === false) {
               stateByDir.delete(outputDir);
               pendingByScope.get(scope)?.delete(outputDir);
@@ -2159,6 +2575,7 @@ export function glyfo(options: glyfo.Options): Plugin {
       }
 
       finalizeManifest(ctx, scope, activeConfig, env, outputDir, bundle, dirState, isLastOutput);
+      flushBuildReportIfReady(scope, activeConfig, outputDir);
     } catch (err) {
       await disposeScopeExecutor(scope);
       throw err;
@@ -2235,6 +2652,7 @@ export function glyfo(options: glyfo.Options): Plugin {
     sharedDuringBuild: true,
 
     configResolved(config) {
+      BuildReport.resolveReportOption(options.report);
       fallbackConfig = config;
       const envConfig = config as unknown as ConfigWithEnvironments;
       if (config.command !== 'build') {
@@ -2474,6 +2892,11 @@ export function glyfo(options: glyfo.Options): Plugin {
       const env = getHookEnvironment(this);
       const activeConfig = env?.config ?? fallbackConfig;
       const scope: object | undefined = env ?? activeConfig;
+      if (scope !== undefined) {
+        buildStateByScope.delete(scope);
+        pendingByScope.delete(scope);
+        reportStateByScope.delete(scope);
+      }
       await disposeScopeExecutor(scope);
     },
 
@@ -2481,6 +2904,11 @@ export function glyfo(options: glyfo.Options): Plugin {
       const env = getHookEnvironment(this);
       const activeConfig = env?.config ?? fallbackConfig;
       const scope: object | undefined = env ?? activeConfig;
+      if (scope !== undefined) {
+        buildStateByScope.delete(scope);
+        pendingByScope.delete(scope);
+        reportStateByScope.delete(scope);
+      }
       await disposeScopeExecutor(scope);
     },
 
@@ -2713,6 +3141,7 @@ export function glyfo(options: glyfo.Options): Plugin {
                 dirState,
                 isLastOutput,
               );
+              flushBuildReportIfReady(scope, activeConfig, outputDir);
             }
           } catch (err) {
             await disposeScopeExecutor(scope);
@@ -2800,6 +3229,8 @@ export declare namespace glyfo {
         readonly variable?: `--${string}`;
       });
 
+  export type ReportOptions = BuildReport.ReportOption;
+
   export interface FontFace {
     readonly family: string;
     readonly src: string;
@@ -2828,5 +3259,6 @@ export declare namespace glyfo {
     readonly manifest?: boolean;
     readonly split?: SplitOptions;
     readonly fallback?: FallbackOptions;
+    readonly report?: ReportOptions;
   }
 }
