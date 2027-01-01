@@ -55,9 +55,22 @@ describe('Codepoints.extract', () => {
     expect(result.codepoints).toContain(0x1f601);
     expect(result.codepoints).toContain(0x0041);
     expect(result.codepoints).toContain(0xb098);
-    expect(result.warnings).toHaveLength(2);
-    expect(result.warnings[0]).toContain('lone surrogate');
-    expect(result.warnings[1]).toContain('out-of-range');
+    expect(result.warnings).toHaveLength(1);
+    expect(result.warnings[0]).toContain('out-of-range');
+  });
+
+  it('silently skips lone JS surrogates while preserving valid pairs', () => {
+    const result = Codepoints.extract([
+      {
+        fileName: 'bundle.js',
+        content:
+          'const re = /[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]/; const s = "\\uD800\\uD800\\u{DFFF}\\uD83D\\uDE00";',
+      },
+    ]);
+
+    expect(result.warnings).toEqual([]);
+    expect(result.codepoints).toContain(0x1f600);
+    expect(result.codepoints.some((cp) => cp >= 0xd800 && cp <= 0xdfff)).toBe(false);
   });
 
   it('decodes CSS escapes and ignores escaped backslashes', () => {
