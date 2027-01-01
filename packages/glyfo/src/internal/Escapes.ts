@@ -69,8 +69,6 @@ export function decodeJs(text: string, target: Set<number>, warnings: string[]):
       const cp = Number.parseInt(braced, 16);
       if (cp > 0x10ffff) {
         warnings.push(`Rejected out-of-range JS escape \\u{${braced}}`);
-      } else if (Scalar.isSurrogate(cp)) {
-        warnings.push(`Rejected surrogate JS escape \\u{${braced}}`);
       } else if (Scalar.isRenderable(cp)) {
         target.add(cp);
       }
@@ -87,9 +85,7 @@ export function decodeJs(text: string, target: Set<number>, warnings: string[]):
         }
         re.lastIndex = match.index + 6;
       }
-      if (Scalar.isSurrogate(hi)) {
-        warnings.push(`Rejected lone surrogate JS escape \\u${hiHex}`);
-      } else if (Scalar.isRenderable(hi)) {
+      if (Scalar.isRenderable(hi)) {
         target.add(hi);
       }
     } else if (byteHex !== undefined) {
